@@ -1,9 +1,9 @@
 {
-  "app": {
-    "title": "DATERA EDU"
-  },
-  "login": {
-    "title": "Вход",
-    "submit": "Войти"
-  }
+    "app": {
+        "title": "DATERA EDU"
+    },
+    "login": {
+        "title": "Вход",
+        "submit": "Войти"
+    }
 }
