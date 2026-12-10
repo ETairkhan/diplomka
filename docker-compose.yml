@@ -15,6 +15,36 @@ services:
       timeout: 5s
       retries: 10
 
+  pgadmin:
+    image: dpage/pgadmin4:9.3
+    profiles: ["database-tools"]
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@pgadmin.org}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-change-me-pgadmin}
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  migrate:
+    image: migrate/migrate:v4.18.3
+    profiles: ["migration-tools"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./src/backend/migrations:/migrations:ro
+    entrypoint:
+      - migrate
+      - -path
+      - /migrations
+      - -database
+      - postgres://${DB_USER:-knowledge_control}:${DB_PASSWORD:-change-me}@postgres:5432/${DB_NAME:-knowledge_control}?sslmode=disable
+    command: ["up"]
+
   # Temporary local-dev images: upstream MinIO images are unavailable; Bitnami legacy is unmaintained.
   minio:
     image: bitnamilegacy/minio:2025.7.23-debian-12-r5
@@ -147,6 +177,7 @@ services:
 
 volumes:
   postgres_data:
+  pgadmin_data:
   minio_data:
   rabbitmq_data:
   redis_data:

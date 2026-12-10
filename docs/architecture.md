@@ -100,7 +100,7 @@ The same as on the context diagram:
 
 The database structure is represented in the ER diagram available in diagrams/er-diagram.png.
 
-The schema contains 32 tables grouped by their functional purpose. The SQL schema and detailed database description will be maintained in docs/schema.sql and docs/database.md as the implementation progresses.
+The ER diagram describes 32 tables across the planned system. The first implementation migration creates the 17 MVP foundation tables listed below; analysis, reporting, knowledge-map, training and stage-2 tables are deferred to sprints 5–6. Migration files in `src/backend/migrations/` are the schema source of truth, and `docs/database.md` describes the implemented tables.
 
 The tables fall into these groups:
 
