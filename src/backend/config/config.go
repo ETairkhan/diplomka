@@ -1,12 +1,23 @@
 package config
 
-import "os"
+import (
+	"net"
+	"net/url"
+	"os"
+)
 
 type Config struct {
 	Env        string
 	Port       string
 	JWTSecret  string
 	CorsOrigin string
+	DBHost     string
+	DBPort     string
+	DBName     string
+	DBUser     string
+	DBPassword string
+	DBSSLMode  string
+	RedisURL   string
 }
 
 func Load() Config {
@@ -15,7 +26,27 @@ func Load() Config {
 		Port:       get("APP_PORT", "8080"),
 		JWTSecret:  get("JWT_SECRET", ""),
 		CorsOrigin: get("CORS_ORIGINS", "http://localhost:5173"),
+		DBHost:     get("DB_HOST", "localhost"),
+		DBPort:     get("DB_PORT", "5432"),
+		DBName:     get("DB_NAME", "knowledge_control"),
+		DBUser:     get("DB_USER", "knowledge_control"),
+		DBPassword: get("DB_PASSWORD", "change-me"),
+		DBSSLMode:  get("DB_SSLMODE", "disable"),
+		RedisURL:   get("REDIS_URL", "redis://localhost:6379/0"),
 	}
+}
+
+func (c Config) DatabaseURL() string {
+	connection := url.URL{
+		Scheme: "postgres",
+		User:   url.UserPassword(c.DBUser, c.DBPassword),
+		Host:   net.JoinHostPort(c.DBHost, c.DBPort),
+		Path:   "/" + c.DBName,
+	}
+	query := url.Values{}
+	query.Set("sslmode", c.DBSSLMode)
+	connection.RawQuery = query.Encode()
+	return connection.String()
 }
 
 func get(key, def string) string {

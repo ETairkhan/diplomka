@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: src/backend/go.mod
+          cache-dependency-path: |
+            src/backend/go.sum
+            tests/backend/go.sum
+
+      - name: Vet backend
+        run: go vet ./...
+        working-directory: src/backend
+
+      - name: Lint backend
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          working-directory: src/backend
+          args: --timeout=5m
+
+      - name: Test backend
+        run: go test ./...
+        working-directory: src/backend
+
+      - name: Vet backend integration tests
+        run: go vet ./...
+        working-directory: tests/backend
+
+      - name: Lint backend integration tests
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          working-directory: tests/backend
+          args: --timeout=5m
+
+      - name: Test backend integration tests
+        run: go test ./...
+        working-directory: tests/backend

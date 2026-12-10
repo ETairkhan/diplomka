@@ -1,0 +1,350 @@
+package services
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net/mail"
+	"strings"
+	"time"
+
+	"knowledge-control/backend/models"
+
+	"github.com/golang-jwt/jwt/v5"
+	"golang.org/x/crypto/bcrypt"
+)
+
+const (
+	AccessTokenLifetime  = 15 * time.Minute
+	RefreshTokenLifetime = 30 * 24 * time.Hour
+)
+
+var (
+	ErrInvalidInput        = errors.New("invalid request")
+	ErrEmailAlreadyExists  = errors.New("email already registered")
+	ErrInvalidCredentials  = errors.New("invalid email or password")
+	ErrLoginLocked         = errors.New("login temporarily locked")
+	ErrInvalidRefreshToken = errors.New("invalid refresh token")
+	ErrUnauthorized        = errors.New("unauthorized")
+	ErrAuthDependency      = errors.New("authentication dependency unavailable")
+)
+
+type RegisterOrgInput struct {
+	OrganizationName string `json:"organization_name"`
+	FullName         string `json:"full_name"`
+	Email            string `json:"email"`
+	Password         string `json:"password"`
+	ReportLanguage   string `json:"report_language,omitempty"`
+}
+
+type AuthSession struct {
+	AccessToken  string
+	RefreshToken string
+	User         models.User
+}
+
+type AuthUserRepository interface {
+	CreateOrganizationUser(context.Context, models.NewOrganizationUser) (models.User, error)
+	UserByEmail(context.Context, string) (models.User, error)
+	UserByID(context.Context, string) (models.User, error)
+}
+
+type AuthStore interface {
+	LoginLockTTL(context.Context, string) (time.Duration, error)
+	RecordFailedLogin(context.Context, string) (bool, error)
+	ClearFailedLogins(context.Context, string) error
+	StoreRefreshToken(context.Context, string, string, time.Duration) error
+	RefreshTokenUser(context.Context, string) (string, error)
+	ConsumeRefreshToken(context.Context, string) (string, error)
+	DeleteRefreshToken(context.Context, string) error
+}
+
+type LoginLockedError struct {
+	RetryAfter time.Duration
+}
+
+func (e *LoginLockedError) Error() string {
+	return ErrLoginLocked.Error()
+}
+
+func (e *LoginLockedError) Unwrap() error {
+	return ErrLoginLocked
+}
+
+type AuthService struct {
+	users  AuthUserRepository
+	store  AuthStore
+	tokens *accessTokens
+	now    func() time.Time
+}
+
+func NewAuthService(users AuthUserRepository, store AuthStore, jwtSecret string) (*AuthService, error) {
+	return newAuthService(users, store, jwtSecret, time.Now)
+}
+
+func newAuthService(users AuthUserRepository, store AuthStore, jwtSecret string, now func() time.Time) (*AuthService, error) {
+	if len(jwtSecret) < 32 {
+		return nil, errors.New("JWT_SECRET must contain at least 32 bytes")
+	}
+	if users == nil || store == nil {
+		return nil, errors.New("auth repositories are required")
+	}
+	return &AuthService{
+		users:  users,
+		store:  store,
+		tokens: &accessTokens{secret: []byte(jwtSecret), now: now},
+		now:    now,
+	}, nil
+}
+
+func (s *AuthService) RegisterOrg(ctx context.Context, input RegisterOrgInput) (AuthSession, error) {
+	input.OrganizationName = strings.TrimSpace(input.OrganizationName)
+	input.FullName = strings.TrimSpace(input.FullName)
+	email, err := normalizeEmail(input.Email)
+	if err != nil ||
+		input.OrganizationName == "" ||
+		len(input.OrganizationName) > 200 ||
+		input.FullName == "" ||
+		len(input.FullName) > 200 ||
+		len(input.Password) < 8 ||
+		len(input.Password) > 72 {
+		return AuthSession{}, ErrInvalidInput
+	}
+
+	language := strings.TrimSpace(input.ReportLanguage)
+	if language == "" {
+		language = "ru"
+	}
+	if language != "ru" && language != "en" {
+		return AuthSession{}, ErrInvalidInput
+	}
+
+	passwordHash, err := hashPassword(input.Password)
+	if err != nil {
+		return AuthSession{}, fmt.Errorf("hash password: %w", err)
+	}
+	user, err := s.users.CreateOrganizationUser(ctx, models.NewOrganizationUser{
+		OrganizationName: input.OrganizationName,
+		Email:            email,
+		PasswordHash:     passwordHash,
+		FullName:         input.FullName,
+		ReportLanguage:   language,
+	})
+	if errors.Is(err, models.ErrEmailAlreadyUsed) {
+		return AuthSession{}, ErrEmailAlreadyExists
+	}
+	if err != nil {
+		return AuthSession{}, fmt.Errorf("%w: create organization: %v", ErrAuthDependency, err)
+	}
+	return s.issueSession(ctx, user)
+}
+
+func (s *AuthService) Login(ctx context.Context, emailInput, password string) (AuthSession, error) {
+	email, err := normalizeEmail(emailInput)
+	if err != nil || password == "" || len(password) > 72 {
+		return AuthSession{}, ErrInvalidInput
+	}
+
+	lockTTL, err := s.store.LoginLockTTL(ctx, email)
+	if err != nil {
+		return AuthSession{}, fmt.Errorf("%w: check login lock: %v", ErrAuthDependency, err)
+	}
+	if lockTTL > 0 {
+		return AuthSession{}, &LoginLockedError{RetryAfter: lockTTL}
+	}
+
+	user, err := s.users.UserByEmail(ctx, email)
+	if errors.Is(err, models.ErrNotFound) {
+		return AuthSession{}, s.recordFailedLogin(ctx, email)
+	}
+	if err != nil {
+		return AuthSession{}, fmt.Errorf("%w: find user: %v", ErrAuthDependency, err)
+	}
+	if !user.IsActive || !verifyPassword(user.PasswordHash, password) {
+		return AuthSession{}, s.recordFailedLogin(ctx, email)
+	}
+	if err := s.store.ClearFailedLogins(ctx, email); err != nil {
+		return AuthSession{}, fmt.Errorf("%w: clear failed attempts: %v", ErrAuthDependency, err)
+	}
+	return s.issueSession(ctx, user)
+}
+
+func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (AuthSession, error) {
+	if refreshToken == "" {
+		return AuthSession{}, ErrInvalidRefreshToken
+	}
+	tokenHash := hashRefreshToken(refreshToken)
+	userID, err := s.store.RefreshTokenUser(ctx, tokenHash)
+	if errors.Is(err, models.ErrNotFound) {
+		return AuthSession{}, ErrInvalidRefreshToken
+	}
+	if err != nil {
+		return AuthSession{}, fmt.Errorf("%w: read refresh token: %v", ErrAuthDependency, err)
+	}
+
+	user, err := s.users.UserByID(ctx, userID)
+	if errors.Is(err, models.ErrNotFound) {
+		if deleteErr := s.store.DeleteRefreshToken(ctx, tokenHash); deleteErr != nil {
+			return AuthSession{}, fmt.Errorf("%w: revoke invalid refresh token: %v", ErrAuthDependency, deleteErr)
+		}
+		return AuthSession{}, ErrInvalidRefreshToken
+	}
+	if err != nil {
+		return AuthSession{}, fmt.Errorf("%w: find refresh-token user: %v", ErrAuthDependency, err)
+	}
+	if !user.IsActive {
+		if deleteErr := s.store.DeleteRefreshToken(ctx, tokenHash); deleteErr != nil {
+			return AuthSession{}, fmt.Errorf("%w: revoke inactive user refresh token: %v", ErrAuthDependency, deleteErr)
+		}
+		return AuthSession{}, ErrInvalidRefreshToken
+	}
+
+	consumedUserID, err := s.store.ConsumeRefreshToken(ctx, tokenHash)
+	if errors.Is(err, models.ErrNotFound) || (err == nil && consumedUserID != userID) {
+		return AuthSession{}, ErrInvalidRefreshToken
+	}
+	if err != nil {
+		return AuthSession{}, fmt.Errorf("%w: rotate refresh token: %v", ErrAuthDependency, err)
+	}
+	return s.issueSession(ctx, user)
+}
+
+func (s *AuthService) Logout(ctx context.Context, refreshToken string) error {
+	if refreshToken == "" {
+		return nil
+	}
+	if err := s.store.DeleteRefreshToken(ctx, hashRefreshToken(refreshToken)); err != nil {
+		return fmt.Errorf("%w: revoke refresh token: %v", ErrAuthDependency, err)
+	}
+	return nil
+}
+
+func (s *AuthService) Me(ctx context.Context, accessToken string) (models.User, error) {
+	claims, err := s.tokens.Parse(accessToken)
+	if err != nil {
+		return models.User{}, ErrUnauthorized
+	}
+	user, err := s.users.UserByID(ctx, claims.Subject)
+	if errors.Is(err, models.ErrNotFound) || (err == nil && !user.IsActive) {
+		return models.User{}, ErrUnauthorized
+	}
+	if err != nil {
+		return models.User{}, fmt.Errorf("%w: load authenticated user: %v", ErrAuthDependency, err)
+	}
+	return user, nil
+}
+
+func (s *AuthService) recordFailedLogin(ctx context.Context, email string) error {
+	if _, err := s.store.RecordFailedLogin(ctx, email); err != nil {
+		return fmt.Errorf("%w: record failed login: %v", ErrAuthDependency, err)
+	}
+	return ErrInvalidCredentials
+}
+
+func (s *AuthService) issueSession(ctx context.Context, user models.User) (AuthSession, error) {
+	accessToken, err := s.tokens.Issue(user)
+	if err != nil {
+		return AuthSession{}, fmt.Errorf("issue access token: %w", err)
+	}
+	refreshToken, err := newRefreshToken()
+	if err != nil {
+		return AuthSession{}, fmt.Errorf("generate refresh token: %w", err)
+	}
+	if err := s.store.StoreRefreshToken(ctx, hashRefreshToken(refreshToken), user.ID, RefreshTokenLifetime); err != nil {
+		return AuthSession{}, fmt.Errorf("%w: store refresh token: %v", ErrAuthDependency, err)
+	}
+	return AuthSession{AccessToken: accessToken, RefreshToken: refreshToken, User: user}, nil
+}
+
+func normalizeEmail(value string) (string, error) {
+	value = strings.ToLower(strings.TrimSpace(value))
+	address, err := mail.ParseAddress(value)
+	if err != nil || address.Address != value || len(value) > 254 {
+		return "", ErrInvalidInput
+	}
+	return value, nil
+}
+
+func hashPassword(password string) (string, error) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return "", err
+	}
+	return string(hash), nil
+}
+
+func verifyPassword(hash, password string) bool {
+	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
+}
+
+func newRefreshToken() (string, error) {
+	value := make([]byte, 32)
+	if _, err := rand.Read(value); err != nil {
+		return "", fmt.Errorf("read random bytes: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(value), nil
+}
+
+func hashRefreshToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+type accessClaims struct {
+	OrganizationID string `json:"organization_id"`
+	Role           string `json:"role"`
+	jwt.RegisteredClaims
+}
+
+type accessTokens struct {
+	secret []byte
+	now    func() time.Time
+}
+
+func (t *accessTokens) Issue(user models.User) (string, error) {
+	now := t.now()
+	claims := accessClaims{
+		OrganizationID: user.OrganizationID,
+		Role:           user.Role,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    "datera-edu-api",
+			Subject:   user.ID,
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(AccessTokenLifetime)),
+		},
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	value, err := token.SignedString(t.secret)
+	if err != nil {
+		return "", fmt.Errorf("sign JWT: %w", err)
+	}
+	return value, nil
+}
+
+func (t *accessTokens) Parse(value string) (*accessClaims, error) {
+	claims := &accessClaims{}
+	token, err := jwt.ParseWithClaims(
+		value,
+		claims,
+		func(token *jwt.Token) (any, error) {
+			if token.Method == nil || token.Method.Alg() != jwt.SigningMethodHS256.Alg() {
+				return nil, errors.New("unexpected JWT signing method")
+			}
+			return t.secret, nil
+		},
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithIssuer("datera-edu-api"),
+		jwt.WithTimeFunc(t.now),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("validate access token: %w", err)
+	}
+	if !token.Valid {
+		return nil, errors.New("invalid access token")
+	}
+	return claims, nil
+}

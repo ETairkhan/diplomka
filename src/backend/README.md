@@ -1,9 +1,22 @@
 # Backend (Go)
 
-Starter REST API for DATERA EDU.
+The API uses chi for routing, pgx for PostgreSQL access, and is organized into
+`handlers`, `services`, and `repository` packages. It emits JSON structured
+logs with a generated `request_id` for each request and returns errors in one
+JSON envelope.
 
-At the current stage, it provides environment configuration, CORS handling,
-a basic user model and the `/health` endpoint.
+With the Compose stack running, the health endpoint is available at
+`http://localhost:8081/api/health`. Swagger UI is at
+`http://localhost:8081/api/docs`; the OpenAPI document is served at
+`http://localhost:8081/api/openapi.yaml`.
 
-Business features and RabbitMQ integration with the ML service are planned.
+The health endpoint checks the PostgreSQL connection. Use `docker compose logs
+api` to inspect JSON logs and their `request_id` fields.
+
+Authentication routes are documented in the OpenAPI specification. Organization
+registration and login return a 15-minute bearer access token; the 30-day
+refresh token is set as an HttpOnly cookie and rotated by `POST /api/auth/refresh`.
+The frontend must send requests with credentials enabled. Set a random
+`JWT_SECRET` of at least 32 bytes and configure `REDIS_URL` before starting the
+API. Redis stores refresh tokens and the 15-minute login lockout state.
 

@@ -1,20 +1,64 @@
 package main
 
 import (
-	"log"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
+	"os"
+	"time"
 
 	"knowledge-control/backend/config"
 	"knowledge-control/backend/handlers"
+	"knowledge-control/backend/repository"
+	"knowledge-control/backend/services"
 )
 
 func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if err := run(logger); err != nil {
+		logger.Error("server stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(logger *slog.Logger) error {
 	cfg := config.Load()
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", handlers.Health)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
 
-	addr := ":" + cfg.Port
-	log.Println("server started on", addr)
-	log.Fatal(http.ListenAndServe(addr, handlers.CORS(cfg.CorsOrigin, mux)))
+	postgres, err := repository.OpenPostgres(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer postgres.Close()
+
+	redisStore, err := repository.OpenRedis(ctx, cfg.RedisURL)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := redisStore.Close(); err != nil {
+			logger.Error("close Redis connection", "error", err)
+		}
+	}()
+
+	health := services.NewHealth(postgres)
+	auth, err := services.NewAuthService(postgres, redisStore, cfg.JWTSecret)
+	if err != nil {
+		return fmt.Errorf("configure authentication: %w", err)
+	}
+	server := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           handlers.NewRouter(health, auth, logger, cfg.CorsOrigin, cfg.Env == "production"),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	logger.Info("server started", "address", server.Addr)
+
+	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("serve API: %w", err)
+	}
+	return nil
 }
