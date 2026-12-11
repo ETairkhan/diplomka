@@ -1,0 +1,14 @@
+{
+  "extends": "../../src/frontend/tsconfig.json",
+  "compilerOptions": {
+    "typeRoots": ["../../src/frontend/node_modules/@types"],
+    "paths": {
+      "@/*": ["../../src/frontend/src/*"],
+      "*": [
+        "../../src/frontend/node_modules/@types/*",
+        "../../src/frontend/node_modules/*"
+      ]
+    }
+  },
+  "include": ["./**/*.ts", "./**/*.tsx", "../../src/frontend/src/vite-env.d.ts"]
+}

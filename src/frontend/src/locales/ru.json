@@ -1,0 +1,9 @@
+{
+    "app": {
+        "title": "DATERA EDU"
+    },
+    "login": {
+        "title": "Вход",
+        "submit": "Войти"
+    }
+}
