@@ -1,0 +1,210 @@
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"knowledge-control/backend/models"
+	"knowledge-control/backend/services"
+)
+
+const refreshCookieName = "refresh_token"
+
+type AuthService interface {
+	RegisterOrg(context.Context, services.RegisterOrgInput) (services.AuthSession, error)
+	Login(context.Context, string, string) (services.AuthSession, error)
+	Refresh(context.Context, string) (services.AuthSession, error)
+	Logout(context.Context, string) error
+	Me(context.Context, string) (models.User, error)
+}
+
+type authHandlers struct {
+	service       AuthService
+	logger        *slog.Logger
+	secureCookies bool
+}
+
+type loginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type tokenResponse struct {
+	AccessToken string      `json:"access_token"`
+	TokenType   string      `json:"token_type"`
+	ExpiresIn   int64       `json:"expires_in"`
+	User        models.User `json:"user"`
+}
+
+func newAuthHandlers(service AuthService, logger *slog.Logger, secureCookies bool) *authHandlers {
+	return &authHandlers{service: service, logger: logger, secureCookies: secureCookies}
+}
+
+func (h *authHandlers) RegisterOrg(w http.ResponseWriter, r *http.Request) {
+	var input services.RegisterOrgInput
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_request", "invalid JSON request")
+		return
+	}
+	session, err := h.service.RegisterOrg(r.Context(), input)
+	if err != nil {
+		h.writeServiceError(w, r, err)
+		return
+	}
+	h.setRefreshCookie(w, session.RefreshToken)
+	writeJSON(w, r, h.logger, http.StatusCreated, newTokenResponse(session))
+}
+
+func (h *authHandlers) Login(w http.ResponseWriter, r *http.Request) {
+	var input loginRequest
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_request", "invalid JSON request")
+		return
+	}
+	session, err := h.service.Login(r.Context(), input.Email, input.Password)
+	if err != nil {
+		h.writeServiceError(w, r, err)
+		return
+	}
+	h.setRefreshCookie(w, session.RefreshToken)
+	writeJSON(w, r, h.logger, http.StatusOK, newTokenResponse(session))
+}
+
+func (h *authHandlers) Refresh(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie(refreshCookieName)
+	if err != nil {
+		writeError(w, r, h.logger, http.StatusUnauthorized, "invalid_refresh_token", "refresh token is missing or invalid")
+		return
+	}
+	session, err := h.service.Refresh(r.Context(), cookie.Value)
+	if err != nil {
+		h.writeServiceError(w, r, err)
+		return
+	}
+	h.setRefreshCookie(w, session.RefreshToken)
+	writeJSON(w, r, h.logger, http.StatusOK, newTokenResponse(session))
+}
+
+func (h *authHandlers) Logout(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie(refreshCookieName)
+	if err == nil {
+		if err := h.service.Logout(r.Context(), cookie.Value); err != nil {
+			h.writeServiceError(w, r, err)
+			return
+		}
+	} else if !errors.Is(err, http.ErrNoCookie) {
+		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_request", "invalid refresh cookie")
+		return
+	}
+	h.clearRefreshCookie(w)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *authHandlers) Me(w http.ResponseWriter, r *http.Request) {
+	fields := strings.Fields(r.Header.Get("Authorization"))
+	if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") {
+		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid bearer token required")
+		return
+	}
+	user, err := h.service.Me(r.Context(), fields[1])
+	if err != nil {
+		h.writeServiceError(w, r, err)
+		return
+	}
+	writeJSON(w, r, h.logger, http.StatusOK, user)
+}
+
+func (h *authHandlers) writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, services.ErrInvalidInput):
+		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_request", "request fields are invalid")
+	case errors.Is(err, services.ErrEmailAlreadyExists):
+		writeError(w, r, h.logger, http.StatusConflict, "email_already_registered", "email is already registered")
+	case errors.Is(err, services.ErrInvalidCredentials):
+		writeError(w, r, h.logger, http.StatusUnauthorized, "invalid_credentials", "email or password is incorrect")
+	case errors.Is(err, services.ErrLoginLocked):
+		var locked *services.LoginLockedError
+		if errors.As(err, &locked) {
+			seconds := int(locked.RetryAfter.Round(time.Second).Seconds())
+			if seconds < 1 {
+				seconds = 1
+			}
+			w.Header().Set("Retry-After", strconv.Itoa(seconds))
+		}
+		writeError(w, r, h.logger, http.StatusTooManyRequests, "login_locked", "too many failed login attempts; try again later")
+	case errors.Is(err, services.ErrInvalidRefreshToken):
+		h.clearRefreshCookie(w)
+		writeError(w, r, h.logger, http.StatusUnauthorized, "invalid_refresh_token", "refresh token is missing or invalid")
+	case errors.Is(err, services.ErrUnauthorized):
+		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid access token required")
+	case errors.Is(err, services.ErrAuthDependency):
+		h.logger.ErrorContext(r.Context(), "authentication dependency failed",
+			"request_id", requestIDFromContext(r.Context()),
+			"error", err,
+		)
+		writeError(w, r, h.logger, http.StatusServiceUnavailable, "service_unavailable", "authentication service unavailable")
+	default:
+		h.logger.ErrorContext(r.Context(), "authentication request failed",
+			"request_id", requestIDFromContext(r.Context()),
+			"error", err,
+		)
+		writeError(w, r, h.logger, http.StatusInternalServerError, "internal_error", "internal server error")
+	}
+}
+
+func (h *authHandlers) setRefreshCookie(w http.ResponseWriter, token string) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     refreshCookieName,
+		Value:    token,
+		Path:     "/api/auth",
+		HttpOnly: true,
+		Secure:   h.secureCookies,
+		SameSite: http.SameSiteLaxMode,
+		Expires:  time.Now().Add(services.RefreshTokenLifetime),
+		MaxAge:   int(services.RefreshTokenLifetime.Seconds()),
+	})
+}
+
+func (h *authHandlers) clearRefreshCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     refreshCookieName,
+		Value:    "",
+		Path:     "/api/auth",
+		HttpOnly: true,
+		Secure:   h.secureCookies,
+		SameSite: http.SameSiteLaxMode,
+		Expires:  time.Unix(1, 0),
+		MaxAge:   -1,
+	})
+}
+
+func newTokenResponse(session services.AuthSession) tokenResponse {
+	return tokenResponse{
+		AccessToken: session.AccessToken,
+		TokenType:   "Bearer",
+		ExpiresIn:   int64(services.AccessTokenLifetime.Seconds()),
+		User:        session.User,
+	}
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(dst); err != nil {
+		return fmt.Errorf("decode JSON body: %w", err)
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
+		return errors.New("request must contain one JSON value")
+	}
+	return nil
+}

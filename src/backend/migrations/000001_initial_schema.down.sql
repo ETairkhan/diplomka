@@ -1,0 +1,33 @@
+DROP TABLE IF EXISTS processing_events;
+DROP TABLE IF EXISTS audio_files;
+DROP TABLE IF EXISTS transcript_segments;
+DROP TABLE IF EXISTS speakers;
+DROP TABLE IF EXISTS lessons;
+DROP TABLE IF EXISTS topics;
+DROP TABLE IF EXISTS material_chunks;
+DROP TABLE IF EXISTS materials;
+DROP TABLE IF EXISTS enrollments;
+DROP TABLE IF EXISTS subjects;
+DROP TABLE IF EXISTS consents;
+DROP TABLE IF EXISTS invitations;
+DROP TABLE IF EXISTS parent_students;
+DROP TABLE IF EXISTS students;
+DROP TABLE IF EXISTS user_roles;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS organizations;
+
+DROP TYPE IF EXISTS stage_state;
+DROP TYPE IF EXISTS pipeline_stage;
+DROP TYPE IF EXISTS audio_kind;
+DROP TYPE IF EXISTS speaker_role;
+DROP TYPE IF EXISTS lesson_status;
+DROP TYPE IF EXISTS lesson_lang;
+DROP TYPE IF EXISTS material_status;
+DROP TYPE IF EXISTS topic_status;
+DROP TYPE IF EXISTS consent_type;
+DROP TYPE IF EXISTS user_role;
+DROP TYPE IF EXISTS lang_code;
+DROP TYPE IF EXISTS publish_mode;
+DROP TYPE IF EXISTS org_type;
+
+DROP EXTENSION IF EXISTS vector;

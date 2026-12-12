@@ -104,16 +104,17 @@ cp src/frontend/.env.example src/frontend/.env
 ```
 
 
-Backend, from the repository root (the Go starter does not load `.env` automatically):
+Start PostgreSQL, apply the database migrations, then start the services:
 
 ```bash
-set -a
-source .env
-set +a
-cd src/backend
-go run ./cmd/server
+docker compose up -d postgres
+docker compose run --rm migrate up
+docker compose up --build -d
 ```
 
+The API health check is at `http://localhost:8081/api/health`. Swagger UI is at
+`http://localhost:8081/api/docs`, and the OpenAPI document is at
+`http://localhost:8081/api/openapi.yaml`.
 
 Frontend, in another terminal from the repository root:
 

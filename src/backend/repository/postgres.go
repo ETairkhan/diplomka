@@ -1,0 +1,148 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"knowledge-control/backend/config"
+	"knowledge-control/backend/models"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Postgres struct {
+	pool *pgxpool.Pool
+}
+
+func OpenPostgres(ctx context.Context, cfg config.Config) (*Postgres, error) {
+	poolConfig, err := pgxpool.ParseConfig(cfg.DatabaseURL())
+	if err != nil {
+		return nil, fmt.Errorf("parse PostgreSQL connection configuration: %w", err)
+	}
+
+	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
+	if err != nil {
+		return nil, fmt.Errorf("create PostgreSQL connection pool: %w", err)
+	}
+
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("connect to PostgreSQL: %w", err)
+	}
+
+	return &Postgres{pool: pool}, nil
+}
+
+func (p *Postgres) Ping(ctx context.Context) error {
+	if err := p.pool.Ping(ctx); err != nil {
+		return fmt.Errorf("ping PostgreSQL: %w", err)
+	}
+	return nil
+}
+
+func (p *Postgres) CreateOrganizationUser(ctx context.Context, input models.NewOrganizationUser) (models.User, error) {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return models.User{}, fmt.Errorf("begin organization registration: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	var user models.User
+	err = tx.QueryRow(ctx, `
+		INSERT INTO organizations (name, type, report_publish_mode)
+		VALUES ($1, 'tutoring_center', 'teacher_approval')
+		RETURNING id::text
+	`, input.OrganizationName).Scan(&user.OrganizationID)
+	if err != nil {
+		return models.User{}, fmt.Errorf("create organization: %w", err)
+	}
+
+	err = tx.QueryRow(ctx, `
+		INSERT INTO users (organization_id, email, password_hash, full_name, report_language)
+		VALUES ($1, $2, $3, $4, $5)
+		RETURNING id::text
+	`, user.OrganizationID, input.Email, input.PasswordHash, input.FullName, input.ReportLanguage).Scan(&user.ID)
+	if err != nil {
+		if isUniqueEmailError(err) {
+			return models.User{}, models.ErrEmailAlreadyUsed
+		}
+		return models.User{}, fmt.Errorf("create organization owner: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `INSERT INTO user_roles (user_id, role) VALUES ($1, 'org_admin')`, user.ID); err != nil {
+		return models.User{}, fmt.Errorf("assign organization administrator role: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		if isUniqueEmailError(err) {
+			return models.User{}, models.ErrEmailAlreadyUsed
+		}
+		return models.User{}, fmt.Errorf("commit organization registration: %w", err)
+	}
+
+	user.Email = input.Email
+	user.FullName = input.FullName
+	user.ReportLanguage = input.ReportLanguage
+	user.Role = "org_admin"
+	user.IsActive = true
+	return user, nil
+}
+
+func (p *Postgres) UserByEmail(ctx context.Context, email string) (models.User, error) {
+	user, err := scanUser(p.pool.QueryRow(ctx, authUserQuery+` WHERE lower(u.email) = lower($1)`, email))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.User{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.User{}, fmt.Errorf("find user by email: %w", err)
+	}
+	return user, nil
+}
+
+func (p *Postgres) UserByID(ctx context.Context, id string) (models.User, error) {
+	user, err := scanUser(p.pool.QueryRow(ctx, authUserQuery+` WHERE u.id = $1`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.User{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.User{}, fmt.Errorf("find user by ID: %w", err)
+	}
+	return user, nil
+}
+
+const authUserQuery = `
+	SELECT u.id::text, u.organization_id::text, u.email, u.password_hash,
+	       u.full_name, u.report_language::text, u.is_active, r.role::text
+	FROM users AS u
+	JOIN user_roles AS r ON r.user_id = u.id
+`
+
+func scanUser(row pgx.Row) (models.User, error) {
+	var user models.User
+	err := row.Scan(
+		&user.ID,
+		&user.OrganizationID,
+		&user.Email,
+		&user.PasswordHash,
+		&user.FullName,
+		&user.ReportLanguage,
+		&user.IsActive,
+		&user.Role,
+	)
+	return user, err
+}
+
+func isUniqueEmailError(err error) bool {
+	var postgresError *pgconn.PgError
+	return errors.As(err, &postgresError) &&
+		postgresError.Code == "23505" &&
+		postgresError.ConstraintName == "users_email_lower_uidx"
+}
+
+func (p *Postgres) Close() {
+	p.pool.Close()
+}
