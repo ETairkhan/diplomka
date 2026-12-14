@@ -115,7 +115,7 @@ jobs:
           key: hf-whisper-tiny-v1
 
       - name: Lint ML service
-        run: ruff check src/ml_service tests/ml_service --config src/ml_service/ruff.toml
+        run: ruff check src/ml_service tests/ml_service research --config src/ml_service/ruff.toml
 
       - name: Test ML service
         run: pytest tests/ml_service
