@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ETairkhan/diplomka/docs/contracts/write_reports.schema.json",
+  "$defs": {
+    "Language": {
+      "description": "`lang_code`: the language a report is written in.",
+      "enum": [
+        "en",
+        "ru"
+      ],
+      "title": "Language",
+      "type": "string"
+    },
+    "ReaderLanguages": {
+      "additionalProperties": false,
+      "properties": {
+        "teacher": {
+          "$ref": "#/$defs/Language"
+        },
+        "student": {
+          "$ref": "#/$defs/Language"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Language"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null when the student has no linked parent."
+        }
+      },
+      "required": [
+        "teacher",
+        "student"
+      ],
+      "title": "ReaderLanguages",
+      "type": "object"
+    },
+    "TopicColour": {
+      "description": "Colour status of a topic (technical specification, table 8).",
+      "enum": [
+        "red",
+        "yellow",
+        "green"
+      ],
+      "title": "TopicColour",
+      "type": "string"
+    },
+    "TopicScore": {
+      "additionalProperties": false,
+      "properties": {
+        "topic_id": {
+          "format": "uuid",
+          "title": "Topic Id",
+          "type": "string"
+        },
+        "index": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Index",
+          "type": "number"
+        },
+        "colour": {
+          "$ref": "#/$defs/TopicColour"
+        }
+      },
+      "required": [
+        "topic_id",
+        "index",
+        "colour"
+      ],
+      "title": "TopicScore",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Write report texts after the API has calculated the index (Flow 2, step 4).",
+  "properties": {
+    "message_id": {
+      "description": "Unique id of this message. A repeated delivery has the same id.",
+      "format": "uuid",
+      "title": "Message Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "created_at": {
+      "description": "When the message was sent, ISO 8601 with a time zone.",
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "type": {
+      "const": "write_reports",
+      "default": "write_reports",
+      "title": "Type",
+      "type": "string"
+    },
+    "lesson_id": {
+      "format": "uuid",
+      "title": "Lesson Id",
+      "type": "string"
+    },
+    "analysis": {
+      "additionalProperties": true,
+      "description": "The `analysis` result that the ML service sent earlier.",
+      "title": "Analysis",
+      "type": "object"
+    },
+    "lesson_index": {
+      "maximum": 100,
+      "minimum": 0,
+      "title": "Lesson Index",
+      "type": "number"
+    },
+    "topics": {
+      "items": {
+        "$ref": "#/$defs/TopicScore"
+      },
+      "title": "Topics",
+      "type": "array"
+    },
+    "reader_languages": {
+      "$ref": "#/$defs/ReaderLanguages"
+    }
+  },
+  "required": [
+    "message_id",
+    "created_at",
+    "lesson_id",
+    "analysis",
+    "lesson_index",
+    "topics",
+    "reader_languages"
+  ],
+  "title": "WriteReports",
+  "type": "object"
+}
