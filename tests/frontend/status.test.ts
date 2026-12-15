@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { getStatus } from '@/lib/status';
 
 test('below 50% returns red', () => {
-  expect(getStatus(0)).toBe('green');
+  expect(getStatus(0)).toBe('red');
   expect(getStatus(49)).toBe('red');
 });
 
