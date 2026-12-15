@@ -106,7 +106,9 @@ def read_wav(path):
 
     with wave.open(str(path), "rb") as f:
         if f.getnchannels() != 1 or f.getframerate() != SAMPLE_RATE or f.getsampwidth() != 2:
-            raise ValueError(f"{path} must be mono {SAMPLE_RATE} Hz 16-bit PCM; run stage 0 (ml.preprocessing.prepare) first")
+            raise ValueError(
+                f"{path} must be mono {SAMPLE_RATE} Hz 16-bit PCM; run stage 0 (ml.preprocessing.prepare) first"
+            )
         frames = f.readframes(f.getnframes())
     return np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
 
@@ -147,7 +149,9 @@ def transcribe_file(path, language: str = "auto", model: str | None = None) -> d
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m ml.asr", description="Stage 0 + stage 2: file -> JSON segments with words")
+    parser = argparse.ArgumentParser(
+        prog="python -m ml.asr", description="Stage 0 + stage 2: file -> JSON segments with words"
+    )
     parser.add_argument("file", help="audio or video file")
     parser.add_argument("--language", choices=LANGUAGES, default="auto")
     parser.add_argument("--model", help=f"Whisper model (default: $ASR_MODEL or {DEFAULT_MODEL})")

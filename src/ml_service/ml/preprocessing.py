@@ -45,7 +45,8 @@ def duration_seconds(path) -> float:
 def has_audio(path) -> bool:
     _require_ffmpeg()
     out = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", str(path)],
+        ["ffprobe", "-v", "error", "-select_streams", "a",
+         "-show_entries", "stream=index", "-of", "csv=p=0", str(path)],
         capture_output=True, text=True,
     )
     return out.returncode == 0 and out.stdout.strip() != ""
