@@ -14,13 +14,13 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-      working-directory: src/frontend
+        working-directory: src/frontend
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
 
       - name: Set up Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -32,13 +32,13 @@ jobs:
       - name: Lint frontend
         run: npm run lint
 
-      - name: Test frontend
-        run: npm test
-
       - name: Check types
         run: npm run typecheck
 
-      -name: Build frontend
+      - name: Test frontend
+        run: npm test
+
+      - name: Build frontend
         run: npm run build
 
   backend:
