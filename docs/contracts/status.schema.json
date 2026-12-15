@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ETairkhan/diplomka/docs/contracts/status.schema.json",
+  "$defs": {
+    "Stage": {
+      "description": "`pipeline_stage`.",
+      "enum": [
+        "material_extraction",
+        "topic_generation",
+        "audio_preparation",
+        "denoise_vad",
+        "transcription",
+        "diarization",
+        "analysis",
+        "report_generation"
+      ],
+      "title": "Stage",
+      "type": "string"
+    },
+    "StageState": {
+      "description": "`stage_state`.",
+      "enum": [
+        "queued",
+        "processing",
+        "completed",
+        "failed",
+        "retrying"
+      ],
+      "title": "StageState",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Progress of one stage. Sent when a stage starts, ends, fails or is repeated (FR-4.5).",
+  "properties": {
+    "message_id": {
+      "description": "Unique id of this message. A repeated delivery has the same id.",
+      "format": "uuid",
+      "title": "Message Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "created_at": {
+      "description": "When the message was sent, ISO 8601 with a time zone.",
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "type": {
+      "const": "status",
+      "default": "status",
+      "title": "Type",
+      "type": "string"
+    },
+    "lesson_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Lesson Id"
+    },
+    "material_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Material Id"
+    },
+    "stage": {
+      "$ref": "#/$defs/Stage"
+    },
+    "state": {
+      "$ref": "#/$defs/StageState"
+    },
+    "attempt": {
+      "default": 1,
+      "description": "Up to 3 attempts per stage (NFR-2.3).",
+      "maximum": 3,
+      "minimum": 1,
+      "title": "Attempt",
+      "type": "integer"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Reason of the failure; required when state is failed.",
+      "title": "Error"
+    }
+  },
+  "required": [
+    "message_id",
+    "created_at",
+    "lesson_id",
+    "stage",
+    "state"
+  ],
+  "title": "Status",
+  "type": "object"
+}
