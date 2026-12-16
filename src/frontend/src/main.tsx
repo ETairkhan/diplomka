@@ -8,12 +8,21 @@ import App from "./App";
 
 const queryClient = new QueryClient();
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-    <React.StrictMode>
-        <QueryClientProvider client={queryClient}>
-            <BrowserRouter>
-                <App />
-            </BrowserRouter>
-        </QueryClientProvider>
-    </React.StrictMode>
-);
+async function start() {
+    if (import.meta.env.DEV && import.meta.env.VITE_MOCKS === "true") {
+        const { worker } = await import("./mocks/browser");
+        await worker.start({ onUnhandledRequest: "bypass" });
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")!).render(
+        <React.StrictMode>
+            <QueryClientProvider client={queryClient}>
+                <BrowserRouter>
+                    <App />
+                </BrowserRouter>
+            </QueryClientProvider>
+        </React.StrictMode>
+    );
+}
+
+start();

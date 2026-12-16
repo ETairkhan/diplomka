@@ -1,0 +1,42 @@
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import * as client from "@/api/client";
+import type { User } from "@/api/client";
+import { AuthContext } from "./auth-context";
+
+type Props = {
+    children: ReactNode;
+};
+
+export function AuthProvider({ children }: Props) {
+    const { t } = useTranslation();
+    const [user, setUser] = useState<User | null>(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        client
+            .refreshSession()
+            .then((session) => setUser(session.user))
+            .catch(() => setUser(null))
+            .finally(() => setLoading(false));
+    }, []);
+
+    async function login(email: string, password: string) {
+        const session = await client.login(email, password);
+        setUser(session.user);
+    }
+
+    async function logout() {
+        await client.logout();
+        setUser(null);
+    }
+
+    if (loading) {
+        return <p className="p-8 text-muted-foreground">{t("common.loading")}</p>;
+    }
+
+    return <AuthContext value={{ user, login, logout }}>{children}</AuthContext>;
+}
+
+export default AuthProvider;
