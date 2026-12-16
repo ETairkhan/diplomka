@@ -1,0 +1,17 @@
+# AI use log
+
+Tool, date, purpose and the key prompts used in the project. The PA1 report (Section 8, AI Use Statement) refers to this file.
+
+## PA1 report
+
+| Date | Tool | Purpose | Parts of the work |
+|---|---|---|---|
+| October 2026 | Combining the team's documents into the PA1 report and shortening them; drafting Sections 6 and 7 from the proposal and the technical specification | PA1 report, Sections 1-8 |
+| December 2026 | Checking the PA1 report against the grading criteria and revising it from the team's documents | PA1 report: stakeholders, milestones, findings-to-requirements table, reviews table, scoring of key decisions, success criteria split, IEEE reference numbering and full author lists, DOI check |
+
+### Key prompts, December 2026 (original language: Russian)
+
+1. "посмотри задание и что надо сделать. Это по дипломной работе. Проверь детально по критериям и сверь как сделал я, что там не хватает, что добавить по критериям"
+   (Read the assignment, check the report against each criterion, list what is missing.)
+
+<!-- Add the prompts used to assemble the first version of the report and the other project documents. -->
