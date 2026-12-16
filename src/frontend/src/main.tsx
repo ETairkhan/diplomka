@@ -24,4 +24,5 @@ async function start() {
         </React.StrictMode>
     );
 }
+
 start();
