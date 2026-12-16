@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL;
+export const API_URL = import.meta.env.VITE_API_URL || "/api";
 
 export interface User {
     id: string;
@@ -37,7 +37,7 @@ export class ApiError extends Error {
         message: string,
         public readonly status: number,
         public readonly code: string,
-        public readonly requestId: string,
+        public readonly requestId: string
     ) {
         super(message);
         this.name = "ApiError";
@@ -45,30 +45,39 @@ export class ApiError extends Error {
 }
 
 let accessToken: string | null = null;
+let refreshing: Promise<AuthSession> | null = null;
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function send(path: string, init: RequestInit): Promise<Response> {
     const headers = new Headers(init.headers);
     headers.set("Accept", "application/json");
     if (init.body && !headers.has("Content-Type")) {
         headers.set("Content-Type", "application/json");
     }
+    if (accessToken) {
+        headers.set("Authorization", `Bearer ${accessToken}`);
+    }
+    return fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers });
+}
 
-    const response = await fetch(`${API_URL}${path}`, {
-        ...init,
-        credentials: "include",
-        headers,
-    });
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    let response = await send(path, init);
 
-    if (!response.ok) {
-        const body = (await response.json()) as ErrorResponse;
-        throw new ApiError(
-            body.error.message,
-            response.status,
-            body.error.code,
-            body.error.request_id,
-        );
+    // On /auth/* a 401 means a wrong password or a dead refresh token, not an expired access token.
+    if (response.status === 401 && !path.startsWith("/auth/")) {
+        await refreshSession();
+        response = await send(path, init);
     }
 
+    if (!response.ok) {
+        // A proxy can answer 502 with an HTML page instead of the API error format.
+        const body = (await response.json().catch(() => null)) as ErrorResponse | null;
+        throw new ApiError(
+            body?.error?.message ?? response.statusText,
+            response.status,
+            body?.error?.code ?? "unknown_error",
+            body?.error?.request_id ?? ""
+        );
+    }
     if (response.status === 204) {
         return undefined as T;
     }
@@ -84,9 +93,7 @@ export async function getHealth(): Promise<{ status: string; request_id: string 
     return request<{ status: string; request_id: string }>("/health");
 }
 
-export async function registerOrganization(
-    input: RegisterOrganizationInput,
-): Promise<AuthSession> {
+export async function registerOrganization(input: RegisterOrganizationInput): Promise<AuthSession> {
     const session = await request<AuthSession>("/auth/register-org", {
         method: "POST",
         body: JSON.stringify(input),
@@ -102,9 +109,20 @@ export async function login(email: string, password: string): Promise<AuthSessio
     return rememberSession(session);
 }
 
-export async function refreshSession(): Promise<AuthSession> {
-    const session = await request<AuthSession>("/auth/refresh", { method: "POST" });
-    return rememberSession(session);
+async function requestRefresh(): Promise<AuthSession> {
+    const refresh = () => request<AuthSession>("/auth/refresh", { method: "POST" });
+    // All tabs share one cookie, so they must take turns. Web Locks need https or localhost.
+    return navigator.locks ? navigator.locks.request("auth-refresh", refresh) : refresh();
+}
+
+// The refresh token is single-use, so parallel callers must share one request.
+export function refreshSession(): Promise<AuthSession> {
+    refreshing ??= requestRefresh()
+        .then(rememberSession)
+        .finally(() => {
+            refreshing = null;
+        });
+    return refreshing;
 }
 
 export async function logout(): Promise<void> {
@@ -113,10 +131,5 @@ export async function logout(): Promise<void> {
 }
 
 export async function getCurrentUser(): Promise<User> {
-    if (!accessToken) {
-        throw new Error("No access token; restore the session or sign in first");
-    }
-    return request<User>("/me", {
-        headers: { Authorization: `Bearer ${accessToken}` },
-    });
+    return request<User>("/me");
 }
