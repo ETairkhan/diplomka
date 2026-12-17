@@ -6,5 +6,5 @@ Supervisor: Khaimuldin Nursultan Gazizovich. Weekly meetings; after each meeting
 |---|---|---|---|---|
 | Oct 2026 | Literature review | Do not write "et al." in the reference list; list all authors | All references list every author (PA1, PA2) | Done |
 | Oct 2026 | All documents | Write documents in plain language, in the team's own words | Documents rewritten; AI use disclosed | Done |
-| Oct 2026 | Verification plan | Approval needed for the proposed targets (teacher time, SUS); raised by the team | Marked as proposed until approval | Open |
+| Oct 2026 | Verification plan | Approval needed for the proposed targets (teacher time, SUS); raised by the team | Marked as proposed until approval | Done |
 
