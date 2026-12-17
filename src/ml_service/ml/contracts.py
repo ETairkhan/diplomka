@@ -19,7 +19,7 @@ import sys
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Annotated, Literal, Optional, Union
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
@@ -142,7 +142,7 @@ class TopicScore(_Model):
 class ReaderLanguages(_Model):
     teacher: Language
     student: Language
-    parent: Optional[Language] = Field(None, description="Null when the student has no linked parent.")
+    parent: Language | None = Field(None, description="Null when the student has no linked parent.")
 
 
 class WriteReports(_Message):
@@ -163,12 +163,12 @@ class Status(_Message):
     """Progress of one stage. Sent when a stage starts, ends, fails or is repeated (FR-4.5)."""
 
     type: Literal["status"] = "status"
-    lesson_id: Optional[UUID]
-    material_id: Optional[UUID] = None
+    lesson_id: UUID | None
+    material_id: UUID | None = None
     stage: Stage
     state: StageState
     attempt: int = Field(1, ge=1, le=3, description="Up to 3 attempts per stage (NFR-2.3).")
-    error: Optional[str] = Field(None, description="Reason of the failure; required when state is failed.")
+    error: str | None = Field(None, description="Reason of the failure; required when state is failed.")
 
     @model_validator(mode="after")
     def _check(self):
@@ -235,11 +235,11 @@ class ReportsPayload(_Model):
     kind: Literal["reports"] = "reports"
     teacher: str
     student: str
-    parent: Optional[str] = None
+    parent: str | None = None
 
 
 Payload = Annotated[
-    Union[TopicsPayload, TranscriptPayload, AnalysisPayload, ReportsPayload],
+    TopicsPayload | TranscriptPayload | AnalysisPayload | ReportsPayload,
     Field(discriminator="kind"),
 ]
 
@@ -248,11 +248,11 @@ class Result(_Message):
     """Output of a finished step: topics, transcript, analysis or report texts."""
 
     type: Literal["result"] = "result"
-    lesson_id: Optional[UUID]
-    material_id: Optional[UUID] = None
+    lesson_id: UUID | None
+    material_id: UUID | None = None
     payload: Payload
     model_version: str = Field(min_length=1, examples=["faster-whisper large-v3"])
-    prompt_version: Optional[str] = Field(None, description="Set when an LLM prompt was used (FR-15.3).")
+    prompt_version: str | None = Field(None, description="Set when an LLM prompt was used (FR-15.3).")
 
     @model_validator(mode="after")
     def _check(self):
@@ -263,8 +263,8 @@ class Result(_Message):
         return self
 
 
-TaskMessage = Annotated[Union[ExtractTopics, ProcessLesson, WriteReports], Field(discriminator="type")]
-EventMessage = Annotated[Union[Status, Result], Field(discriminator="type")]
+TaskMessage = Annotated[ExtractTopics | ProcessLesson | WriteReports, Field(discriminator="type")]
+EventMessage = Annotated[Status | Result, Field(discriminator="type")]
 
 MESSAGES: dict[str, type[_Message]] = {
     "extract_topics": ExtractTopics,
