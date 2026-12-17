@@ -1,0 +1,17 @@
+%% DATERA EDU - lesson processing states (FR-4.5, FR-4.6, NFR-2.2, NFR-2.3)
+stateDiagram-v2
+  [*] --> Uploaded: file stored, consent checked
+  Uploaded --> AudioCleaning: task taken from ml.tasks
+  AudioCleaning --> Recognition: checkpoint saved
+  Recognition --> SpeakerSeparation: checkpoint saved
+  SpeakerSeparation --> Analysis: transcript saved
+  Analysis --> Reports: index and map computed by API
+  Reports --> Done: reports saved
+  AudioCleaning --> Error: 3 failed attempts
+  Recognition --> Error: 3 failed attempts
+  SpeakerSeparation --> Error: 3 failed attempts
+  Analysis --> Error: 3 invalid LLM answers
+  Reports --> Error: 3 failed attempts
+  Error --> Uploaded: teacher presses Restart (resume from last checkpoint)
+  Done --> Analysis: teacher fixes speaker labels (FR-6.4)
+  Done --> [*]

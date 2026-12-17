@@ -1,0 +1,33 @@
+%% DATERA EDU - deployment diagram (MVP). Editable source; export: mmdc -i deployment-diagram.mmd -o deployment-diagram.png
+flowchart LR
+  subgraph Client["User device (browser)"]
+    B["Web client<br/>React SPA, static files"]
+  end
+  subgraph KZ["Project server in Kazakhstan (Ubuntu 24.04, NVIDIA GPU >= 16 GB, Docker Compose)"]
+    N["nginx<br/>HTTPS, TLS 1.2+<br/>/ -> SPA, /api -> API, /media -> MinIO"]
+    A["api container<br/>Go 1.22, chi, pgx<br/>port 8081 (internal)"]
+    W["ml-worker container<br/>Python 3.11, CUDA<br/>ffmpeg, faster-whisper, pyannote"]
+    Q[("rabbitmq<br/>ml.tasks / ml.events<br/>durable queues")]
+    P[("postgres 16 + pgvector<br/>volume pgdata, daily backup 7 days")]
+    R[("redis<br/>sessions, login limit")]
+    M[("minio (pinned image)<br/>S3 API, encrypted audio,<br/>materials, checkpoints")]
+    G["NVIDIA GPU"]
+  end
+  subgraph Ext["External services"]
+    L["Cloud LLM API<br/>(anonymised text only)"]
+    S["SMTP service (stage 2)"]
+    T["Training GPU server in KZ (stage 2)"]
+  end
+  B -- "HTTPS 443" --> N
+  N -- "HTTP /api" --> A
+  N -- "signed URL /media" --> M
+  A -- "SQL" --> P
+  A -- "sessions" --> R
+  A -- "S3 put/get, presign" --> M
+  A -- "AMQP publish/consume" --> Q
+  Q -- "AMQP" --> W
+  W -- "S3 get/put" --> M
+  W --- G
+  W -- "HTTPS JSON" --> L
+  A -. "SMTP (stage 2)" .-> S
+  A -. "export anonymised set (stage 2)" .-> T

@@ -1,0 +1,46 @@
+%% DATERA EDU - main MVP flow: from recording upload to reports (Flow 2, scenario S3)
+sequenceDiagram
+  autonumber
+  actor T as Teacher
+  participant WC as Web client
+  participant API as Backend API (Go)
+  participant S3 as MinIO
+  participant MQ as RabbitMQ
+  participant ML as ML worker (Python)
+  participant LLM as Cloud LLM (via adapter)
+  participant DB as PostgreSQL
+  T->>WC: choose student, language, file
+  WC->>API: POST /lessons (metadata)
+  API->>DB: check consent (FR-2.1)
+  alt no consent
+    API-->>WC: 409 consent required
+  else consent given
+    API->>S3: presigned upload URL
+    WC->>S3: upload file (progress, FR-4.3)
+    API->>DB: lesson status = Uploaded
+    API->>MQ: publish process_lesson (lesson_id, topics, participants)
+    API-->>WC: 202 Accepted
+  end
+  MQ->>ML: deliver task (manual ack)
+  loop stages 0-3: prepare, denoise+VAD, ASR, diarization
+    ML->>S3: read input / write checkpoint
+    ML->>MQ: status(stage, completed)
+    MQ->>API: status event
+    API->>DB: update lesson status (FR-4.5)
+  end
+  ML->>ML: anonymise transcript (FR-7.6)
+  ML->>LLM: transcript + material fragments
+  LLM-->>ML: JSON topic statuses with time codes
+  ML->>ML: validate JSON schema, retry up to 3 (FR-7.5)
+  ML->>MQ: result(analysis)
+  MQ->>API: result
+  API->>DB: save assessments, compute index and map (FR-8.1)
+  API->>MQ: publish write_reports
+  MQ->>ML: write_reports
+  ML->>LLM: anonymised analysis + index
+  LLM-->>ML: three report texts
+  ML->>MQ: result(reports)
+  MQ->>API: result
+  API->>DB: restore real names, save reports, status = Done
+  WC->>API: GET /lessons/{id} (polling every 5 s)
+  API-->>WC: Done, report links
