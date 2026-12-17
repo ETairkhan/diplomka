@@ -1,4 +1,6 @@
 # Base dependencies. Heavy ML packages are added when each stage is connected:
-# torch, faster-whisper, pyannote.audio, deepfilternet
+# torch, pyannote.audio, deepfilternet
 pika==1.3.2
 pydantic==2.14.4
+faster-whisper==1.2.1
+requests>=2.31
