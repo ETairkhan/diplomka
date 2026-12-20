@@ -69,18 +69,26 @@ def main() -> None:
         for mode in ("auto", "mixed"):
             r = asr.transcribe(wav, language=mode, model=args.model)
             hyp = " ".join(norm(s["text"]) for s in r["segments"])
-            results["modes"][mode] = {"detected": r["detected_language"], "wer": wer(ref, hyp), "text": [s["text"] for s in r["segments"]]}
+            results["modes"][mode] = {
+                "detected": r["detected_language"],
+                "wer": wer(ref, hyp),
+                "text": [s["text"] for s in r["segments"]],
+            }
         # per-segment detection on the VAD segments found in auto mode
         model = asr.load_model(args.model, "cpu", "int8")
         audio = asr.read_wav(wav)
         starts = [s["start_ms"] for s in r["segments"]] + [len(audio) * 1000 // SAMPLE_RATE]
         out = []
-        for a, b in zip(starts[:-1], starts[1:]):
+        for a, b in zip(starts[:-1], starts[1:], strict=True):
             segs, info = model.transcribe(audio[a * 16:b * 16], language=None, beam_size=5, vad_filter=True)
             out.append((info.language, " ".join(s.text.strip() for s in segs)))
         hyp_en = " ".join(norm(t) for lg, t in out if lg == "en")
         ref_en = " ".join(norm(t) for lg, _, t in LINES if lg == "en")
-        results["modes"]["per_segment"] = {"segments": out, "wer": wer(ref, " ".join(norm(t) for _, t in out)), "wer_en": wer(ref_en, hyp_en)}
+        results["modes"]["per_segment"] = {
+            "segments": out,
+            "wer": wer(ref, " ".join(norm(t) for _, t in out)),
+            "wer_en": wer(ref_en, hyp_en),
+        }
     text = json.dumps(results, ensure_ascii=False, indent=2)
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8")
