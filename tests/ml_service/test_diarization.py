@@ -1,3 +1,5 @@
+import numpy as np
+
 from ml.contracts import TranscriptPayload
 from ml.diarization import (
     build_transcript,
@@ -8,6 +10,9 @@ from ml.diarization import (
     is_question,
     merge_speakers,
     pause_threshold_ms,
+    refine_by_voice,
+    smooth_by_sentence,
+    split_sentences,
 )
 
 
@@ -104,3 +109,69 @@ def test_single_speaker_is_the_teacher():
     transcript, _ = build_transcript(ASR, turns)
     assert transcript["speakers"] == [{"label": "SPEAKER_00", "role": "teacher"}]
     assert transcript["pauses"] == []
+
+
+# ---------- sentence smoothing and voice refinement ----------
+
+
+def sentence_words(texts, speaker="SPEAKER_00", start=0, step=1000):
+    words = []
+    for i, text in enumerate(texts):
+        words.append({**w(text, start + i * step, start + (i + 1) * step), "speaker": speaker})
+    return words
+
+
+def test_split_sentences_on_terminal_punctuation():
+    words = sentence_words(["Привет,", "класс.", "Как", "дела?", "Хорошо"])
+    result = [[x["text"] for x in s] for s in split_sentences(words)]
+    assert result == [["Привет,", "класс."], ["Как", "дела?"], ["Хорошо"]]
+
+
+def test_smoothing_gives_a_sentence_one_speaker():
+    words = sentence_words(["Да,", "куда", "потом", "вода?"])
+    words[0]["speaker"] = "SPEAKER_01"                    # one word jumped to the other speaker
+    assert {x["speaker"] for x in smooth_by_sentence(words)} == {"SPEAKER_00"}
+
+
+def _dialogue():
+    """Teacher asks, student answers; pyannote glued the middle into one speaker."""
+    texts = [
+        ["Что", "такое", "атом?"], ["Это", "частица", "вещества."],
+        ["А", "что", "внутри?"], ["Ядро", "и", "электроны."],
+        ["Хорошо,", "а", "заряд?"], ["Ядро", "заряжено", "положительно."],
+    ]
+    words, voices = [], {}
+    for i, sentence in enumerate(texts):
+        for j, text in enumerate(sentence):
+            start = i * 4000 + j * 1000
+            words.append({**w(text, start, start + 1000), "speaker": "SPEAKER_00"})
+        voices[i * 4000] = np.array([1.0, 0.0]) if i % 2 == 0 else np.array([0.0, 1.0])
+    for x in words[-3:]:
+        x["speaker"] = "SPEAKER_01"                         # pyannote only separated the last sentence
+
+    def embed(start_ms, end_ms):
+        return voices[start_ms]
+
+    return words, embed
+
+
+def test_voice_refinement_separates_glued_speakers():
+    words, embed = _dialogue()
+    result = refine_by_voice(smooth_by_sentence(words), embed)
+    segments = group_segments(result)
+    assert len(segments) == 6
+    assert len({s["speaker"] for s in segments}) == 2
+    assert segments[0]["speaker"] == segments[2]["speaker"] != segments[1]["speaker"]
+
+
+def test_voice_refinement_keeps_pyannote_when_one_voice():
+    words, _ = _dialogue()
+    same = lambda a, b: np.array([1.0, 0.0])  # noqa: E731
+    words = smooth_by_sentence(words)
+    assert refine_by_voice(words, same) == words
+
+
+def test_voice_refinement_needs_two_pyannote_speakers():
+    words, embed = _dialogue()
+    words = [{**x, "speaker": "SPEAKER_00"} for x in smooth_by_sentence(words)]
+    assert refine_by_voice(words, embed) == words

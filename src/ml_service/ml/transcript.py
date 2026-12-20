@@ -23,7 +23,8 @@ def run(path, language: str = "auto", model: str | None = None) -> tuple[dict, d
         wav = prepare(path, Path(tmp) / "audio.wav")
         recognised = asr.transcribe(wav, language=language, model=model)
         turns = diarization.speaker_turns(wav)
-    transcript, scores = diarization.build_transcript(recognised, turns)
+        embed = diarization.voice_embedder(asr.read_wav(wav))
+        transcript, scores = diarization.build_transcript(recognised, turns, embed=embed)
     TranscriptPayload(**transcript)                       # the queue contract must accept it
     return transcript, {"asr_model": recognised["model"], "teacher_scores": scores}
 

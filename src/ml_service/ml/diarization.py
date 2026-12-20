@@ -1,10 +1,12 @@
 """Stage 3. Speaker separation (FR-6.2 - FR-6.4, FR-6.6).
 
 1. pyannote.audio finds who speaks when (speaker turns).
-2. Every word from Whisper gets the speaker whose turn covers it best.
-3. Words of one speaker that follow each other become one segment: "speaker - time - text".
-4. The teacher is the speaker with the larger share of speech and of questions.
-5. A student pause is a silence of STUDENT_PAUSE_SECONDS or more between a teacher
+2. Every word from Whisper gets the speaker whose turn covers it best; a sentence gets one speaker.
+3. The speaker of each sentence is checked by its voice (embedding of the sentence, two clusters),
+   because pyannote can glue quick exchanges into one turn.
+4. Words of one speaker that follow each other become one segment: "speaker - time - text".
+5. The teacher is the speaker with the larger score from speech time and questions.
+6. A student pause is a silence of STUDENT_PAUSE_SECONDS or more between a teacher
    segment and the student's answer.
 
 pyannote/speaker-diarization-3.1 is a gated model: accept its terms on huggingface.co
@@ -29,6 +31,21 @@ def pause_threshold_ms() -> int:
 # ---------- 1. Speaker turns ----------
 
 
+def allow_pyannote_checkpoints() -> None:
+    """torch 2.6+ loads checkpoints with weights_only=True.
+
+    These are the classes the pyannote 3.x checkpoints contain; allowing them is safer than
+    switching weights_only off.
+    """
+    import torch
+    from pyannote.audio.core.model import Introspection
+    from pyannote.audio.core.task import Problem, Resolution, Specifications
+
+    torch.serialization.add_safe_globals(
+        [torch.torch_version.TorchVersion, Introspection, Specifications, Problem, Resolution]
+    )
+
+
 @lru_cache(maxsize=1)
 def load_pipeline():
     token = os.getenv("HF_TOKEN", "")
@@ -37,6 +54,7 @@ def load_pipeline():
     import torch
     from pyannote.audio import Pipeline
 
+    allow_pyannote_checkpoints()
     pipeline = Pipeline.from_pretrained(PIPELINE, use_auth_token=token)
     if pipeline is None:
         raise RuntimeError(f"can not load {PIPELINE}: accept the model terms on huggingface.co")
@@ -94,6 +112,119 @@ def merge_speakers(words: list[dict], turns: list[dict]) -> list[dict]:
             nearest = min(turns, key=lambda t: min(abs(t["start_ms"] - middle), abs(t["end_ms"] - middle)))
             best = nearest["speaker"]
         result.append({**word, "speaker": best or "SPEAKER_00"})
+    return result
+
+
+def split_sentences(words: list[dict]) -> list[list[dict]]:
+    """Cut a word list into sentences. A sentence ends at . ? ! or an ellipsis."""
+    sentences: list[list[dict]] = []
+    current: list[dict] = []
+    for w in words:
+        current.append(w)
+        if w["text"].rstrip("\"')»").endswith((".", "?", "!", "…")):
+            sentences.append(current)
+            current = []
+    if current:
+        sentences.append(current)
+    return sentences
+
+
+def _main_speaker(words: list[dict]) -> str:
+    weight: dict[str, int] = {}
+    for w in words:
+        weight[w["speaker"]] = weight.get(w["speaker"], 0) + max(w["end_ms"] - w["start_ms"], 1)
+    return max(weight, key=lambda k: weight[k])
+
+
+def smooth_by_sentence(words: list[dict]) -> list[dict]:
+    """Give all words of one sentence the speaker who talks longest inside it.
+
+    pyannote turns are imprecise at the edges of short replies, so single words ("Да,", "А,")
+    can jump to the other speaker in the middle of a sentence.
+    """
+    result: list[dict] = []
+    for sentence in split_sentences(words):
+        speaker = _main_speaker(sentence)
+        result.extend({**w, "speaker": speaker} for w in sentence)
+    return result
+
+
+# ---------- 2b. Refine by voice ----------
+
+EMBEDDING_MODEL = "pyannote/wespeaker-voxceleb-resnet34-LM"
+MIN_SENTENCE_MS = 600          # shorter pieces carry too little voice to compare
+SAME_VOICE = 0.8               # two voice clusters closer than this are one person
+
+
+@lru_cache(maxsize=1)
+def load_embedding_model():
+    import torch
+    from pyannote.audio.pipelines.speaker_verification import PretrainedSpeakerEmbedding
+
+    allow_pyannote_checkpoints()
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    return PretrainedSpeakerEmbedding(EMBEDDING_MODEL, device=device, use_auth_token=os.getenv("HF_TOKEN", ""))
+
+
+def voice_embedder(samples):
+    """Return a function (start_ms, end_ms) -> voice vector for a prepared WAV (float32 samples)."""
+    import numpy as np
+    import torch
+
+    model = load_embedding_model()
+
+    def embed(start_ms: int, end_ms: int):
+        clip = torch.from_numpy(samples[start_ms * 16:end_ms * 16])[None, None]
+        vec = np.asarray(model(clip))[0]
+        return vec / np.linalg.norm(vec)
+
+    return embed
+
+
+def refine_by_voice(words: list[dict], embed) -> list[dict]:
+    """Re-label sentences by clustering their voice, for a one-to-one lesson (two speakers).
+
+    pyannote can glue quick exchanges into one long turn when the pauses between the speakers are
+    short. A voice vector of each sentence does not have this problem. The two voice clusters get
+    the pyannote labels they overlap most, so the labels stay the same. A sentence that is too
+    short to embed keeps its pyannote label. Nothing changes when there is no second voice.
+
+    `words` already carry `speaker` from pyannote. `embed(start_ms, end_ms)` returns a unit vector.
+    """
+    import numpy as np
+    from sklearn.cluster import AgglomerativeClustering
+
+    labels = sorted({w["speaker"] for w in words})
+    sentences = split_sentences(words)
+    usable = [s for s in sentences if s[-1]["end_ms"] - s[0]["start_ms"] >= MIN_SENTENCE_MS]
+    if len(labels) < 2 or len(usable) < 4:
+        return words
+
+    vectors = np.stack([embed(s[0]["start_ms"], s[-1]["end_ms"]) for s in usable])
+    cluster = AgglomerativeClustering(n_clusters=2, metric="cosine", linkage="average").fit_predict(vectors)
+    centres = [vectors[cluster == k].mean(axis=0) for k in (0, 1)]
+    if min(np.sum(cluster == 0), np.sum(cluster == 1)) == 0:
+        return words
+    similarity = float(centres[0] @ centres[1] / (np.linalg.norm(centres[0]) * np.linalg.norm(centres[1])))
+    if similarity >= SAME_VOICE:
+        return words
+
+    # which pyannote label does each cluster mostly hold? (time of the sentence's words)
+    overlap = {(k, lab): 0 for k in (0, 1) for lab in labels}
+    for sentence, k in zip(usable, cluster, strict=True):
+        for w in sentence:
+            overlap[(int(k), w["speaker"])] += max(w["end_ms"] - w["start_ms"], 1)
+    best = max(
+        ((a, b) for a in labels for b in labels if a != b),
+        key=lambda pair: overlap[(0, pair[0])] + overlap[(1, pair[1])],
+    )
+    mapping = {0: best[0], 1: best[1]}
+
+    new_label = {id(s): mapping[int(k)] for s, k in zip(usable, cluster, strict=True)}
+    result: list[dict] = []
+    for sentence in sentences:
+        speaker = new_label.get(id(sentence))
+        result.extend({**w, "speaker": speaker or w["speaker"]} for w in sentence)
     return result
 
 
@@ -176,10 +307,18 @@ def find_pauses(segments: list[dict], roles: dict[str, str], threshold_ms: int |
 # ---------- Whole stage ----------
 
 
-def build_transcript(asr_result: dict, turns: list[dict], threshold_ms: int | None = None) -> tuple[dict, dict]:
-    """ASR result + speaker turns -> (`TranscriptPayload` from ml/contracts.py, teacher scores)."""
+def build_transcript(
+    asr_result: dict, turns: list[dict], threshold_ms: int | None = None, embed=None
+) -> tuple[dict, dict]:
+    """ASR result + speaker turns -> (`TranscriptPayload` from ml/contracts.py, teacher scores).
+
+    With `embed` (see `voice_embedder`) the sentence labels are refined by voice.
+    """
     words = [w for seg in asr_result["segments"] for w in seg["words"]]
-    segments = group_segments(merge_speakers(words, turns))
+    words = smooth_by_sentence(merge_speakers(words, turns))
+    if embed is not None:
+        words = refine_by_voice(words, embed)
+    segments = group_segments(words)
     teacher, scores = find_teacher(segments)
     labels = sorted({s["speaker"] for s in segments})
     roles = {label: ("teacher" if label == teacher else "student") for label in labels}
