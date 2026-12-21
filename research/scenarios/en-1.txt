@@ -1,0 +1,35 @@
+# id: en-1
+# language: en
+# topic: Past simple, English lesson
+T: Good afternoon, Sam. How are you today?
+S: Hi. I am fine, thank you. A little tired after school.
+T: That is okay. Today we are going to practise the past simple tense. Do you remember when we use it?
+S: We use it for actions that finished in the past.
+T: Exactly. For example, I visited my grandmother yesterday. What is the ending of the verb visit in the past?
+S: It is e d. Visited.
+T: Perfect. Now tell me, what did you do last weekend?
+S: On Saturday I played football with my friends, and on Sunday I stayed at home.
+T: Very good. Did you watch any films?
+S: Yes, I watched a comedy in the evening.
+T: Great. Now let us talk about irregular verbs. What is the past form of the verb go?
+S: Went. I went to the park.
+T: Correct. And the past form of the verb eat?
+[пауза]
+S: Ate. I ate pizza on Saturday.
+T: Excellent. What about the verb buy?
+S: Bought. My mother bought a new bag.
+T: Good. Now I will ask you a few questions. Did you wake up early on Sunday?
+S: No, I did not. I woke up at ten o'clock.
+T: Notice that after did we use the first form of the verb. We do not say did woke, we say did wake. Can you repeat the question for me?
+S: Did you wake up early on Sunday?
+T: Perfect. Now make a question with the verb see. Ask me about the cinema.
+S: Did you see the new film at the cinema?
+T: Yes, I did. I saw it last Friday, and I really liked it. Now it is your turn. Tell me a short story about your last holiday.
+[пауза]
+S: Last summer we went to the sea. We swam every day and we ate a lot of ice cream. One day it rained, so we visited a museum. I took many photos, and I was very happy.
+T: That is a wonderful story. You used the past simple very well. Only one small correction: we say took many photos, you said it correctly. Well done.
+S: Thank you. Can I have homework?
+T: Of course. Please write ten sentences about your last birthday and use five irregular verbs.
+S: Okay. I will send them tomorrow.
+T: That is all for today. Thank you, Sam, and see you on Thursday.
+S: Thank you. Goodbye.

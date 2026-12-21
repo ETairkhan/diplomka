@@ -6,6 +6,8 @@ Experiments that are not part of the running service. Results go to `docs/resear
 | :-- | :-- |
 | `wer.py` | Word error rate of Whisper models on recordings with a reference text (NFR-5.1) |
 | `fleurs_manifest.py` | Makes a `wer.py` manifest from the public FLEURS test set |
+| `scenario_manifest.py` | Makes references and a manifest from lesson scripts in `scenarios/` |
+| `scenarios/` | Scripts of test lessons (en, ru, mixed) to read aloud and record |
 
 ## Data
 

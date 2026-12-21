@@ -25,3 +25,8 @@ def test_summary_weights_by_words():
     (line,) = wer.summary(rows)
     assert line["wer"] == 0.1 and line["rtf"] == 0.5 and line["files"] == 2
     assert "| m | ru | 2 |" in wer.markdown([line])
+
+
+def test_normalize_writes_small_numbers_as_digits():
+    assert wer.normalize("Ten sentences, пять примеров") == "10 sentences 5 примеров"
+    assert wer.normalize("10 sentences, 5 примеров") == "10 sentences 5 примеров"

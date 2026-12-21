@@ -35,11 +35,21 @@ from ml.preprocessing import duration_seconds, prepare  # noqa: E402
 LANGUAGES = ("en", "ru", "mixed")
 
 
+NUMBERS = {  # Whisper writes "10", people say "ten": both sides become digits
+    **{w: str(n) for n, w in enumerate(
+        "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+        "seventeen eighteen nineteen twenty".split())},
+    **{w: str(n) for n, w in enumerate(
+        "ноль один два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать тринадцать "
+        "четырнадцать пятнадцать шестнадцать семнадцать восемнадцать девятнадцать двадцать".split())},
+}
+
+
 def normalize(text: str) -> str:
-    """Lower case, ё -> е, no punctuation, single spaces. Both texts go through the same rules."""
+    """Lower case, ё -> е, no punctuation, numbers 0-20 as digits, single spaces. Same rules for both texts."""
     text = unicodedata.normalize("NFKC", text).lower().replace("ё", "е")
     text = re.sub(r"[^\w\s]|_", " ", text)
-    return " ".join(text.split())
+    return " ".join(NUMBERS.get(w, w) for w in text.split())
 
 
 def word_errors(reference: str, hypothesis: str) -> tuple[int, int]:
@@ -79,6 +89,7 @@ def evaluate(items: list[dict], model: str) -> list[dict]:
                 "id": item["id"], "language": item["language"], "model": model,
                 "errors": errors, "words": words, "wer": round(errors / max(words, 1), 4),
                 "audio_seconds": round(duration_seconds(wav), 1), "processing_seconds": round(seconds, 1),
+                "hypothesis": hypothesis,
             })
             print(f"{model:15} {item['id']:30} WER {rows[-1]['wer']:.3f}", file=sys.stderr)
     return rows
