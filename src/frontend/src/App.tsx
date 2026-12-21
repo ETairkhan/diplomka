@@ -1,29 +1,39 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import AuthProvider from "@/auth/AuthProvider";
 import RequireAuth from "@/auth/RequireAuth";
-import Home from "@/pages/Home";
+import AppShell from "@/layout/AppShell";
+import { menus } from "@/layout/menus";
+import { homeFor } from "@/lib/roles";
+import type { Role } from "@/lib/roles";
 import Login from "@/pages/auth/Login";
+import Stub from "@/pages/Stub";
+
+function cabinet(role: Role) {
+    return (
+        <Route element={<RequireAuth roles={[role]} />}>
+            <Route path={homeFor(role)} element={<AppShell role={role} />}>
+                <Route index element={<Navigate to={menus[role][0].path} replace />} />
+                {menus[role].map((item) => (
+                    <Route key={item.path} path={item.path} element={<Stub title={item.label} />} />
+                ))}
+                {role === "teacher" && (
+                    <Route path="upload" element={<Stub title="menu.upload" />} />
+                )}
+            </Route>
+        </Route>
+    );
+}
 
 function App() {
     return (
         <AuthProvider>
             <Routes>
                 <Route path="/login" element={<Login />} />
-                <Route element={<RequireAuth roles={["system_admin"]} />}>
-                    <Route path="/admin" element={<Home title="cabinet.system_admin" />} />
-                </Route>
-                <Route element={<RequireAuth roles={["org_admin"]} />}>
-                    <Route path="/org" element={<Home title="cabinet.org_admin" />} />
-                </Route>
-                <Route element={<RequireAuth roles={["teacher"]} />}>
-                    <Route path="/teacher" element={<Home title="cabinet.teacher" />} />
-                </Route>
-                <Route element={<RequireAuth roles={["student"]} />}>
-                    <Route path="/student" element={<Home title="cabinet.student" />} />
-                </Route>
-                <Route element={<RequireAuth roles={["parent"]} />}>
-                    <Route path="/parent" element={<Home title="cabinet.parent" />} />
-                </Route>
+                {cabinet("system_admin")}
+                {cabinet("org_admin")}
+                {cabinet("teacher")}
+                {cabinet("student")}
+                {cabinet("parent")}
                 <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
         </AuthProvider>
