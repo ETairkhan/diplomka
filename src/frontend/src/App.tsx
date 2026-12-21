@@ -6,6 +6,7 @@ import { menus } from "@/layout/menus";
 import { homeFor } from "@/lib/roles";
 import type { Role } from "@/lib/roles";
 import Login from "@/pages/auth/Login";
+import Register from "@/pages/auth/Register";
 import Stub from "@/pages/Stub";
 
 function cabinet(role: Role) {
@@ -29,6 +30,7 @@ function App() {
         <AuthProvider>
             <Routes>
                 <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
                 {cabinet("system_admin")}
                 {cabinet("org_admin")}
                 {cabinet("teacher")}

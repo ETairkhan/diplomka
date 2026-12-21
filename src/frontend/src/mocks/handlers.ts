@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
-import type { AuthSession, User } from "@/api/client";
+import type { AuthSession, RegisterOrganizationInput, User } from "@/api/client";
 
 const PASSWORD = "12345678";
 const MAX_FAILED_LOGINS = 5;
@@ -15,6 +15,7 @@ const users = [
 ];
 
 const failedLogins = new Map<string, number>();
+const passwords = new Map<string, string>();
 
 function createUser(id: string, email: string, full_name: string, role: User["role"]): User {
     return { id, organization_id: "1", email, full_name, report_language: "ru", role };
@@ -22,6 +23,11 @@ function createUser(id: string, email: string, full_name: string, role: User["ro
 
 function createSession(user: User): AuthSession {
     return { access_token: `mock-${user.id}`, token_type: "Bearer", expires_in: 900, user };
+}
+
+function startSession(user: User, status = 200) {
+    sessionStorage.setItem(SESSION_KEY, user.id);
+    return HttpResponse.json(createSession(user), { status });
 }
 
 function errorResponse(status: number, code: string) {
@@ -37,14 +43,26 @@ export const handlers = [
         }
 
         const user = users.find((u) => u.email === email);
-        if (!user || password !== PASSWORD) {
+        if (!user || password !== (passwords.get(email) ?? PASSWORD)) {
             failedLogins.set(email, failed + 1);
             return errorResponse(401, "invalid_credentials");
         }
 
         failedLogins.delete(email);
-        sessionStorage.setItem(SESSION_KEY, user.id);
-        return HttpResponse.json(createSession(user));
+        return startSession(user);
+    }),
+
+    http.post(`${API_URL}/auth/register-org`, async ({ request }) => {
+        const input = (await request.json()) as RegisterOrganizationInput;
+        if (users.some((u) => u.email === input.email)) {
+            return errorResponse(409, "email_already_registered");
+        }
+
+        const id = String(users.length + 1);
+        const user = createUser(id, input.email, input.full_name, "org_admin");
+        users.push(user);
+        passwords.set(user.email, input.password);
+        return startSession(user, 201);
     }),
 
     // The real refresh token is an HttpOnly cookie. The mock only remembers who signed in.

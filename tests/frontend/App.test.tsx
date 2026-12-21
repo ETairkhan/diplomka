@@ -60,6 +60,35 @@ test("wrong password shows an error", async () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Неверная почта или пароль");
 });
 
+async function registerOrg(email: string) {
+    fireEvent.change(await screen.findByLabelText("Название организации"), {
+        target: { value: "Bilim" },
+    });
+    fireEvent.change(screen.getByLabelText("Ваше имя и фамилия"), {
+        target: { value: "Марат Ахметов" },
+    });
+    fireEvent.change(screen.getByLabelText("Электронная почта"), {
+        target: { value: email },
+    });
+    fireEvent.change(screen.getByLabelText("Пароль"), {
+        target: { value: "parol2024" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Создать организацию" }));
+}
+
+test("a new organization opens the admin cabinet", async () => {
+    renderAt("/register");
+    await registerOrg("owner@bilim.kz");
+    expect(await screen.findByText("Кабинет организации")).toBeInTheDocument();
+    expect(screen.getByText("Марат Ахметов")).toBeInTheDocument();
+});
+
+test("a registered email cannot be used again", async () => {
+    renderAt("/register");
+    await registerOrg("teacher@test.kz");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Эта почта уже зарегистрирована");
+});
+
 test("parent with a saved session cannot open the teacher cabinet", async () => {
     await login("parent@test.kz", "12345678");
     renderAt("/teacher");

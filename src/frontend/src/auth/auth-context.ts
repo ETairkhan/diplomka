@@ -1,9 +1,10 @@
 import { createContext, useContext } from "react";
-import type { User } from "@/api/client";
+import type { RegisterOrganizationInput, User } from "@/api/client";
 
 type Auth = {
     user: User | null;
     login: (email: string, password: string) => Promise<void>;
+    registerOrg: (input: RegisterOrganizationInput) => Promise<void>;
     logout: () => Promise<void>;
 };
 
