@@ -33,6 +33,7 @@ export default defineConfig({
         alias: {
             "@": path.resolve(__dirname, "src"),
             "@testing-library": path.join(modules, "@testing-library"),
+            "@tanstack/react-query": path.join(modules, "@tanstack/react-query"),
             "react-router-dom": path.join(modules, "react-router-dom"),
             "react-dom": path.join(modules, "react-dom"),
             react: path.join(modules, "react"),

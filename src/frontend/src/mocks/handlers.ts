@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
-import type { AuthSession, RegisterOrganizationInput, User } from "@/api/client";
+import type { AcceptInviteInput, AuthSession, RegisterOrganizationInput, User } from "@/api/client";
 
 const PASSWORD = "12345678";
 const MAX_FAILED_LOGINS = 5;
@@ -13,6 +13,14 @@ const users = [
     createUser("4", "parent@test.kz", "Гульнара Садыкова", "parent"),
     createUser("5", "system@test.kz", "Ержан Омаров", "system_admin"),
 ];
+
+const invite = {
+    email: "new.parent@test.kz",
+    role: "parent",
+    org_name: "Bilim",
+    inviter_name: "Алия Нурланова",
+    student_name: "Айгерим Садыкова",
+};
 
 const failedLogins = new Map<string, number>();
 const passwords = new Map<string, string>();
@@ -61,6 +69,30 @@ export const handlers = [
         const id = String(users.length + 1);
         const user = createUser(id, input.email, input.full_name, "org_admin");
         users.push(user);
+        passwords.set(user.email, input.password);
+        return startSession(user, 201);
+    }),
+
+    http.get(`${API_URL}/invites/:token`, ({ params }) => {
+        if (params.token !== "demo") {
+            return errorResponse(404, "invite_not_found");
+        }
+        return HttpResponse.json(invite);
+    }),
+
+    http.post(`${API_URL}/invites/:token/accept`, async ({ params, request }) => {
+        if (params.token !== "demo") {
+            return errorResponse(404, "invite_not_found");
+        }
+
+        const input = (await request.json()) as AcceptInviteInput;
+        let user = users.find((u) => u.email === invite.email);
+        if (!user) {
+            const id = String(users.length + 1);
+            user = createUser(id, invite.email, "Марат Садыков", "parent");
+            users.push(user);
+        }
+        user.report_language = input.report_language;
         passwords.set(user.email, input.password);
         return startSession(user, 201);
     }),

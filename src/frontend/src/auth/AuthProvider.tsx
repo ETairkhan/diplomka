@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import * as client from "@/api/client";
-import type { RegisterOrganizationInput, User } from "@/api/client";
+import type { AcceptInviteInput, RegisterOrganizationInput, User } from "@/api/client";
 import { AuthContext } from "./auth-context";
 
 type Props = {
@@ -32,6 +32,11 @@ export function AuthProvider({ children }: Props) {
         setUser(session.user);
     }
 
+    async function acceptInvite(token: string, input: AcceptInviteInput) {
+        const session = await client.acceptInvite(token, input);
+        setUser(session.user);
+    }
+
     async function logout() {
         await client.logout();
         setUser(null);
@@ -41,7 +46,11 @@ export function AuthProvider({ children }: Props) {
         return <p className="p-8 text-muted-foreground">{t("common.loading")}</p>;
     }
 
-    return <AuthContext value={{ user, login, registerOrg, logout }}>{children}</AuthContext>;
+    return (
+        <AuthContext value={{ user, login, registerOrg, acceptInvite, logout }}>
+            {children}
+        </AuthContext>
+    );
 }
 
 export default AuthProvider;

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 import { API_URL, login } from "@/api/client";
@@ -18,9 +19,11 @@ afterAll(() => server.close());
 
 function renderAt(path: string) {
     render(
-        <MemoryRouter initialEntries={[path]}>
-            <App />
-        </MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+            <MemoryRouter initialEntries={[path]}>
+                <App />
+            </MemoryRouter>
+        </QueryClientProvider>
     );
 }
 
@@ -87,6 +90,24 @@ test("a registered email cannot be used again", async () => {
     renderAt("/register");
     await registerOrg("teacher@test.kz");
     expect(await screen.findByRole("alert")).toHaveTextContent("Эта почта уже зарегистрирована");
+});
+
+test("an invited parent sets a password and opens the parent cabinet", async () => {
+    renderAt("/invite/demo");
+    expect(await screen.findByText(/приглашает вас как родителя/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Придумайте пароль"), {
+        target: { value: "novyi2024" },
+    });
+    fireEvent.click(screen.getByLabelText("English"));
+    fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
+    expect(await screen.findByText("Кабинет родителя")).toBeInTheDocument();
+});
+
+test("an unknown invite link shows an error", async () => {
+    renderAt("/invite/abc");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Ссылка-приглашение недействительна или устарела"
+    );
 });
 
 test("parent with a saved session cannot open the teacher cabinet", async () => {
