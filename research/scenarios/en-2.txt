@@ -1,0 +1,31 @@
+# id: en-2
+# language: en
+# topic: Recycling and the environment
+T: Hello, Emma. Nice to see you. Did you have a good week?
+S: Hello. Yes, it was a busy week, but a good one.
+T: Today we are going to talk about recycling and how it helps the environment. What do you already know about it?
+S: We separate waste at home. We have one bin for paper and one for plastic.
+T: That is a good start. Why is it important to recycle paper?
+S: Because we save trees, and we use less water and energy.
+T: Exactly. What happens to plastic bottles after we throw them into the right bin?
+S: They are collected and taken to a factory. There they are cleaned and melted.
+T: And what can be made from them?
+S: New bottles, bags, or even clothes.
+T: Right. Many sports jackets are made from recycled plastic. Now, what is the problem with plastic in the ocean?
+[пауза]
+S: Animals can eat it by mistake, and it can hurt them. Also, plastic stays in nature for hundreds of years.
+T: Very good point. What can each person do to reduce waste?
+S: We can use cloth bags instead of plastic bags. We can bring our own bottle of water, and we can repair things instead of throwing them away.
+T: Great ideas. Let us learn some new words. Do you know what compost means?
+S: I think it is a mixture of old food and leaves that becomes good soil.
+T: Exactly. Compost helps the garden grow. Another word is landfill. It is a big place where the rubbish is buried.
+S: So a landfill is bad for the environment?
+T: Yes, because it takes a lot of space and it can pollute the ground and the water. That is why recycling is better.
+S: In my school we have a project. We collect old batteries and take them to a special point.
+T: That is wonderful. Why should we not throw batteries into the usual bin?
+[пауза]
+S: Because they contain dangerous chemicals.
+T: Correct. Now for your task. Please write a short text called How I can help the planet. Use at least five of the new words.
+S: Okay. Can I also add a picture?
+T: Of course, that would be nice. That is all for today. Thank you, Emma, and have a great week.
+S: Thank you. Goodbye.
