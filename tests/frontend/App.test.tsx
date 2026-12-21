@@ -36,7 +36,7 @@ async function signIn(email: string, password: string) {
 
 test("guest is sent from a cabinet to the login page", async () => {
     renderAt("/teacher");
-    expect(await screen.findByRole("heading", { name: "Вход" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Вход в кабинет" })).toBeInTheDocument();
 });
 
 test("after sign in the teacher opens the first section of the cabinet", async () => {
@@ -44,6 +44,14 @@ test("after sign in the teacher opens the first section of the cabinet", async (
     await signIn("teacher@test.kz", "12345678");
     expect(await screen.findByRole("heading", { name: "Ученики" })).toBeInTheDocument();
     expect(screen.getByText("Кабинет преподавателя")).toBeInTheDocument();
+});
+
+test("empty login form marks both fields", async () => {
+    renderAt("/login");
+    fireEvent.click(await screen.findByRole("button", { name: "Войти" }));
+    expect(await screen.findByText("Проверьте адрес почты")).toBeInTheDocument();
+    expect(screen.getByText("Заполните это поле")).toBeInTheDocument();
+    expect(screen.getByLabelText("Электронная почта")).toHaveAttribute("aria-invalid", "true");
 });
 
 test("wrong password shows an error", async () => {
@@ -62,7 +70,7 @@ test("logout returns to the login page", async () => {
     await login("teacher@test.kz", "12345678");
     renderAt("/teacher");
     fireEvent.click(await screen.findByRole("button", { name: "Выйти" }));
-    expect(await screen.findByRole("heading", { name: "Вход" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Вход в кабинет" })).toBeInTheDocument();
 });
 
 test("the phone menu signs out too", async () => {
@@ -71,7 +79,7 @@ test("the phone menu signs out too", async () => {
     const header = await screen.findByRole("banner");
     fireEvent.click(within(header).getByRole("button", { name: "Меню" }));
     fireEvent.click(within(header).getByRole("button", { name: "Выйти" }));
-    expect(await screen.findByRole("heading", { name: "Вход" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Вход в кабинет" })).toBeInTheDocument();
 });
 
 test("if logout fails the user stays signed in and sees an error", async () => {
