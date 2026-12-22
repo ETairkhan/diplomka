@@ -336,6 +336,214 @@ func (p *Postgres) StudentForUser(ctx context.Context, studentID string, user mo
 	return student, nil
 }
 
+func (p *Postgres) CreateConsent(ctx context.Context, studentID string, parent models.User, consentType, textVersion string) (models.Consent, error) {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return models.Consent{}, fmt.Errorf("begin consent grant: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	var linkedStudentID string
+	err = tx.QueryRow(ctx, `
+		SELECT s.id::text
+		FROM students AS s
+		JOIN parent_students AS ps ON ps.student_id = s.id
+		WHERE s.id = $1 AND s.organization_id = $2 AND ps.parent_id = $3
+		FOR UPDATE OF s
+	`, studentID, parent.OrganizationID, parent.ID).Scan(&linkedStudentID)
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		return models.Consent{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.Consent{}, fmt.Errorf("verify parent-student consent access: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `
+		UPDATE consents
+		SET revoked_at = now()
+		WHERE student_id = $1 AND type = $2 AND revoked_at IS NULL
+	`, studentID, consentType); err != nil {
+		return models.Consent{}, fmt.Errorf("close previous consent: %w", err)
+	}
+
+	var consent models.Consent
+	err = tx.QueryRow(ctx, `
+		INSERT INTO consents (student_id, type, given_by, text_version)
+		VALUES ($1, $2, $3, $4)
+		RETURNING id::text, type::text, given_by::text, text_version, given_at, revoked_at
+	`, studentID, consentType, parent.ID, textVersion).Scan(
+		&consent.ID,
+		&consent.Type,
+		&consent.GivenBy,
+		&consent.TextVersion,
+		&consent.GivenAt,
+		&consent.RevokedAt,
+	)
+	if err != nil {
+		return models.Consent{}, fmt.Errorf("insert consent: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return models.Consent{}, fmt.Errorf("commit consent grant: %w", err)
+	}
+	return consent, nil
+}
+
+func (p *Postgres) ListConsents(ctx context.Context, studentID string, parent models.User) ([]models.Consent, error) {
+	var linked bool
+	err := p.pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM students AS s
+			JOIN parent_students AS ps ON ps.student_id = s.id
+			WHERE s.id = $1 AND s.organization_id = $2 AND ps.parent_id = $3
+		)
+	`, studentID, parent.OrganizationID, parent.ID).Scan(&linked)
+	if isInvalidUUID(err) || (err == nil && !linked) {
+		return nil, models.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("verify parent-student consent access: %w", err)
+	}
+
+	rows, err := p.pool.Query(ctx, `
+		SELECT id::text, type::text, given_by::text, text_version, given_at, revoked_at
+		FROM consents
+		WHERE student_id = $1
+		ORDER BY given_at DESC, id DESC
+	`, studentID)
+	if err != nil {
+		return nil, fmt.Errorf("list student consents: %w", err)
+	}
+	defer rows.Close()
+
+	consents := make([]models.Consent, 0)
+	for rows.Next() {
+		var consent models.Consent
+		if err := rows.Scan(
+			&consent.ID,
+			&consent.Type,
+			&consent.GivenBy,
+			&consent.TextVersion,
+			&consent.GivenAt,
+			&consent.RevokedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan student consent: %w", err)
+		}
+		consents = append(consents, consent)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate student consents: %w", err)
+	}
+	return consents, nil
+}
+
+func (p *Postgres) RevokeConsent(ctx context.Context, studentID string, parent models.User, consentType string) error {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin consent revocation: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	var linkedStudentID string
+	err = tx.QueryRow(ctx, `
+		SELECT s.id::text
+		FROM students AS s
+		JOIN parent_students AS ps ON ps.student_id = s.id
+		WHERE s.id = $1 AND s.organization_id = $2 AND ps.parent_id = $3
+		FOR UPDATE OF s
+	`, studentID, parent.OrganizationID, parent.ID).Scan(&linkedStudentID)
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		return models.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("verify parent-student consent access: %w", err)
+	}
+
+	result, err := tx.Exec(ctx, `
+		UPDATE consents
+		SET revoked_at = now()
+		WHERE student_id = $1 AND type = $2 AND revoked_at IS NULL
+	`, studentID, consentType)
+	if err != nil {
+		return fmt.Errorf("revoke consent: %w", err)
+	}
+	if result.RowsAffected() == 0 {
+		return models.ErrConsentNotFound
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit consent revocation: %w", err)
+	}
+	return nil
+}
+
+func (p *Postgres) CreateLesson(ctx context.Context, input models.NewLesson, teacher models.User) (models.Lesson, error) {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return models.Lesson{}, fmt.Errorf("begin lesson registration: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	var studentID string
+	err = tx.QueryRow(ctx, `
+		SELECT s.id::text
+		FROM enrollments AS e
+		JOIN students AS s ON s.id = e.student_id
+		JOIN subjects AS subject ON subject.id = e.subject_id
+		WHERE e.id = $1
+		  AND e.teacher_id = $2
+		  AND e.ended_at IS NULL
+		  AND s.organization_id = $3
+		  AND subject.organization_id = s.organization_id
+		FOR SHARE OF e, s
+	`, input.EnrollmentID, teacher.ID, teacher.OrganizationID).Scan(&studentID)
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		return models.Lesson{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.Lesson{}, fmt.Errorf("find active teacher enrollment: %w", err)
+	}
+
+	var consentID string
+	err = tx.QueryRow(ctx, `
+		SELECT id::text
+		FROM consents
+		WHERE student_id = $1 AND type = 'processing' AND revoked_at IS NULL
+		FOR SHARE
+	`, studentID).Scan(&consentID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Lesson{}, models.ErrConsentRequired
+	}
+	if err != nil {
+		return models.Lesson{}, fmt.Errorf("check processing consent: %w", err)
+	}
+
+	var lesson models.Lesson
+	err = tx.QueryRow(ctx, `
+		INSERT INTO lessons (enrollment_id, lesson_date, language)
+		VALUES ($1, $2, $3)
+		RETURNING id::text, enrollment_id::text, lesson_date::text, language::text, status::text
+	`, input.EnrollmentID, input.LessonDate, input.Language).Scan(
+		&lesson.ID,
+		&lesson.EnrollmentID,
+		&lesson.LessonDate,
+		&lesson.Language,
+		&lesson.Status,
+	)
+	if err != nil {
+		return models.Lesson{}, fmt.Errorf("create lesson: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return models.Lesson{}, fmt.Errorf("commit lesson registration: %w", err)
+	}
+	return lesson, nil
+}
+
 const authUserQuery = `
 	SELECT u.id::text, u.organization_id::text, u.email, u.password_hash,
 	       u.full_name, u.report_language::text, u.is_active, r.role::text
@@ -363,6 +571,11 @@ func isUniqueEmailError(err error) bool {
 	return errors.As(err, &postgresError) &&
 		postgresError.Code == "23505" &&
 		postgresError.ConstraintName == "users_email_lower_uidx"
+}
+
+func isInvalidUUID(err error) bool {
+	var postgresError *pgconn.PgError
+	return errors.As(err, &postgresError) && postgresError.Code == "22P02"
 }
 
 func (p *Postgres) Close() {

@@ -34,3 +34,15 @@ authenticated student owns it, the authenticated parent is linked to that
 student, or the authenticated teacher has an active enrollment for that
 student. Other roles and unrelated students receive the same 404 response.
 
+Parents can manage linked children's processing and training consent through
+`GET` and `POST /api/students/{student_id}/consents`, and revoke an active
+consent with `DELETE /api/students/{student_id}/consents/{type}`. Every grant
+stores its text version, timestamp and granting user; revoked grants remain in
+the history. A new processing-consent grant replaces any active grant of the
+same type while preserving the previous record.
+
+Teachers can register lesson metadata with `POST /api/lessons`. The endpoint
+requires an active enrollment and an active processing consent; it returns
+`403 consent_required` otherwise. Media upload and processing are not part of
+this minimal endpoint yet.
+

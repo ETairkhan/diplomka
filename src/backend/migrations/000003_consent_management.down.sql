@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS consents_one_active_per_student_type_uidx;

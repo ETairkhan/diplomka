@@ -109,6 +109,8 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 				testHealthService{},
 				authService,
 				testStudentService{},
+				nil,
+				nil,
 				slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
 				"",
 				true,
@@ -126,6 +128,8 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 				testHealthService{},
 				authService,
 				testStudentService{},
+				nil,
+				nil,
 				slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
 				"",
 				true,
@@ -163,6 +167,8 @@ func TestAuthenticationResponseDoesNotExposeRefreshToken(t *testing.T) {
 		testHealthService{},
 		testAuthService{},
 		testStudentService{},
+		nil,
+		nil,
 		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
 		"",
 		false,
@@ -196,6 +202,8 @@ func TestInvitationTokenIsRedactedFromRequestLogs(t *testing.T) {
 		testHealthService{},
 		testAuthService{},
 		testStudentService{},
+		nil,
+		nil,
 		slog.New(slog.NewJSONHandler(&logOutput, nil)),
 		"",
 		false,
@@ -218,6 +226,8 @@ func TestStudentProfileHidesUnlinkedStudentAndRequiresBearerToken(t *testing.T) 
 		testHealthService{},
 		testAuthService{},
 		testStudentService{},
+		nil,
+		nil,
 		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
 		"",
 		false,
@@ -243,6 +253,94 @@ func TestStudentProfileHidesUnlinkedStudentAndRequiresBearerToken(t *testing.T) 
 				t.Fatalf("expected status %d, got %d: %s", test.status, response.Code, response.Body.String())
 			}
 		})
+	}
+}
+
+func TestConsentRoutes(t *testing.T) {
+	tests := []struct {
+		method string
+		path   string
+		body   string
+		status int
+	}{
+		{method: http.MethodGet, path: "/students/student-id/consents", status: http.StatusOK},
+		{
+			method: http.MethodPost, path: "/students/student-id/consents",
+			body: `{"type":"processing","text_version":"v1"}`, status: http.StatusCreated,
+		},
+		{method: http.MethodDelete, path: "/students/student-id/consents/processing", status: http.StatusNoContent},
+	}
+
+	for _, test := range tests {
+		t.Run(test.method+" "+test.path, func(t *testing.T) {
+			handler := handlers.NewRouter(
+				testHealthService{},
+				testAuthService{},
+				testStudentService{},
+				testConsentService{},
+				testLessonService{},
+				slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+				"",
+				false,
+			)
+			request := httptest.NewRequest(test.method, test.path, strings.NewReader(test.body))
+			request.Header.Set("Authorization", "Bearer parent-token")
+			response := httptest.NewRecorder()
+
+			handler.ServeHTTP(response, request)
+
+			if response.Code != test.status {
+				t.Fatalf("expected status %d, got %d: %s", test.status, response.Code, response.Body.String())
+			}
+		})
+	}
+}
+
+func TestLessonUploadRequiresProcessingConsent(t *testing.T) {
+	handler := handlers.NewRouter(
+		testHealthService{},
+		testAuthService{},
+		testStudentService{},
+		testConsentService{},
+		testLessonService{err: models.ErrConsentRequired},
+		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+		"",
+		false,
+	)
+	request := httptest.NewRequest(http.MethodPost, "/lessons", strings.NewReader(
+		`{"enrollment_id":"enrollment-id","lesson_date":"2026-12-22","language":"en"}`,
+	))
+	request.Header.Set("Authorization", "Bearer teacher-token")
+	response := httptest.NewRecorder()
+
+	handler.ServeHTTP(response, request)
+
+	if response.Code != http.StatusForbidden || !strings.Contains(response.Body.String(), `"code":"consent_required"`) {
+		t.Fatalf("expected consent-required response, got %d: %s", response.Code, response.Body.String())
+	}
+}
+
+func TestLessonRouteRegistersLessonMetadata(t *testing.T) {
+	handler := handlers.NewRouter(
+		testHealthService{},
+		testAuthService{},
+		testStudentService{},
+		testConsentService{},
+		testLessonService{},
+		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+		"",
+		false,
+	)
+	request := httptest.NewRequest(http.MethodPost, "/lessons", strings.NewReader(
+		`{"enrollment_id":"enrollment-id","lesson_date":"2026-12-22","language":"en"}`,
+	))
+	request.Header.Set("Authorization", "Bearer teacher-token")
+	response := httptest.NewRecorder()
+
+	handler.ServeHTTP(response, request)
+
+	if response.Code != http.StatusCreated || !strings.Contains(response.Body.String(), `"status":"uploaded"`) {
+		t.Fatalf("expected lesson metadata response, got %d: %s", response.Code, response.Body.String())
 	}
 }
 
@@ -300,6 +398,34 @@ func (testStudentService) GetStudent(_ context.Context, _, studentID string) (mo
 	}
 	return models.StudentProfile{
 		ID: "student-id", FullName: "Student", BirthDate: "2010-01-01",
+	}, nil
+}
+
+type testConsentService struct{}
+
+func (testConsentService) List(context.Context, string, string) ([]models.Consent, error) {
+	return []models.Consent{}, nil
+}
+
+func (testConsentService) Give(context.Context, string, string, string, string) (models.Consent, error) {
+	return models.Consent{ID: "consent-id", Type: "processing", TextVersion: "v1"}, nil
+}
+
+func (testConsentService) Revoke(context.Context, string, string, string) error {
+	return nil
+}
+
+type testLessonService struct {
+	err error
+}
+
+func (s testLessonService) Create(_ context.Context, _ string, input services.CreateLessonInput) (models.Lesson, error) {
+	if s.err != nil {
+		return models.Lesson{}, s.err
+	}
+	return models.Lesson{
+		ID: "lesson-id", EnrollmentID: input.EnrollmentID, LessonDate: input.LessonDate,
+		Language: input.Language, Status: "uploaded",
 	}, nil
 }
 

@@ -288,6 +288,157 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
+  /students/{student_id}/consents:
+    get:
+      operationId: listStudentConsents
+      summary: List consent history for a linked child
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: student_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Consent history, including revoked records.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Consent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller does not have the parent role.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: giveStudentConsent
+      summary: Record processing or training consent for a linked child
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: student_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GiveConsentRequest"
+      responses:
+        "201":
+          description: Consent recorded with the supplied text version and timestamp.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Consent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller does not have the parent role.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /students/{student_id}/consents/{type}:
+    delete:
+      operationId: revokeStudentConsent
+      summary: Revoke active consent for a linked child
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: student_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [processing, training]
+      responses:
+        "204":
+          description: Consent revoked; revoking processing consent blocks subsequent lesson registrations.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller does not have the parent role.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /lessons:
+    post:
+      operationId: registerLesson
+      summary: Register a lesson after checking active processing consent
+      description: This minimal endpoint creates lesson metadata only; media upload and processing are not yet implemented.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLessonRequest"
+      responses:
+        "201":
+          description: Lesson registered.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller is not a teacher or active processing consent is missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     bearerAuth:
@@ -419,6 +570,74 @@ components:
         birth_date:
           type: string
           format: date
+    GiveConsentRequest:
+      type: object
+      required: [type, text_version]
+      properties:
+        type:
+          type: string
+          enum: [processing, training]
+        text_version:
+          type: string
+          minLength: 1
+          maxLength: 100
+    Consent:
+      type: object
+      required: [id, type, text_version, given_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [processing, training]
+        given_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        text_version:
+          type: string
+        given_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+    CreateLessonRequest:
+      type: object
+      required: [enrollment_id, lesson_date, language]
+      properties:
+        enrollment_id:
+          type: string
+          format: uuid
+        lesson_date:
+          type: string
+          format: date
+        language:
+          type: string
+          enum: [en, ru, mixed]
+    Lesson:
+      type: object
+      required: [id, enrollment_id, lesson_date, language, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        enrollment_id:
+          type: string
+          format: uuid
+        lesson_date:
+          type: string
+          format: date
+        language:
+          type: string
+          enum: [en, ru, mixed]
+        status:
+          type: string
+          enum: [uploaded, queued, processing, completed, failed]
     AuthResponse:
       type: object
       required: [access_token, token_type, expires_in, user]
