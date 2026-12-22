@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export const API_URL = import.meta.env.VITE_API_URL || "/api";
 
 export interface User {
@@ -23,6 +25,21 @@ export interface RegisterOrganizationInput {
     password: string;
     report_language?: "ru" | "en";
 }
+
+export interface AcceptInviteInput {
+    password: string;
+    report_language: "ru" | "en";
+}
+
+const inviteResponse = z.object({
+    email: z.email(),
+    role: z.enum(["teacher", "student", "parent"]),
+    org_name: z.string(),
+    inviter_name: z.string(),
+    student_name: z.string().optional(),
+});
+
+export type InviteInfo = z.infer<typeof inviteResponse>;
 
 interface ErrorResponse {
     error: {
@@ -128,6 +145,19 @@ export function refreshSession(): Promise<AuthSession> {
 export async function logout(): Promise<void> {
     await request<void>("/auth/logout", { method: "POST" });
     accessToken = null;
+}
+
+export async function getInvite(token: string): Promise<InviteInfo> {
+    const invite = await request<unknown>(`/invites/${encodeURIComponent(token)}`);
+    return inviteResponse.parse(invite);
+}
+
+export async function acceptInvite(token: string, input: AcceptInviteInput): Promise<AuthSession> {
+    const session = await request<AuthSession>(`/invites/${encodeURIComponent(token)}/accept`, {
+        method: "POST",
+        body: JSON.stringify(input),
+    });
+    return rememberSession(session);
 }
 
 export async function getCurrentUser(): Promise<User> {

@@ -5,7 +5,9 @@ import AppShell from "@/layout/AppShell";
 import { menus } from "@/layout/menus";
 import { homeFor } from "@/lib/roles";
 import type { Role } from "@/lib/roles";
+import Invite from "@/pages/auth/Invite";
 import Login from "@/pages/auth/Login";
+import Register from "@/pages/auth/Register";
 import Stub from "@/pages/Stub";
 
 function cabinet(role: Role) {
@@ -29,6 +31,8 @@ function App() {
         <AuthProvider>
             <Routes>
                 <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/invite/:token" element={<Invite />} />
                 {cabinet("system_admin")}
                 {cabinet("org_admin")}
                 {cabinet("teacher")}
