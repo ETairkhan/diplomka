@@ -10,7 +10,7 @@ function PasswordInput(props: ComponentProps<"input">) {
 
     return (
         <div className="relative">
-            <Input {...props} type={show ? "text" : "password"} className="h-11 pr-11" />
+            <Input {...props} type={show ? "text" : "password"} className="pr-11" />
             <button
                 type="button"
                 aria-label={t(show ? "common.hidePassword" : "common.showPassword")}
