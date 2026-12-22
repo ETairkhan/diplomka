@@ -114,6 +114,180 @@ func (p *Postgres) UserByID(ctx context.Context, id string) (models.User, error)
 	return user, nil
 }
 
+func (p *Postgres) CreateInvitation(ctx context.Context, input models.NewInvitation) error {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin invitation creation: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	if input.StudentID != "" {
+		var studentName string
+		var userID *string
+		err := tx.QueryRow(ctx, `
+			SELECT full_name, user_id::text
+			FROM students
+			WHERE id = $1 AND organization_id = $2
+			FOR UPDATE
+		`, input.StudentID, input.OrganizationID).Scan(&studentName, &userID)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && input.Role == "student" && userID != nil) {
+			return models.ErrStudentUnavailable
+		}
+		if err != nil {
+			return fmt.Errorf("find invited student: %w", err)
+		}
+		if input.Role == "student" {
+			input.FullName = studentName
+		}
+	} else if input.Role == "student" {
+		return models.ErrStudentUnavailable
+	}
+
+	_, err = tx.Exec(ctx, `
+		INSERT INTO invitations (
+			organization_id, "for", student_id, token_hash, expires_at,
+			created_by, email, full_name
+		)
+		VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, $6, $7, $8)
+	`, input.OrganizationID, input.Role, input.StudentID, input.TokenHash,
+		input.ExpiresAt, input.CreatedBy, input.Email, input.FullName)
+	if err != nil {
+		return fmt.Errorf("insert invitation: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit invitation creation: %w", err)
+	}
+	return nil
+}
+
+func (p *Postgres) InvitationByToken(ctx context.Context, tokenHash string) (models.InvitationInfo, error) {
+	var invitation models.InvitationInfo
+	var studentName *string
+	err := p.pool.QueryRow(ctx, `
+		SELECT i.email, i."for"::text, o.name, creator.full_name, student.full_name
+		FROM invitations AS i
+		JOIN organizations AS o ON o.id = i.organization_id
+		JOIN users AS creator ON creator.id = i.created_by
+		LEFT JOIN students AS student ON student.id = i.student_id
+		WHERE i.token_hash = $1
+		  AND i.accepted_by IS NULL
+		  AND i.expires_at > now()
+		  AND i.email IS NOT NULL
+		  AND i.full_name IS NOT NULL
+	`, tokenHash).Scan(
+		&invitation.Email,
+		&invitation.Role,
+		&invitation.Organization,
+		&invitation.InviterName,
+		&studentName,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.InvitationInfo{}, models.ErrInvitationUnavailable
+	}
+	if err != nil {
+		return models.InvitationInfo{}, fmt.Errorf("find invitation: %w", err)
+	}
+	invitation.StudentName = studentName
+	return invitation, nil
+}
+
+func (p *Postgres) AcceptInvitation(ctx context.Context, input models.AcceptInvitation) (models.User, error) {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return models.User{}, fmt.Errorf("begin invitation acceptance: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	var invitation struct {
+		OrganizationID string
+		Email          string
+		FullName       string
+		Role           string
+		StudentID      *string
+	}
+	err = tx.QueryRow(ctx, `
+		SELECT organization_id::text, email, full_name, "for"::text, student_id::text
+		FROM invitations
+		WHERE token_hash = $1
+		  AND accepted_by IS NULL
+		  AND expires_at > now()
+		  AND email IS NOT NULL
+		  AND full_name IS NOT NULL
+		FOR UPDATE
+	`, input.TokenHash).Scan(
+		&invitation.OrganizationID,
+		&invitation.Email,
+		&invitation.FullName,
+		&invitation.Role,
+		&invitation.StudentID,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.User{}, models.ErrInvitationUnavailable
+	}
+	if err != nil {
+		return models.User{}, fmt.Errorf("lock invitation: %w", err)
+	}
+
+	var user models.User
+	err = tx.QueryRow(ctx, `
+		INSERT INTO users (organization_id, email, password_hash, full_name, report_language)
+		VALUES ($1, $2, $3, $4, $5)
+		RETURNING id::text
+	`, invitation.OrganizationID, invitation.Email, input.PasswordHash,
+		invitation.FullName, input.ReportLanguage).Scan(&user.ID)
+	if err != nil {
+		if isUniqueEmailError(err) {
+			return models.User{}, models.ErrEmailAlreadyUsed
+		}
+		return models.User{}, fmt.Errorf("create invited user: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO user_roles (user_id, role) VALUES ($1, $2)`, user.ID, invitation.Role); err != nil {
+		return models.User{}, fmt.Errorf("assign invited user role: %w", err)
+	}
+
+	if invitation.StudentID != nil {
+		switch invitation.Role {
+		case "student":
+			result, err := tx.Exec(ctx, `
+				UPDATE students SET user_id = $1
+				WHERE id = $2 AND organization_id = $3 AND user_id IS NULL
+			`, user.ID, *invitation.StudentID, invitation.OrganizationID)
+			if err != nil {
+				return models.User{}, fmt.Errorf("link student account: %w", err)
+			}
+			if result.RowsAffected() != 1 {
+				return models.User{}, models.ErrInvitationUnavailable
+			}
+		case "parent":
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO parent_students (parent_id, student_id)
+				VALUES ($1, $2)
+			`, user.ID, *invitation.StudentID); err != nil {
+				return models.User{}, fmt.Errorf("link parent and student: %w", err)
+			}
+		}
+	}
+
+	if _, err := tx.Exec(ctx, `UPDATE invitations SET accepted_by = $1 WHERE token_hash = $2`, user.ID, input.TokenHash); err != nil {
+		return models.User{}, fmt.Errorf("mark invitation as accepted: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return models.User{}, fmt.Errorf("commit invitation acceptance: %w", err)
+	}
+
+	user.OrganizationID = invitation.OrganizationID
+	user.Email = invitation.Email
+	user.FullName = invitation.FullName
+	user.ReportLanguage = input.ReportLanguage
+	user.Role = invitation.Role
+	user.IsActive = true
+	return user, nil
+}
+
 const authUserQuery = `
 	SELECT u.id::text, u.organization_id::text, u.email, u.password_hash,
 	       u.full_name, u.report_language::text, u.is_active, r.role::text

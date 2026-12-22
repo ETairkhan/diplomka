@@ -94,6 +94,9 @@ func TestOpenAPIRoutes(t *testing.T) {
 		"/auth/refresh:",
 		"/auth/logout:",
 		"/me:",
+		"/invites:",
+		"/invites/{token}:",
+		"/invites/{token}/accept:",
 	} {
 		if !strings.Contains(rec.Body.String(), route) {
 			t.Errorf("OpenAPI document missing route %s", route)

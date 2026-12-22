@@ -31,6 +31,18 @@ export interface AcceptInviteInput {
     report_language: "ru" | "en";
 }
 
+export interface CreateInviteInput {
+    email: string;
+    full_name?: string;
+    role: "teacher" | "student" | "parent";
+    student_id?: string;
+}
+
+export interface InviteLink {
+    invite_url: string;
+    expires_at: string;
+}
+
 const inviteResponse = z.object({
     email: z.email(),
     role: z.enum(["teacher", "student", "parent"]),
@@ -150,6 +162,13 @@ export async function logout(): Promise<void> {
 export async function getInvite(token: string): Promise<InviteInfo> {
     const invite = await request<unknown>(`/invites/${encodeURIComponent(token)}`);
     return inviteResponse.parse(invite);
+}
+
+export async function createInvite(input: CreateInviteInput): Promise<InviteLink> {
+    return request<InviteLink>("/invites", {
+        method: "POST",
+        body: JSON.stringify(input),
+    });
 }
 
 export async function acceptInvite(token: string, input: AcceptInviteInput): Promise<AuthSession> {

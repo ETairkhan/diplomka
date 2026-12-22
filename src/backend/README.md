@@ -20,3 +20,11 @@ The frontend must send requests with credentials enabled. Set a random
 `JWT_SECRET` of at least 32 bytes and configure `REDIS_URL` before starting the
 API. Redis stores refresh tokens and the 15-minute login lockout state.
 
+Organization administrators can create seven-day invitations with
+`POST /api/invites`. The response contains a one-time `/invite/{token}` link;
+`GET /api/invites/{token}` returns the invitation details, and
+`POST /api/invites/{token}/accept` creates the invited account and signs it in.
+Tokens are stored as SHA-256 hashes and accepted invitations cannot be reused.
+Student invitations must reference an unlinked student in the administrator's
+organization; a parent invitation may optionally link a student.
+

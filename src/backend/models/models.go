@@ -1,10 +1,15 @@
 package models
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 var (
-	ErrNotFound         = errors.New("record not found")
-	ErrEmailAlreadyUsed = errors.New("email already registered")
+	ErrNotFound              = errors.New("record not found")
+	ErrEmailAlreadyUsed      = errors.New("email already registered")
+	ErrInvitationUnavailable = errors.New("invitation is expired or already used")
+	ErrStudentUnavailable    = errors.New("student is unavailable for invitation")
 )
 
 type User struct {
@@ -24,4 +29,29 @@ type NewOrganizationUser struct {
 	PasswordHash     string
 	FullName         string
 	ReportLanguage   string
+}
+
+type NewInvitation struct {
+	OrganizationID string
+	Email          string
+	FullName       string
+	Role           string
+	StudentID      string
+	TokenHash      string
+	CreatedBy      string
+	ExpiresAt      time.Time
+}
+
+type InvitationInfo struct {
+	Email        string  `json:"email"`
+	Role         string  `json:"role"`
+	Organization string  `json:"org_name"`
+	InviterName  string  `json:"inviter_name"`
+	StudentName  *string `json:"student_name,omitempty"`
+}
+
+type AcceptInvitation struct {
+	TokenHash      string
+	PasswordHash   string
+	ReportLanguage string
 }

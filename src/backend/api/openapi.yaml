@@ -170,6 +170,95 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
+  /invites:
+    post:
+      operationId: createInvitation
+      summary: Create a seven-day invitation for an organization member
+      description: Requires an organization administrator access token. Student invitations must reference an unlinked student in the administrator's organization.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvitationRequest"
+      responses:
+        "201":
+          description: Invitation created. The returned URL contains the one-time token and should be shared with the recipient.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationLink"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /invites/{token}:
+    get:
+      operationId: getInvitation
+      summary: Get the details of an invitation
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Invitation details for the acceptance screen.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationInfo"
+        "410":
+          $ref: "#/components/responses/InvitationUnavailable"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /invites/{token}/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Accept an invitation and create the invited account
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptInvitationRequest"
+      responses:
+        "201":
+          description: Account created and signed in; refresh token is set in an HttpOnly cookie.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/RefreshCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/InvitationUnavailable"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     bearerAuth:
@@ -231,6 +320,64 @@ components:
         password:
           type: string
           format: password
+    CreateInvitationRequest:
+      type: object
+      required: [email, role]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Required for teacher and parent roles; student name is taken from the linked student record.
+        role:
+          type: string
+          enum: [teacher, student, parent]
+        student_id:
+          type: string
+          format: uuid
+          description: Required for student invitations; optionally links a parent to a student.
+    InvitationLink:
+      type: object
+      required: [invite_url, expires_at]
+      properties:
+        invite_url:
+          type: string
+          description: Relative frontend URL containing the one-time invitation token.
+        expires_at:
+          type: string
+          format: date-time
+    InvitationInfo:
+      type: object
+      required: [email, role, org_name, inviter_name]
+      properties:
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [teacher, student, parent]
+        org_name:
+          type: string
+        inviter_name:
+          type: string
+        student_name:
+          type: string
+    AcceptInvitationRequest:
+      type: object
+      required: [password, report_language]
+      properties:
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+        report_language:
+          type: string
+          enum: [ru, en]
     AuthResponse:
       type: object
       required: [access_token, token_type, expires_in, user]
@@ -297,6 +444,18 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
     Unauthorized:
       description: Credentials, access token or refresh token are invalid.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Caller does not have the organization administrator role.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    InvitationUnavailable:
+      description: Invitation is unknown, expired, or has already been accepted.
       content:
         application/json:
           schema:

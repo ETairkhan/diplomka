@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -113,9 +115,162 @@ func TestRefreshRotatesTokenAndRejectsReplay(t *testing.T) {
 	}
 }
 
+func TestInvitationCreatesAndAcceptsSingleUseAccount(t *testing.T) {
+	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	admin := models.User{
+		ID:             "admin-id",
+		OrganizationID: "organization-id",
+		Email:          "admin@example.com",
+		FullName:       "Admin",
+		ReportLanguage: "ru",
+		Role:           "org_admin",
+		IsActive:       true,
+	}
+	users := &fakeAuthUsers{user: admin, now: func() time.Time { return now }}
+	store := &fakeAuthStore{now: func() time.Time { return now }}
+	service, err := newAuthService(users, store, "a-long-test-secret-that-is-at-least-32-bytes", func() time.Time { return now })
+	if err != nil {
+		t.Fatalf("create auth service: %v", err)
+	}
+	adminToken, err := service.tokens.Issue(admin)
+	if err != nil {
+		t.Fatalf("issue administrator token: %v", err)
+	}
+
+	link, err := service.CreateInvitation(context.Background(), adminToken, CreateInvitationInput{
+		Email:    "new.teacher@example.com",
+		FullName: "New Teacher",
+		Role:     "teacher",
+	})
+	if err != nil {
+		t.Fatalf("create invitation: %v", err)
+	}
+	if !strings.HasPrefix(link.InviteURL, "/invite/") || !link.ExpiresAt.Equal(now.Add(InvitationLifetime)) {
+		t.Fatalf("unexpected invitation link: %+v", link)
+	}
+	token := strings.TrimPrefix(link.InviteURL, "/invite/")
+	tokenHash := hashRefreshToken(token)
+	stored, ok := users.invitations[tokenHash]
+	if !ok || stored.record.TokenHash == token {
+		t.Fatal("expected only the invitation token hash to be stored")
+	}
+
+	info, err := service.GetInvitation(context.Background(), token)
+	if err != nil || info.Email != "new.teacher@example.com" || info.Role != "teacher" {
+		t.Fatalf("read invitation: info=%+v err=%v", info, err)
+	}
+	session, err := service.AcceptInvitation(context.Background(), token, AcceptInvitationInput{
+		Password:       "strong-password-123",
+		ReportLanguage: "en",
+	})
+	if err != nil {
+		t.Fatalf("accept invitation: %v", err)
+	}
+	if session.User.Email != info.Email || session.User.Role != info.Role || session.User.ReportLanguage != "en" {
+		t.Fatalf("unexpected invited account: %+v", session.User)
+	}
+	if _, err := service.AcceptInvitation(context.Background(), token, AcceptInvitationInput{
+		Password:       "strong-password-123",
+		ReportLanguage: "en",
+	}); !errors.Is(err, ErrInvitationUnavailable) {
+		t.Fatalf("replayed invitation was accepted: %v", err)
+	}
+}
+
+func TestInvitationRequiresAdministratorAndRejectsExpiry(t *testing.T) {
+	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	user := models.User{
+		ID:             "teacher-id",
+		OrganizationID: "organization-id",
+		Role:           "teacher",
+		IsActive:       true,
+	}
+	users := &fakeAuthUsers{user: user, now: func() time.Time { return now }}
+	store := &fakeAuthStore{now: func() time.Time { return now }}
+	service, err := newAuthService(users, store, "a-long-test-secret-that-is-at-least-32-bytes", func() time.Time { return now })
+	if err != nil {
+		t.Fatalf("create auth service: %v", err)
+	}
+	accessToken, err := service.tokens.Issue(user)
+	if err != nil {
+		t.Fatalf("issue access token: %v", err)
+	}
+	if _, err := service.CreateInvitation(context.Background(), accessToken, CreateInvitationInput{
+		Email: "new.teacher@example.com", FullName: "New Teacher", Role: "teacher",
+	}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("non-admin was allowed to invite: %v", err)
+	}
+
+	admin := user
+	admin.Role = "org_admin"
+	users.user = admin
+	accessToken, err = service.tokens.Issue(admin)
+	if err != nil {
+		t.Fatalf("issue administrator token: %v", err)
+	}
+	link, err := service.CreateInvitation(context.Background(), accessToken, CreateInvitationInput{
+		Email: "new.teacher@example.com", FullName: "New Teacher", Role: "teacher",
+	})
+	if err != nil {
+		t.Fatalf("create invitation: %v", err)
+	}
+	token := strings.TrimPrefix(link.InviteURL, "/invite/")
+	now = now.Add(InvitationLifetime + time.Second)
+	if _, err := service.GetInvitation(context.Background(), token); !errors.Is(err, ErrInvitationUnavailable) {
+		t.Fatalf("expired invitation was returned: %v", err)
+	}
+	if _, err := service.AcceptInvitation(context.Background(), token, AcceptInvitationInput{
+		Password: "strong-password-123", ReportLanguage: "ru",
+	}); !errors.Is(err, ErrInvitationUnavailable) {
+		t.Fatalf("expired invitation was accepted: %v", err)
+	}
+}
+
+func TestInvitationInputValidatesAllowedRolesAndStudentLink(t *testing.T) {
+	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	admin := models.User{
+		ID:             "admin-id",
+		OrganizationID: "organization-id",
+		Role:           "org_admin",
+		IsActive:       true,
+	}
+	users := &fakeAuthUsers{user: admin, now: func() time.Time { return now }}
+	service, err := newAuthService(
+		users,
+		&fakeAuthStore{now: func() time.Time { return now }},
+		"a-long-test-secret-that-is-at-least-32-bytes",
+		func() time.Time { return now },
+	)
+	if err != nil {
+		t.Fatalf("create auth service: %v", err)
+	}
+	accessToken, err := service.tokens.Issue(admin)
+	if err != nil {
+		t.Fatalf("issue administrator token: %v", err)
+	}
+
+	for _, input := range []CreateInvitationInput{
+		{Email: "student@example.com", Role: "student"},
+		{Email: "admin@example.com", FullName: "Admin", Role: "org_admin"},
+		{Email: "teacher@example.com", FullName: "Teacher", Role: "teacher", StudentID: "unexpected"},
+	} {
+		if _, err := service.CreateInvitation(context.Background(), accessToken, input); !errors.Is(err, ErrInvalidInput) {
+			t.Errorf("expected invalid invitation input for %+v, got %v", input, err)
+		}
+	}
+}
+
 type fakeAuthUsers struct {
-	user models.User
-	err  error
+	user        models.User
+	err         error
+	now         func() time.Time
+	invitations map[string]fakeInvitation
+	nextUserID  int
+}
+
+type fakeInvitation struct {
+	record   models.NewInvitation
+	accepted bool
 }
 
 func (f *fakeAuthUsers) CreateOrganizationUser(_ context.Context, input models.NewOrganizationUser) (models.User, error) {
@@ -141,6 +296,56 @@ func (f *fakeAuthUsers) UserByID(context.Context, string) (models.User, error) {
 		return models.User{}, models.ErrNotFound
 	}
 	return f.user, f.err
+}
+
+func (f *fakeAuthUsers) CreateInvitation(_ context.Context, invitation models.NewInvitation) error {
+	if f.invitations == nil {
+		f.invitations = make(map[string]fakeInvitation)
+	}
+	f.invitations[invitation.TokenHash] = fakeInvitation{record: invitation}
+	return f.err
+}
+
+func (f *fakeAuthUsers) InvitationByToken(_ context.Context, tokenHash string) (models.InvitationInfo, error) {
+	invitation, ok := f.invitations[tokenHash]
+	if !ok || invitation.accepted || !invitation.record.ExpiresAt.After(f.clock()) {
+		return models.InvitationInfo{}, models.ErrInvitationUnavailable
+	}
+	return models.InvitationInfo{
+		Email:        invitation.record.Email,
+		Role:         invitation.record.Role,
+		Organization: "School",
+		InviterName:  "Admin",
+	}, nil
+}
+
+func (f *fakeAuthUsers) AcceptInvitation(_ context.Context, input models.AcceptInvitation) (models.User, error) {
+	invitation, ok := f.invitations[input.TokenHash]
+	if !ok || invitation.accepted || !invitation.record.ExpiresAt.After(f.clock()) {
+		return models.User{}, models.ErrInvitationUnavailable
+	}
+	if f.user.ID != "" && strings.EqualFold(f.user.Email, invitation.record.Email) {
+		return models.User{}, models.ErrEmailAlreadyUsed
+	}
+	invitation.accepted = true
+	f.invitations[input.TokenHash] = invitation
+	f.nextUserID++
+	return models.User{
+		ID:             fmt.Sprintf("invited-user-%d", f.nextUserID),
+		OrganizationID: invitation.record.OrganizationID,
+		Email:          invitation.record.Email,
+		FullName:       invitation.record.FullName,
+		ReportLanguage: input.ReportLanguage,
+		Role:           invitation.record.Role,
+		IsActive:       true,
+	}, nil
+}
+
+func (f *fakeAuthUsers) clock() time.Time {
+	if f.now == nil {
+		return time.Now()
+	}
+	return f.now()
 }
 
 type fakeAuthStore struct {

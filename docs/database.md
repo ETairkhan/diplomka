@@ -61,7 +61,7 @@ deletion by default; the cascades and `SET NULL` cases below are explicit.
 | `organizations` | `id uuid PK`, `name text`, `type org_type`, `report_publish_mode publish_mode`, `parents_see_recordings boolean DEFAULT false`, `created_at timestamptz` |
 | `users` | `id uuid PK`, `organization_id uuid FK → organizations`, `email text` (case-insensitive unique), `password_hash text`, `full_name text`, `report_language lang_code`, `is_active boolean DEFAULT true`, `created_at timestamptz` |
 | `user_roles` | `user_id uuid PK/FK → users`, `role user_role`; deleting a user cascades |
-| `invitations` | `id uuid PK`, `organization_id uuid FK → organizations`, `"for" user_role`, `student_id uuid FK → students NULL`, `token_hash text` (unique), `expires_at timestamptz`, `created_by uuid FK → users`, `accepted_by uuid FK → users NULL` |
+| `invitations` | `id uuid PK`, `organization_id uuid FK → organizations`, `"for" user_role`, `student_id uuid FK → students NULL`, `token_hash text` (unique), `expires_at timestamptz`, `created_by uuid FK → users`, `accepted_by uuid FK → users NULL`, `email text NULL`, `full_name text NULL`; invitation API writes both account fields; nullable for pre-existing rows |
 | `students` | `id uuid PK`, `organization_id uuid FK → organizations`, `user_id uuid FK → users NULL` (unique), `full_name text`, `birth_date date`, `created_at timestamptz` |
 | `parent_students` | `parent_id uuid PK/FK → users`, `student_id uuid PK/FK → students`, `created_at timestamptz`; deleting either linked record cascades |
 | `consents` | `id uuid PK`, `student_id uuid FK → students`, `type consent_type`, `given_by uuid FK → users NULL`, `text_version text`, `given_at timestamptz`, `revoked_at timestamptz NULL`; deleting a student cascades |

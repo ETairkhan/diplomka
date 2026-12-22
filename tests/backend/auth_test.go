@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"knowledge-control/backend/handlers"
 	"knowledge-control/backend/models"
@@ -16,14 +17,6 @@ import (
 )
 
 func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
-	handler := handlers.NewRouter(
-		testHealthService{},
-		testAuthService{},
-		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
-		"",
-		true,
-	)
-
 	cases := []struct {
 		method        string
 		path          string
@@ -33,6 +26,7 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 		status        int
 		cookieValue   string
 		openAPIRoute  string
+		errorCode     string
 	}{
 		{
 			method: http.MethodPost, path: "/auth/register-org",
@@ -59,10 +53,44 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 			method: http.MethodGet, path: "/me", authorization: "Bearer access-token",
 			status: http.StatusOK, openAPIRoute: "  /me:\n    get:",
 		},
+		{
+			method: http.MethodPost, path: "/invites",
+			body:          `{"email":"teacher@example.com","full_name":"Teacher","role":"teacher"}`,
+			authorization: "Bearer access-token",
+			status:        http.StatusCreated,
+			openAPIRoute:  "  /invites:\n    post:",
+		},
+		{
+			method: http.MethodGet, path: "/invites/invitation-token",
+			status: http.StatusOK, openAPIRoute: "  /invites/{token}:\n    get:",
+		},
+		{
+			method: http.MethodPost, path: "/invites/invitation-token/accept",
+			body:         `{"password":"password123","report_language":"ru"}`,
+			status:       http.StatusCreated,
+			cookieValue:  "secret-refresh-token",
+			openAPIRoute: "  /invites/{token}/accept:\n    post:",
+		},
+		{
+			method: http.MethodGet, path: "/invites/expired-token",
+			status: http.StatusGone, openAPIRoute: "  /invites/{token}:\n    get:",
+			errorCode: "invitation_unavailable",
+		},
+		{
+			method: http.MethodPost, path: "/invites/used-token/accept",
+			body:         `{"password":"password123","report_language":"ru"}`,
+			status:       http.StatusGone,
+			openAPIRoute: "  /invites/{token}/accept:\n    post:",
+			errorCode:    "invitation_unavailable",
+		},
 	}
 
 	for _, test := range cases {
 		t.Run(test.method+" "+test.path, func(t *testing.T) {
+			authService := testAuthService{}
+			if test.errorCode != "" {
+				authService.invitationError = services.ErrInvitationUnavailable
+			}
 			request := httptest.NewRequest(test.method, test.path, strings.NewReader(test.body))
 			if test.cookie != "" {
 				request.Header.Set("Cookie", test.cookie)
@@ -71,14 +99,29 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 				request.Header.Set("Authorization", test.authorization)
 			}
 			response := httptest.NewRecorder()
-			handler.ServeHTTP(response, request)
+			handlers.NewRouter(
+				testHealthService{},
+				authService,
+				slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+				"",
+				true,
+			).ServeHTTP(response, request)
 			if response.Code != test.status {
 				t.Fatalf("expected status %d, got %d: %s", test.status, response.Code, response.Body.String())
+			}
+			if test.errorCode != "" && !strings.Contains(response.Body.String(), `"code":"`+test.errorCode+`"`) {
+				t.Errorf("expected JSON error code %q, got %s", test.errorCode, response.Body.String())
 			}
 
 			specRequest := httptest.NewRequest(http.MethodGet, "/openapi.yaml", nil)
 			specResponse := httptest.NewRecorder()
-			handler.ServeHTTP(specResponse, specRequest)
+			handlers.NewRouter(
+				testHealthService{},
+				authService,
+				slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+				"",
+				true,
+			).ServeHTTP(specResponse, specRequest)
 			spec := strings.ReplaceAll(specResponse.Body.String(), "\r\n", "\n")
 			if !strings.Contains(spec, test.openAPIRoute) {
 				t.Errorf("OpenAPI specification is missing route/method %q; response starts with %q",
@@ -138,7 +181,31 @@ func TestAuthenticationResponseDoesNotExposeRefreshToken(t *testing.T) {
 	}
 }
 
-type testAuthService struct{}
+func TestInvitationTokenIsRedactedFromRequestLogs(t *testing.T) {
+	var logOutput bytes.Buffer
+	handler := handlers.NewRouter(
+		testHealthService{},
+		testAuthService{},
+		slog.New(slog.NewJSONHandler(&logOutput, nil)),
+		"",
+		false,
+	)
+	request := httptest.NewRequest(http.MethodGet, "/invites/one-time-secret", nil)
+	response := httptest.NewRecorder()
+
+	handler.ServeHTTP(response, request)
+
+	if strings.Contains(logOutput.String(), "one-time-secret") {
+		t.Fatal("invitation token was written to request logs")
+	}
+	if !strings.Contains(logOutput.String(), `"/invites/{token}"`) {
+		t.Fatalf("expected redacted invitation path in request logs, got %s", logOutput.String())
+	}
+}
+
+type testAuthService struct {
+	invitationError error
+}
 
 func (testAuthService) RegisterOrg(context.Context, services.RegisterOrgInput) (services.AuthSession, error) {
 	return testSession(), nil
@@ -160,6 +227,26 @@ func (testAuthService) Logout(context.Context, string) error {
 
 func (testAuthService) Me(context.Context, string) (models.User, error) {
 	return testSession().User, nil
+}
+
+func (testAuthService) CreateInvitation(context.Context, string, services.CreateInvitationInput) (services.InvitationLink, error) {
+	return services.InvitationLink{InviteURL: "/invite/example-token", ExpiresAt: time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)}, nil
+}
+
+func (s testAuthService) GetInvitation(context.Context, string) (models.InvitationInfo, error) {
+	if s.invitationError != nil {
+		return models.InvitationInfo{}, s.invitationError
+	}
+	return models.InvitationInfo{
+		Email: "teacher@example.com", Role: "teacher", Organization: "School", InviterName: "Admin",
+	}, nil
+}
+
+func (s testAuthService) AcceptInvitation(context.Context, string, services.AcceptInvitationInput) (services.AuthSession, error) {
+	if s.invitationError != nil {
+		return services.AuthSession{}, s.invitationError
+	}
+	return testSession(), nil
 }
 
 func testSession() services.AuthSession {

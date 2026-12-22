@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 )
 
 type requestIDKey struct{}
@@ -30,7 +31,7 @@ func withRequestID(logger *slog.Logger, next http.Handler) http.Handler {
 		logger.InfoContext(ctx, "http request",
 			"request_id", requestID,
 			"method", r.Method,
-			"path", r.URL.Path,
+			"path", requestLogPath(r.URL.Path),
 		)
 
 		defer func() {
@@ -45,6 +46,17 @@ func withRequestID(logger *slog.Logger, next http.Handler) http.Handler {
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+func requestLogPath(path string) string {
+	segments := strings.Split(path, "/")
+	for i := 1; i < len(segments); i++ {
+		if segments[i-1] == "invites" && segments[i] != "" {
+			segments[i] = "{token}"
+			break
+		}
+	}
+	return strings.Join(segments, "/")
 }
 
 func newRequestID() (string, error) {

@@ -20,6 +20,9 @@ func NewRouter(health HealthService, auth AuthService, logger *slog.Logger, cors
 	router.Post("/auth/refresh", authHandlers.Refresh)
 	router.Post("/auth/logout", authHandlers.Logout)
 	router.Get("/me", authHandlers.Me)
+	router.Post("/invites", authHandlers.CreateInvitation)
+	router.Get("/invites/{token}", authHandlers.GetInvitation)
+	router.Post("/invites/{token}/accept", authHandlers.AcceptInvitation)
 	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, logger, http.StatusNotFound, "not_found", "resource not found")
 	})
