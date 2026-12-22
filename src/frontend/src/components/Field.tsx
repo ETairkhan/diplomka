@@ -16,7 +16,9 @@ function Field({ id, label, hint, error, children }: Props) {
 
     return (
         <div className="flex flex-col gap-1.5">
-            <Label htmlFor={id}>{t(label)}</Label>
+            <Label htmlFor={id} className="text-[13px] leading-4">
+                {t(label)}
+            </Label>
             {children}
             {note && (
                 <p

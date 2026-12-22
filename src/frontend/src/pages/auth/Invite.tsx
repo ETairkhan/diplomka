@@ -78,8 +78,8 @@ function Invite() {
             <div className="flex size-12 items-center justify-center rounded-full bg-status-green-bg text-status-green">
                 <Users className="size-5" />
             </div>
-            <h1 className="mt-4 text-2xl font-bold">{t("invite.title")}</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <h1 className="mt-3.5 text-[22px] leading-tight font-bold">{t("invite.title")}</h1>
+            <p className="mt-2 text-sm leading-[1.5] text-muted-foreground">
                 {t("invite.text_" + data.role, {
                     inviter: data.inviter_name,
                     org: data.org_name,
@@ -95,9 +95,9 @@ function Invite() {
                             value={data.email}
                             readOnly
                             autoComplete="username"
-                            className="h-11 bg-background pr-11 text-muted-foreground"
+                            className="bg-background pr-11 text-muted-foreground"
                         />
-                        <Lock className="absolute top-3.5 right-3.5 size-4 text-muted-foreground" />
+                        <Lock className="absolute inset-y-0 right-3.5 my-auto size-4 text-muted-foreground" />
                     </div>
                 </Field>
                 <Field
@@ -115,12 +115,14 @@ function Invite() {
                     />
                 </Field>
                 <fieldset>
-                    <legend className="mb-1.5 text-sm font-medium">{t("invite.lang")}</legend>
+                    <legend className="mb-1.5 text-[13px] leading-4 font-medium">
+                        {t("invite.lang")}
+                    </legend>
                     <div className="grid grid-cols-2 gap-1 rounded-lg bg-secondary p-1">
                         {languages.map((lang) => (
                             <label
                                 key={lang}
-                                className="flex h-9 cursor-pointer items-center justify-center rounded-md text-sm text-muted-foreground hover:text-foreground has-checked:bg-card has-checked:font-medium has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+                                className="flex h-8 cursor-pointer items-center justify-center rounded-md text-sm text-muted-foreground hover:text-foreground has-checked:bg-card has-checked:font-medium has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
                             >
                                 <input
                                     type="radio"
@@ -134,7 +136,11 @@ function Invite() {
                     </div>
                 </fieldset>
                 <FormError error={error} />
-                <Button type="submit" className="h-11 w-full" disabled={isSubmitting}>
+                <Button
+                    type="submit"
+                    className="mt-2 h-12 w-full text-[15px] sm:h-11"
+                    disabled={isSubmitting}
+                >
                     {t("invite.submit")}
                 </Button>
             </form>

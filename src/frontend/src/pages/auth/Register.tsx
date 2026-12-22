@@ -46,7 +46,9 @@ function Register() {
 
     return (
         <AuthLayout>
-            <h1 className="text-[28px] leading-tight font-bold">{t("register.title")}</h1>
+            <h1 className="text-[26px] leading-tight font-bold sm:text-[28px]">
+                {t("register.title")}
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">{t("register.subtitle")}</p>
 
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 flex flex-col gap-5">
@@ -60,7 +62,6 @@ function Register() {
                         autoComplete="organization"
                         aria-invalid={!!errors.organization_name}
                         aria-describedby="organization_name-note"
-                        className="h-11"
                         {...register("organization_name")}
                     />
                 </Field>
@@ -70,7 +71,6 @@ function Register() {
                         autoComplete="name"
                         aria-invalid={!!errors.full_name}
                         aria-describedby="full_name-note"
-                        className="h-11"
                         {...register("full_name")}
                     />
                 </Field>
@@ -81,7 +81,6 @@ function Register() {
                         autoComplete="email"
                         aria-invalid={!!errors.email}
                         aria-describedby="email-note"
-                        className="h-11"
                         {...register("email")}
                     />
                 </Field>
@@ -100,14 +99,18 @@ function Register() {
                     />
                 </Field>
                 <FormError error={error} />
-                <Button type="submit" className="h-11 w-full" disabled={isSubmitting}>
+                <Button
+                    type="submit"
+                    className="h-12 w-full text-[15px] sm:h-11"
+                    disabled={isSubmitting}
+                >
                     {t("register.submit")}
                 </Button>
             </form>
 
-            <p className="mt-6 flex flex-wrap justify-center gap-1 text-sm text-muted-foreground">
+            <p className="mt-3.5 flex justify-center gap-1 text-sm text-muted-foreground sm:justify-start">
                 {t("register.haveAccount")}
-                <Link to="/login" className="text-primary hover:underline">
+                <Link to="/login" className="font-medium text-primary hover:underline">
                     {t("login.submit")}
                 </Link>
             </p>

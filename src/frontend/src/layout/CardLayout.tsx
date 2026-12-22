@@ -7,9 +7,9 @@ type Props = {
 
 function CardLayout({ children }: Props) {
     return (
-        <main className="min-h-screen bg-background p-4 sm:p-10">
+        <main className="flex min-h-screen flex-col bg-background p-4 sm:px-10 sm:pt-8 sm:pb-16">
             <Logo />
-            <div className="flex justify-center py-10 sm:py-24">
+            <div className="flex flex-1 items-start justify-center py-10 sm:items-center">
                 <div className="w-full max-w-[480px] rounded-xl border bg-card p-6 sm:p-10">
                     {children}
                 </div>

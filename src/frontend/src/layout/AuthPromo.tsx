@@ -19,7 +19,7 @@ function AuthPromo() {
         >
             <div className="w-full max-w-[480px] rounded-xl border bg-card p-7">
                 <p className="text-base font-semibold">{t("promo.reportTitle")}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{t("promo.reportStudent")}</p>
+                <p className="mt-1 text-[13px] text-muted-foreground">{t("promo.reportStudent")}</p>
                 <div className="mt-5">
                     {topics.map((topic) => (
                         <div
@@ -32,20 +32,20 @@ function AuthPromo() {
                     ))}
                 </div>
                 <div className="mt-2 flex gap-2">
-                    <span className="flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">
+                    <span className="flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-[13px] font-medium text-primary-foreground">
                         <Check className="size-4" />
                         {t("promo.confirm")}
                     </span>
-                    <span className="flex h-9 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium">
+                    <span className="flex h-9 items-center gap-2 rounded-lg border bg-card px-4 text-[13px] font-medium">
                         <Pencil className="size-4" />
                         {t("promo.edit")}
                     </span>
                 </div>
             </div>
-            <p className="mt-10 max-w-[320px] text-center text-2xl font-semibold">
+            <p className="mt-6 max-w-[290px] text-center text-[22px] leading-[30px] font-bold">
                 {t("promo.title")}
             </p>
-            <p className="mt-3 text-center text-muted-foreground">{t("promo.text")}</p>
+            <p className="mt-2 text-center text-sm text-muted-foreground">{t("promo.text")}</p>
         </aside>
     );
 }
