@@ -170,6 +170,275 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
+  /invites:
+    post:
+      operationId: createInvitation
+      summary: Create a seven-day invitation for an organization member
+      description: Requires an organization administrator access token. Student invitations must reference an unlinked student in the administrator's organization.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvitationRequest"
+      responses:
+        "201":
+          description: Invitation created. The returned URL contains the one-time token and should be shared with the recipient.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationLink"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /invites/{token}:
+    get:
+      operationId: getInvitation
+      summary: Get the details of an invitation
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Invitation details for the acceptance screen.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationInfo"
+        "410":
+          $ref: "#/components/responses/InvitationUnavailable"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /invites/{token}/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Accept an invitation and create the invited account
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptInvitationRequest"
+      responses:
+        "201":
+          description: Account created and signed in; refresh token is set in an HttpOnly cookie.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/RefreshCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/InvitationUnavailable"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /students/{student_id}:
+    get:
+      operationId: getStudentProfile
+      summary: Get a student profile visible to the authenticated user
+      description: Students may read their own profile, parents a linked child's profile, and teachers profiles for students with an active enrollment. Other users receive 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: student_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Student profile visible to the caller.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentProfile"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /students/{student_id}/consents:
+    get:
+      operationId: listStudentConsents
+      summary: List consent history for a linked child
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: student_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Consent history, including revoked records.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Consent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller does not have the parent role.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: giveStudentConsent
+      summary: Record processing or training consent for a linked child
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: student_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GiveConsentRequest"
+      responses:
+        "201":
+          description: Consent recorded with the supplied text version and timestamp.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Consent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller does not have the parent role.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /students/{student_id}/consents/{type}:
+    delete:
+      operationId: revokeStudentConsent
+      summary: Revoke active consent for a linked child
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: student_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [processing, training]
+      responses:
+        "204":
+          description: Consent revoked; revoking processing consent blocks subsequent lesson registrations.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller does not have the parent role.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /lessons:
+    post:
+      operationId: registerLesson
+      summary: Register a lesson after checking active processing consent
+      description: This minimal endpoint creates lesson metadata only; media upload and processing are not yet implemented.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLessonRequest"
+      responses:
+        "201":
+          description: Lesson registered.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller is not a teacher or active processing consent is missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     bearerAuth:
@@ -231,6 +500,144 @@ components:
         password:
           type: string
           format: password
+    CreateInvitationRequest:
+      type: object
+      required: [email, role]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Required for teacher and parent roles; student name is taken from the linked student record.
+        role:
+          type: string
+          enum: [teacher, student, parent]
+        student_id:
+          type: string
+          format: uuid
+          description: Required for student and parent invitations; links the invite to a student in the administrator's organization.
+    InvitationLink:
+      type: object
+      required: [invite_url, expires_at]
+      properties:
+        invite_url:
+          type: string
+          description: Relative frontend URL containing the one-time invitation token.
+        expires_at:
+          type: string
+          format: date-time
+    InvitationInfo:
+      type: object
+      required: [email, role, org_name, inviter_name]
+      properties:
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [teacher, student, parent]
+        org_name:
+          type: string
+        inviter_name:
+          type: string
+        student_name:
+          type: string
+    AcceptInvitationRequest:
+      type: object
+      required: [password, report_language]
+      properties:
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+        report_language:
+          type: string
+          enum: [ru, en]
+    StudentProfile:
+      type: object
+      required: [id, full_name, birth_date]
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        birth_date:
+          type: string
+          format: date
+    GiveConsentRequest:
+      type: object
+      required: [type, text_version]
+      properties:
+        type:
+          type: string
+          enum: [processing, training]
+        text_version:
+          type: string
+          minLength: 1
+          maxLength: 100
+    Consent:
+      type: object
+      required: [id, type, text_version, given_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [processing, training]
+        given_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        text_version:
+          type: string
+        given_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+    CreateLessonRequest:
+      type: object
+      required: [enrollment_id, lesson_date, language]
+      properties:
+        enrollment_id:
+          type: string
+          format: uuid
+        lesson_date:
+          type: string
+          format: date
+        language:
+          type: string
+          enum: [en, ru, mixed]
+    Lesson:
+      type: object
+      required: [id, enrollment_id, lesson_date, language, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        enrollment_id:
+          type: string
+          format: uuid
+        lesson_date:
+          type: string
+          format: date
+        language:
+          type: string
+          enum: [en, ru, mixed]
+        status:
+          type: string
+          enum: [uploaded, queued, processing, completed, failed]
     AuthResponse:
       type: object
       required: [access_token, token_type, expires_in, user]
@@ -297,6 +704,18 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
     Unauthorized:
       description: Credentials, access token or refresh token are invalid.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Caller does not have the organization administrator role.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    InvitationUnavailable:
+      description: Invitation is unknown, expired, or has already been accepted.
       content:
         application/json:
           schema:

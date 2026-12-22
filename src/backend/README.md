@@ -20,3 +20,29 @@ The frontend must send requests with credentials enabled. Set a random
 `JWT_SECRET` of at least 32 bytes and configure `REDIS_URL` before starting the
 API. Redis stores refresh tokens and the 15-minute login lockout state.
 
+Organization administrators can create seven-day invitations with
+`POST /api/invites`. The response contains a one-time `/invite/{token}` link;
+`GET /api/invites/{token}` returns the invitation details, and
+`POST /api/invites/{token}/accept` creates the invited account and signs it in.
+Tokens are stored as SHA-256 hashes and accepted invitations cannot be reused.
+Student invitations must reference an unlinked student in the administrator's
+organization. Parent invitations require a student ID, and acceptance creates
+the parent-student relationship in the same transaction as the account.
+
+`GET /api/students/{student_id}` returns a student profile only when the
+authenticated student owns it, the authenticated parent is linked to that
+student, or the authenticated teacher has an active enrollment for that
+student. Other roles and unrelated students receive the same 404 response.
+
+Parents can manage linked children's processing and training consent through
+`GET` and `POST /api/students/{student_id}/consents`, and revoke an active
+consent with `DELETE /api/students/{student_id}/consents/{type}`. Every grant
+stores its text version, timestamp and granting user; revoked grants remain in
+the history. A new processing-consent grant replaces any active grant of the
+same type while preserving the previous record.
+
+Teachers can register lesson metadata with `POST /api/lessons`. The endpoint
+requires an active enrollment and an active processing consent; it returns
+`403 consent_required` otherwise. Media upload and processing are not part of
+this minimal endpoint yet.
+

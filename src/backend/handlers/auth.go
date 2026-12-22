@@ -14,6 +14,8 @@ import (
 
 	"knowledge-control/backend/models"
 	"knowledge-control/backend/services"
+
+	"github.com/go-chi/chi/v5"
 )
 
 const refreshCookieName = "refresh_token"
@@ -24,6 +26,9 @@ type AuthService interface {
 	Refresh(context.Context, string) (services.AuthSession, error)
 	Logout(context.Context, string) error
 	Me(context.Context, string) (models.User, error)
+	CreateInvitation(context.Context, string, services.CreateInvitationInput) (services.InvitationLink, error)
+	GetInvitation(context.Context, string) (models.InvitationInfo, error)
+	AcceptInvitation(context.Context, string, services.AcceptInvitationInput) (services.AuthSession, error)
 }
 
 type authHandlers struct {
@@ -109,12 +114,12 @@ func (h *authHandlers) Logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *authHandlers) Me(w http.ResponseWriter, r *http.Request) {
-	fields := strings.Fields(r.Header.Get("Authorization"))
-	if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") {
+	token, ok := bearerToken(r)
+	if !ok {
 		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid bearer token required")
 		return
 	}
-	user, err := h.service.Me(r.Context(), fields[1])
+	user, err := h.service.Me(r.Context(), token)
 	if err != nil {
 		h.writeServiceError(w, r, err)
 		return
@@ -122,12 +127,59 @@ func (h *authHandlers) Me(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, r, h.logger, http.StatusOK, user)
 }
 
+func (h *authHandlers) CreateInvitation(w http.ResponseWriter, r *http.Request) {
+	token, ok := bearerToken(r)
+	if !ok {
+		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid bearer token required")
+		return
+	}
+	var input services.CreateInvitationInput
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_request", "invalid JSON request")
+		return
+	}
+	invitation, err := h.service.CreateInvitation(r.Context(), token, input)
+	if err != nil {
+		h.writeServiceError(w, r, err)
+		return
+	}
+	writeJSON(w, r, h.logger, http.StatusCreated, invitation)
+}
+
+func (h *authHandlers) GetInvitation(w http.ResponseWriter, r *http.Request) {
+	invitation, err := h.service.GetInvitation(r.Context(), chi.URLParam(r, "token"))
+	if err != nil {
+		h.writeServiceError(w, r, err)
+		return
+	}
+	writeJSON(w, r, h.logger, http.StatusOK, invitation)
+}
+
+func (h *authHandlers) AcceptInvitation(w http.ResponseWriter, r *http.Request) {
+	var input services.AcceptInvitationInput
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_request", "invalid JSON request")
+		return
+	}
+	session, err := h.service.AcceptInvitation(r.Context(), chi.URLParam(r, "token"), input)
+	if err != nil {
+		h.writeServiceError(w, r, err)
+		return
+	}
+	h.setRefreshCookie(w, session.RefreshToken)
+	writeJSON(w, r, h.logger, http.StatusCreated, newTokenResponse(session))
+}
+
 func (h *authHandlers) writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, services.ErrInvalidInput):
 		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_request", "request fields are invalid")
+	case errors.Is(err, services.ErrForbidden):
+		writeError(w, r, h.logger, http.StatusForbidden, "forbidden", "organization administrator role required")
 	case errors.Is(err, services.ErrEmailAlreadyExists):
 		writeError(w, r, h.logger, http.StatusConflict, "email_already_registered", "email is already registered")
+	case errors.Is(err, services.ErrInvitationUnavailable):
+		writeError(w, r, h.logger, http.StatusGone, "invitation_unavailable", "invitation is expired or already used")
 	case errors.Is(err, services.ErrInvalidCredentials):
 		writeError(w, r, h.logger, http.StatusUnauthorized, "invalid_credentials", "email or password is incorrect")
 	case errors.Is(err, services.ErrLoginLocked):
@@ -158,6 +210,14 @@ func (h *authHandlers) writeServiceError(w http.ResponseWriter, r *http.Request,
 		)
 		writeError(w, r, h.logger, http.StatusInternalServerError, "internal_error", "internal server error")
 	}
+}
+
+func bearerToken(r *http.Request) (string, bool) {
+	fields := strings.Fields(r.Header.Get("Authorization"))
+	if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") {
+		return "", false
+	}
+	return fields[1], true
 }
 
 func (h *authHandlers) setRefreshCookie(w http.ResponseWriter, token string) {

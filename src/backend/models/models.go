@@ -1,10 +1,17 @@
 package models
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 var (
-	ErrNotFound         = errors.New("record not found")
-	ErrEmailAlreadyUsed = errors.New("email already registered")
+	ErrNotFound              = errors.New("record not found")
+	ErrEmailAlreadyUsed      = errors.New("email already registered")
+	ErrInvitationUnavailable = errors.New("invitation is expired or already used")
+	ErrStudentUnavailable    = errors.New("student is unavailable for invitation")
+	ErrConsentRequired       = errors.New("active processing consent is required")
+	ErrConsentNotFound       = errors.New("active consent not found")
 )
 
 type User struct {
@@ -24,4 +31,58 @@ type NewOrganizationUser struct {
 	PasswordHash     string
 	FullName         string
 	ReportLanguage   string
+}
+
+type NewInvitation struct {
+	OrganizationID string
+	Email          string
+	FullName       string
+	Role           string
+	StudentID      string
+	TokenHash      string
+	CreatedBy      string
+	ExpiresAt      time.Time
+}
+
+type InvitationInfo struct {
+	Email        string  `json:"email"`
+	Role         string  `json:"role"`
+	Organization string  `json:"org_name"`
+	InviterName  string  `json:"inviter_name"`
+	StudentName  *string `json:"student_name,omitempty"`
+}
+
+type AcceptInvitation struct {
+	TokenHash      string
+	PasswordHash   string
+	ReportLanguage string
+}
+
+type StudentProfile struct {
+	ID        string `json:"id"`
+	FullName  string `json:"full_name"`
+	BirthDate string `json:"birth_date"`
+}
+
+type Consent struct {
+	ID          string     `json:"id"`
+	Type        string     `json:"type"`
+	GivenBy     *string    `json:"given_by"`
+	TextVersion string     `json:"text_version"`
+	GivenAt     time.Time  `json:"given_at"`
+	RevokedAt   *time.Time `json:"revoked_at"`
+}
+
+type NewLesson struct {
+	EnrollmentID string
+	LessonDate   time.Time
+	Language     string
+}
+
+type Lesson struct {
+	ID           string `json:"id"`
+	EnrollmentID string `json:"enrollment_id"`
+	LessonDate   string `json:"lesson_date"`
+	Language     string `json:"language"`
+	Status       string `json:"status"`
 }

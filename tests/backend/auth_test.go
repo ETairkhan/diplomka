@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"knowledge-control/backend/handlers"
 	"knowledge-control/backend/models"
@@ -16,14 +17,6 @@ import (
 )
 
 func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
-	handler := handlers.NewRouter(
-		testHealthService{},
-		testAuthService{},
-		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
-		"",
-		true,
-	)
-
 	cases := []struct {
 		method        string
 		path          string
@@ -33,6 +26,7 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 		status        int
 		cookieValue   string
 		openAPIRoute  string
+		errorCode     string
 	}{
 		{
 			method: http.MethodPost, path: "/auth/register-org",
@@ -59,10 +53,50 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 			method: http.MethodGet, path: "/me", authorization: "Bearer access-token",
 			status: http.StatusOK, openAPIRoute: "  /me:\n    get:",
 		},
+		{
+			method: http.MethodPost, path: "/invites",
+			body:          `{"email":"teacher@example.com","full_name":"Teacher","role":"teacher"}`,
+			authorization: "Bearer access-token",
+			status:        http.StatusCreated,
+			openAPIRoute:  "  /invites:\n    post:",
+		},
+		{
+			method: http.MethodGet, path: "/invites/invitation-token",
+			status: http.StatusOK, openAPIRoute: "  /invites/{token}:\n    get:",
+		},
+		{
+			method: http.MethodPost, path: "/invites/invitation-token/accept",
+			body:         `{"password":"password123","report_language":"ru"}`,
+			status:       http.StatusCreated,
+			cookieValue:  "secret-refresh-token",
+			openAPIRoute: "  /invites/{token}/accept:\n    post:",
+		},
+		{
+			method: http.MethodGet, path: "/invites/expired-token",
+			status: http.StatusGone, openAPIRoute: "  /invites/{token}:\n    get:",
+			errorCode: "invitation_unavailable",
+		},
+		{
+			method: http.MethodPost, path: "/invites/used-token/accept",
+			body:         `{"password":"password123","report_language":"ru"}`,
+			status:       http.StatusGone,
+			openAPIRoute: "  /invites/{token}/accept:\n    post:",
+			errorCode:    "invitation_unavailable",
+		},
+		{
+			method: http.MethodGet, path: "/students/student-id",
+			authorization: "Bearer student-token",
+			status:        http.StatusOK,
+			openAPIRoute:  "  /students/{student_id}:\n    get:",
+		},
 	}
 
 	for _, test := range cases {
 		t.Run(test.method+" "+test.path, func(t *testing.T) {
+			authService := testAuthService{}
+			if test.errorCode != "" {
+				authService.invitationError = services.ErrInvitationUnavailable
+			}
 			request := httptest.NewRequest(test.method, test.path, strings.NewReader(test.body))
 			if test.cookie != "" {
 				request.Header.Set("Cookie", test.cookie)
@@ -71,14 +105,35 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 				request.Header.Set("Authorization", test.authorization)
 			}
 			response := httptest.NewRecorder()
-			handler.ServeHTTP(response, request)
+			handlers.NewRouter(
+				testHealthService{},
+				authService,
+				testStudentService{},
+				nil,
+				nil,
+				slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+				"",
+				true,
+			).ServeHTTP(response, request)
 			if response.Code != test.status {
 				t.Fatalf("expected status %d, got %d: %s", test.status, response.Code, response.Body.String())
+			}
+			if test.errorCode != "" && !strings.Contains(response.Body.String(), `"code":"`+test.errorCode+`"`) {
+				t.Errorf("expected JSON error code %q, got %s", test.errorCode, response.Body.String())
 			}
 
 			specRequest := httptest.NewRequest(http.MethodGet, "/openapi.yaml", nil)
 			specResponse := httptest.NewRecorder()
-			handler.ServeHTTP(specResponse, specRequest)
+			handlers.NewRouter(
+				testHealthService{},
+				authService,
+				testStudentService{},
+				nil,
+				nil,
+				slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+				"",
+				true,
+			).ServeHTTP(specResponse, specRequest)
 			spec := strings.ReplaceAll(specResponse.Body.String(), "\r\n", "\n")
 			if !strings.Contains(spec, test.openAPIRoute) {
 				t.Errorf("OpenAPI specification is missing route/method %q; response starts with %q",
@@ -111,6 +166,9 @@ func TestAuthenticationResponseDoesNotExposeRefreshToken(t *testing.T) {
 	handler := handlers.NewRouter(
 		testHealthService{},
 		testAuthService{},
+		testStudentService{},
+		nil,
+		nil,
 		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
 		"",
 		false,
@@ -138,7 +196,157 @@ func TestAuthenticationResponseDoesNotExposeRefreshToken(t *testing.T) {
 	}
 }
 
-type testAuthService struct{}
+func TestInvitationTokenIsRedactedFromRequestLogs(t *testing.T) {
+	var logOutput bytes.Buffer
+	handler := handlers.NewRouter(
+		testHealthService{},
+		testAuthService{},
+		testStudentService{},
+		nil,
+		nil,
+		slog.New(slog.NewJSONHandler(&logOutput, nil)),
+		"",
+		false,
+	)
+	request := httptest.NewRequest(http.MethodGet, "/invites/one-time-secret", nil)
+	response := httptest.NewRecorder()
+
+	handler.ServeHTTP(response, request)
+
+	if strings.Contains(logOutput.String(), "one-time-secret") {
+		t.Fatal("invitation token was written to request logs")
+	}
+	if !strings.Contains(logOutput.String(), `"/invites/{token}"`) {
+		t.Fatalf("expected redacted invitation path in request logs, got %s", logOutput.String())
+	}
+}
+
+func TestStudentProfileHidesUnlinkedStudentAndRequiresBearerToken(t *testing.T) {
+	handler := handlers.NewRouter(
+		testHealthService{},
+		testAuthService{},
+		testStudentService{},
+		nil,
+		nil,
+		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+		"",
+		false,
+	)
+
+	for _, test := range []struct {
+		name          string
+		authorization string
+		studentID     string
+		status        int
+	}{
+		{name: "missing token", studentID: "student-id", status: http.StatusUnauthorized},
+		{name: "unrelated student", authorization: "Bearer student-token", studentID: "other-student", status: http.StatusNotFound},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodGet, "/students/"+test.studentID, nil)
+			if test.authorization != "" {
+				request.Header.Set("Authorization", test.authorization)
+			}
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			if response.Code != test.status {
+				t.Fatalf("expected status %d, got %d: %s", test.status, response.Code, response.Body.String())
+			}
+		})
+	}
+}
+
+func TestConsentRoutes(t *testing.T) {
+	tests := []struct {
+		method string
+		path   string
+		body   string
+		status int
+	}{
+		{method: http.MethodGet, path: "/students/student-id/consents", status: http.StatusOK},
+		{
+			method: http.MethodPost, path: "/students/student-id/consents",
+			body: `{"type":"processing","text_version":"v1"}`, status: http.StatusCreated,
+		},
+		{method: http.MethodDelete, path: "/students/student-id/consents/processing", status: http.StatusNoContent},
+	}
+
+	for _, test := range tests {
+		t.Run(test.method+" "+test.path, func(t *testing.T) {
+			handler := handlers.NewRouter(
+				testHealthService{},
+				testAuthService{},
+				testStudentService{},
+				testConsentService{},
+				testLessonService{},
+				slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+				"",
+				false,
+			)
+			request := httptest.NewRequest(test.method, test.path, strings.NewReader(test.body))
+			request.Header.Set("Authorization", "Bearer parent-token")
+			response := httptest.NewRecorder()
+
+			handler.ServeHTTP(response, request)
+
+			if response.Code != test.status {
+				t.Fatalf("expected status %d, got %d: %s", test.status, response.Code, response.Body.String())
+			}
+		})
+	}
+}
+
+func TestLessonUploadRequiresProcessingConsent(t *testing.T) {
+	handler := handlers.NewRouter(
+		testHealthService{},
+		testAuthService{},
+		testStudentService{},
+		testConsentService{},
+		testLessonService{err: models.ErrConsentRequired},
+		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+		"",
+		false,
+	)
+	request := httptest.NewRequest(http.MethodPost, "/lessons", strings.NewReader(
+		`{"enrollment_id":"enrollment-id","lesson_date":"2026-12-22","language":"en"}`,
+	))
+	request.Header.Set("Authorization", "Bearer teacher-token")
+	response := httptest.NewRecorder()
+
+	handler.ServeHTTP(response, request)
+
+	if response.Code != http.StatusForbidden || !strings.Contains(response.Body.String(), `"code":"consent_required"`) {
+		t.Fatalf("expected consent-required response, got %d: %s", response.Code, response.Body.String())
+	}
+}
+
+func TestLessonRouteRegistersLessonMetadata(t *testing.T) {
+	handler := handlers.NewRouter(
+		testHealthService{},
+		testAuthService{},
+		testStudentService{},
+		testConsentService{},
+		testLessonService{},
+		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+		"",
+		false,
+	)
+	request := httptest.NewRequest(http.MethodPost, "/lessons", strings.NewReader(
+		`{"enrollment_id":"enrollment-id","lesson_date":"2026-12-22","language":"en"}`,
+	))
+	request.Header.Set("Authorization", "Bearer teacher-token")
+	response := httptest.NewRecorder()
+
+	handler.ServeHTTP(response, request)
+
+	if response.Code != http.StatusCreated || !strings.Contains(response.Body.String(), `"status":"uploaded"`) {
+		t.Fatalf("expected lesson metadata response, got %d: %s", response.Code, response.Body.String())
+	}
+}
+
+type testAuthService struct {
+	invitationError error
+}
 
 func (testAuthService) RegisterOrg(context.Context, services.RegisterOrgInput) (services.AuthSession, error) {
 	return testSession(), nil
@@ -160,6 +368,65 @@ func (testAuthService) Logout(context.Context, string) error {
 
 func (testAuthService) Me(context.Context, string) (models.User, error) {
 	return testSession().User, nil
+}
+
+func (testAuthService) CreateInvitation(context.Context, string, services.CreateInvitationInput) (services.InvitationLink, error) {
+	return services.InvitationLink{InviteURL: "/invite/example-token", ExpiresAt: time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)}, nil
+}
+
+func (s testAuthService) GetInvitation(context.Context, string) (models.InvitationInfo, error) {
+	if s.invitationError != nil {
+		return models.InvitationInfo{}, s.invitationError
+	}
+	return models.InvitationInfo{
+		Email: "teacher@example.com", Role: "teacher", Organization: "School", InviterName: "Admin",
+	}, nil
+}
+
+func (s testAuthService) AcceptInvitation(context.Context, string, services.AcceptInvitationInput) (services.AuthSession, error) {
+	if s.invitationError != nil {
+		return services.AuthSession{}, s.invitationError
+	}
+	return testSession(), nil
+}
+
+type testStudentService struct{}
+
+func (testStudentService) GetStudent(_ context.Context, _, studentID string) (models.StudentProfile, error) {
+	if studentID != "student-id" {
+		return models.StudentProfile{}, models.ErrNotFound
+	}
+	return models.StudentProfile{
+		ID: "student-id", FullName: "Student", BirthDate: "2010-01-01",
+	}, nil
+}
+
+type testConsentService struct{}
+
+func (testConsentService) List(context.Context, string, string) ([]models.Consent, error) {
+	return []models.Consent{}, nil
+}
+
+func (testConsentService) Give(context.Context, string, string, string, string) (models.Consent, error) {
+	return models.Consent{ID: "consent-id", Type: "processing", TextVersion: "v1"}, nil
+}
+
+func (testConsentService) Revoke(context.Context, string, string, string) error {
+	return nil
+}
+
+type testLessonService struct {
+	err error
+}
+
+func (s testLessonService) Create(_ context.Context, _ string, input services.CreateLessonInput) (models.Lesson, error) {
+	if s.err != nil {
+		return models.Lesson{}, s.err
+	}
+	return models.Lesson{
+		ID: "lesson-id", EnrollmentID: input.EnrollmentID, LessonDate: input.LessonDate,
+		Language: input.Language, Status: "uploaded",
+	}, nil
 }
 
 func testSession() services.AuthSession {

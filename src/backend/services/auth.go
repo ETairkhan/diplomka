@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/mail"
+	"net/url"
 	"strings"
 	"time"
 
@@ -21,16 +22,19 @@ import (
 const (
 	AccessTokenLifetime  = 15 * time.Minute
 	RefreshTokenLifetime = 30 * 24 * time.Hour
+	InvitationLifetime   = 7 * 24 * time.Hour
 )
 
 var (
-	ErrInvalidInput        = errors.New("invalid request")
-	ErrEmailAlreadyExists  = errors.New("email already registered")
-	ErrInvalidCredentials  = errors.New("invalid email or password")
-	ErrLoginLocked         = errors.New("login temporarily locked")
-	ErrInvalidRefreshToken = errors.New("invalid refresh token")
-	ErrUnauthorized        = errors.New("unauthorized")
-	ErrAuthDependency      = errors.New("authentication dependency unavailable")
+	ErrInvalidInput          = errors.New("invalid request")
+	ErrEmailAlreadyExists    = errors.New("email already registered")
+	ErrInvalidCredentials    = errors.New("invalid email or password")
+	ErrLoginLocked           = errors.New("login temporarily locked")
+	ErrInvalidRefreshToken   = errors.New("invalid refresh token")
+	ErrUnauthorized          = errors.New("unauthorized")
+	ErrForbidden             = errors.New("forbidden")
+	ErrInvitationUnavailable = models.ErrInvitationUnavailable
+	ErrAuthDependency        = errors.New("authentication dependency unavailable")
 )
 
 type RegisterOrgInput struct {
@@ -39,6 +43,23 @@ type RegisterOrgInput struct {
 	Email            string `json:"email"`
 	Password         string `json:"password"`
 	ReportLanguage   string `json:"report_language,omitempty"`
+}
+
+type CreateInvitationInput struct {
+	Email     string `json:"email"`
+	FullName  string `json:"full_name"`
+	Role      string `json:"role"`
+	StudentID string `json:"student_id,omitempty"`
+}
+
+type AcceptInvitationInput struct {
+	Password       string `json:"password"`
+	ReportLanguage string `json:"report_language"`
+}
+
+type InvitationLink struct {
+	InviteURL string    `json:"invite_url"`
+	ExpiresAt time.Time `json:"expires_at"`
 }
 
 type AuthSession struct {
@@ -51,6 +72,9 @@ type AuthUserRepository interface {
 	CreateOrganizationUser(context.Context, models.NewOrganizationUser) (models.User, error)
 	UserByEmail(context.Context, string) (models.User, error)
 	UserByID(context.Context, string) (models.User, error)
+	CreateInvitation(context.Context, models.NewInvitation) error
+	InvitationByToken(context.Context, string) (models.InvitationInfo, error)
+	AcceptInvitation(context.Context, models.AcceptInvitation) (models.User, error)
 }
 
 type AuthStore interface {
@@ -236,6 +260,101 @@ func (s *AuthService) Me(ctx context.Context, accessToken string) (models.User, 
 		return models.User{}, fmt.Errorf("%w: load authenticated user: %v", ErrAuthDependency, err)
 	}
 	return user, nil
+}
+
+func (s *AuthService) CreateInvitation(ctx context.Context, accessToken string, input CreateInvitationInput) (InvitationLink, error) {
+	admin, err := s.Me(ctx, accessToken)
+	if err != nil {
+		return InvitationLink{}, err
+	}
+	if admin.Role != "org_admin" {
+		return InvitationLink{}, ErrForbidden
+	}
+
+	email, err := normalizeEmail(input.Email)
+	if err != nil {
+		return InvitationLink{}, ErrInvalidInput
+	}
+	input.FullName = strings.TrimSpace(input.FullName)
+	if input.Role != "teacher" && input.Role != "student" && input.Role != "parent" {
+		return InvitationLink{}, ErrInvalidInput
+	}
+	if input.Role != "student" && (input.FullName == "" || len(input.FullName) > 200) {
+		return InvitationLink{}, ErrInvalidInput
+	}
+	if (input.Role == "student" || input.Role == "parent") && input.StudentID == "" {
+		return InvitationLink{}, ErrInvalidInput
+	}
+	if input.Role == "teacher" && input.StudentID != "" {
+		return InvitationLink{}, ErrInvalidInput
+	}
+
+	token, err := newRefreshToken()
+	if err != nil {
+		return InvitationLink{}, fmt.Errorf("generate invitation token: %w", err)
+	}
+	expiresAt := s.now().Add(InvitationLifetime)
+	err = s.users.CreateInvitation(ctx, models.NewInvitation{
+		OrganizationID: admin.OrganizationID,
+		Email:          email,
+		FullName:       input.FullName,
+		Role:           input.Role,
+		StudentID:      input.StudentID,
+		TokenHash:      hashRefreshToken(token),
+		CreatedBy:      admin.ID,
+		ExpiresAt:      expiresAt,
+	})
+	if errors.Is(err, models.ErrStudentUnavailable) {
+		return InvitationLink{}, ErrInvalidInput
+	}
+	if err != nil {
+		return InvitationLink{}, fmt.Errorf("%w: create invitation: %v", ErrAuthDependency, err)
+	}
+
+	return InvitationLink{
+		InviteURL: "/invite/" + url.PathEscape(token),
+		ExpiresAt: expiresAt,
+	}, nil
+}
+
+func (s *AuthService) GetInvitation(ctx context.Context, token string) (models.InvitationInfo, error) {
+	if token == "" {
+		return models.InvitationInfo{}, ErrInvitationUnavailable
+	}
+	info, err := s.users.InvitationByToken(ctx, hashRefreshToken(token))
+	if errors.Is(err, models.ErrInvitationUnavailable) || errors.Is(err, models.ErrNotFound) {
+		return models.InvitationInfo{}, ErrInvitationUnavailable
+	}
+	if err != nil {
+		return models.InvitationInfo{}, fmt.Errorf("%w: read invitation: %v", ErrAuthDependency, err)
+	}
+	return info, nil
+}
+
+func (s *AuthService) AcceptInvitation(ctx context.Context, token string, input AcceptInvitationInput) (AuthSession, error) {
+	if token == "" || len(input.Password) < 8 || len(input.Password) > 72 ||
+		(input.ReportLanguage != "ru" && input.ReportLanguage != "en") {
+		return AuthSession{}, ErrInvalidInput
+	}
+	passwordHash, err := hashPassword(input.Password)
+	if err != nil {
+		return AuthSession{}, fmt.Errorf("hash invitation password: %w", err)
+	}
+	user, err := s.users.AcceptInvitation(ctx, models.AcceptInvitation{
+		TokenHash:      hashRefreshToken(token),
+		PasswordHash:   passwordHash,
+		ReportLanguage: input.ReportLanguage,
+	})
+	if errors.Is(err, models.ErrInvitationUnavailable) || errors.Is(err, models.ErrNotFound) {
+		return AuthSession{}, ErrInvitationUnavailable
+	}
+	if errors.Is(err, models.ErrEmailAlreadyUsed) {
+		return AuthSession{}, ErrEmailAlreadyExists
+	}
+	if err != nil {
+		return AuthSession{}, fmt.Errorf("%w: accept invitation: %v", ErrAuthDependency, err)
+	}
+	return s.issueSession(ctx, user)
 }
 
 func (s *AuthService) recordFailedLogin(ctx context.Context, email string) error {
