@@ -26,5 +26,11 @@ Organization administrators can create seven-day invitations with
 `POST /api/invites/{token}/accept` creates the invited account and signs it in.
 Tokens are stored as SHA-256 hashes and accepted invitations cannot be reused.
 Student invitations must reference an unlinked student in the administrator's
-organization; a parent invitation may optionally link a student.
+organization. Parent invitations require a student ID, and acceptance creates
+the parent-student relationship in the same transaction as the account.
+
+`GET /api/students/{student_id}` returns a student profile only when the
+authenticated student owns it, the authenticated parent is linked to that
+student, or the authenticated teacher has an active enrollment for that
+student. Other roles and unrelated students receive the same 404 response.
 

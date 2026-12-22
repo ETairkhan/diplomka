@@ -288,6 +288,54 @@ func (p *Postgres) AcceptInvitation(ctx context.Context, input models.AcceptInvi
 	return user, nil
 }
 
+func (p *Postgres) StudentForUser(ctx context.Context, studentID string, user models.User) (models.StudentProfile, error) {
+	var student models.StudentProfile
+	err := p.pool.QueryRow(ctx, `
+		SELECT s.id::text, s.full_name, s.birth_date::text
+		FROM students AS s
+		WHERE s.id = $1
+		  AND s.organization_id = $2
+		  AND (
+		    ($3 = 'student' AND s.user_id = $4)
+		    OR (
+		      $3 = 'parent'
+		      AND EXISTS (
+		        SELECT 1
+		        FROM parent_students AS ps
+		        WHERE ps.parent_id = $4 AND ps.student_id = s.id
+		      )
+		    )
+		    OR (
+		      $3 = 'teacher'
+		      AND EXISTS (
+		        SELECT 1
+		        FROM enrollments AS e
+		        JOIN subjects AS subject ON subject.id = e.subject_id
+		        WHERE e.teacher_id = $4
+		          AND e.student_id = s.id
+		          AND e.ended_at IS NULL
+		          AND subject.organization_id = s.organization_id
+		      )
+		    )
+		  )
+	`, studentID, user.OrganizationID, user.Role, user.ID).Scan(
+		&student.ID,
+		&student.FullName,
+		&student.BirthDate,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.StudentProfile{}, models.ErrNotFound
+	}
+	if err != nil {
+		var postgresError *pgconn.PgError
+		if errors.As(err, &postgresError) && postgresError.Code == "22P02" {
+			return models.StudentProfile{}, models.ErrNotFound
+		}
+		return models.StudentProfile{}, fmt.Errorf("find student for user: %w", err)
+	}
+	return student, nil
+}
+
 const authUserQuery = `
 	SELECT u.id::text, u.organization_id::text, u.email, u.password_hash,
 	       u.full_name, u.report_language::text, u.is_active, r.role::text

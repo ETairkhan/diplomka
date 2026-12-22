@@ -282,7 +282,7 @@ func (s *AuthService) CreateInvitation(ctx context.Context, accessToken string, 
 	if input.Role != "student" && (input.FullName == "" || len(input.FullName) > 200) {
 		return InvitationLink{}, ErrInvalidInput
 	}
-	if input.Role == "student" && input.StudentID == "" {
+	if (input.Role == "student" || input.Role == "parent") && input.StudentID == "" {
 		return InvitationLink{}, ErrInvalidInput
 	}
 	if input.Role == "teacher" && input.StudentID != "" {

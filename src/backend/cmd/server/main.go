@@ -50,9 +50,13 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("configure authentication: %w", err)
 	}
+	students, err := services.NewStudentService(auth, postgres)
+	if err != nil {
+		return fmt.Errorf("configure student access: %w", err)
+	}
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           handlers.NewRouter(health, auth, logger, cfg.CorsOrigin, cfg.Env == "production"),
+		Handler:           handlers.NewRouter(health, auth, students, logger, cfg.CorsOrigin, cfg.Env == "production"),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	logger.Info("server started", "address", server.Addr)

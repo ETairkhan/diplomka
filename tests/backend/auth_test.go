@@ -83,6 +83,12 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 			openAPIRoute: "  /invites/{token}/accept:\n    post:",
 			errorCode:    "invitation_unavailable",
 		},
+		{
+			method: http.MethodGet, path: "/students/student-id",
+			authorization: "Bearer student-token",
+			status:        http.StatusOK,
+			openAPIRoute:  "  /students/{student_id}:\n    get:",
+		},
 	}
 
 	for _, test := range cases {
@@ -102,6 +108,7 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 			handlers.NewRouter(
 				testHealthService{},
 				authService,
+				testStudentService{},
 				slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
 				"",
 				true,
@@ -118,6 +125,7 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 			handlers.NewRouter(
 				testHealthService{},
 				authService,
+				testStudentService{},
 				slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
 				"",
 				true,
@@ -154,6 +162,7 @@ func TestAuthenticationResponseDoesNotExposeRefreshToken(t *testing.T) {
 	handler := handlers.NewRouter(
 		testHealthService{},
 		testAuthService{},
+		testStudentService{},
 		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
 		"",
 		false,
@@ -186,6 +195,7 @@ func TestInvitationTokenIsRedactedFromRequestLogs(t *testing.T) {
 	handler := handlers.NewRouter(
 		testHealthService{},
 		testAuthService{},
+		testStudentService{},
 		slog.New(slog.NewJSONHandler(&logOutput, nil)),
 		"",
 		false,
@@ -200,6 +210,39 @@ func TestInvitationTokenIsRedactedFromRequestLogs(t *testing.T) {
 	}
 	if !strings.Contains(logOutput.String(), `"/invites/{token}"`) {
 		t.Fatalf("expected redacted invitation path in request logs, got %s", logOutput.String())
+	}
+}
+
+func TestStudentProfileHidesUnlinkedStudentAndRequiresBearerToken(t *testing.T) {
+	handler := handlers.NewRouter(
+		testHealthService{},
+		testAuthService{},
+		testStudentService{},
+		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+		"",
+		false,
+	)
+
+	for _, test := range []struct {
+		name          string
+		authorization string
+		studentID     string
+		status        int
+	}{
+		{name: "missing token", studentID: "student-id", status: http.StatusUnauthorized},
+		{name: "unrelated student", authorization: "Bearer student-token", studentID: "other-student", status: http.StatusNotFound},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodGet, "/students/"+test.studentID, nil)
+			if test.authorization != "" {
+				request.Header.Set("Authorization", test.authorization)
+			}
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			if response.Code != test.status {
+				t.Fatalf("expected status %d, got %d: %s", test.status, response.Code, response.Body.String())
+			}
+		})
 	}
 }
 
@@ -247,6 +290,17 @@ func (s testAuthService) AcceptInvitation(context.Context, string, services.Acce
 		return services.AuthSession{}, s.invitationError
 	}
 	return testSession(), nil
+}
+
+type testStudentService struct{}
+
+func (testStudentService) GetStudent(_ context.Context, _, studentID string) (models.StudentProfile, error) {
+	if studentID != "student-id" {
+		return models.StudentProfile{}, models.ErrNotFound
+	}
+	return models.StudentProfile{
+		ID: "student-id", FullName: "Student", BirthDate: "2010-01-01",
+	}, nil
 }
 
 func testSession() services.AuthSession {

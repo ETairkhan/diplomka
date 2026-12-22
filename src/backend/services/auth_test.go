@@ -251,6 +251,7 @@ func TestInvitationInputValidatesAllowedRolesAndStudentLink(t *testing.T) {
 
 	for _, input := range []CreateInvitationInput{
 		{Email: "student@example.com", Role: "student"},
+		{Email: "parent@example.com", FullName: "Parent", Role: "parent"},
 		{Email: "admin@example.com", FullName: "Admin", Role: "org_admin"},
 		{Email: "teacher@example.com", FullName: "Teacher", Role: "teacher", StudentID: "unexpected"},
 	} {

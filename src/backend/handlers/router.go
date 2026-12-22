@@ -9,7 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func NewRouter(health HealthService, auth AuthService, logger *slog.Logger, corsOrigin string, secureCookies bool) http.Handler {
+func NewRouter(health HealthService, auth AuthService, students StudentService, logger *slog.Logger, corsOrigin string, secureCookies bool) http.Handler {
 	router := chi.NewRouter()
 	router.Get("/health", Health(health, logger))
 	router.Get("/openapi.yaml", api.OpenAPISpec)
@@ -23,6 +23,7 @@ func NewRouter(health HealthService, auth AuthService, logger *slog.Logger, cors
 	router.Post("/invites", authHandlers.CreateInvitation)
 	router.Get("/invites/{token}", authHandlers.GetInvitation)
 	router.Post("/invites/{token}/accept", authHandlers.AcceptInvitation)
+	router.Get("/students/{student_id}", newStudentHandlers(students, logger).Get)
 	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, logger, http.StatusNotFound, "not_found", "resource not found")
 	})

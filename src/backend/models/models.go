@@ -55,3 +55,9 @@ type AcceptInvitation struct {
 	PasswordHash   string
 	ReportLanguage string
 }
+
+type StudentProfile struct {
+	ID        string `json:"id"`
+	FullName  string `json:"full_name"`
+	BirthDate string `json:"birth_date"`
+}

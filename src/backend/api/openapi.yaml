@@ -259,6 +259,35 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
+  /students/{student_id}:
+    get:
+      operationId: getStudentProfile
+      summary: Get a student profile visible to the authenticated user
+      description: Students may read their own profile, parents a linked child's profile, and teachers profiles for students with an active enrollment. Other users receive 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: student_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Student profile visible to the caller.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentProfile"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     bearerAuth:
@@ -339,7 +368,7 @@ components:
         student_id:
           type: string
           format: uuid
-          description: Required for student invitations; optionally links a parent to a student.
+          description: Required for student and parent invitations; links the invite to a student in the administrator's organization.
     InvitationLink:
       type: object
       required: [invite_url, expires_at]
@@ -378,6 +407,18 @@ components:
         report_language:
           type: string
           enum: [ru, en]
+    StudentProfile:
+      type: object
+      required: [id, full_name, birth_date]
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        birth_date:
+          type: string
+          format: date
     AuthResponse:
       type: object
       required: [access_token, token_type, expires_in, user]
