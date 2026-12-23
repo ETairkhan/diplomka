@@ -7,14 +7,14 @@ from the technical specification (section 5.2):
 | --- | --- | --- |
 | 1. Preparation | `ml/preprocessing.py` | ffmpeg: mono, 16 kHz, loudness normalization |
 | 2. Denoising | `ml/denoise.py` | DeepFilterNet / Demucs / RNNoise (chosen by comparison) |
-| 3. Speech recognition | `ml/asr.py` | faster-whisper large-v3 |
+| 3. Speech recognition | `ml/asr.py`, `ml/language.py` | faster-whisper large-v3 |
 | 4. Diarization | `ml/diarization.py` | pyannote.audio |
 | 5. LLM analysis | `ml/llm/` | LLM through an adapter, anonymized transcript |
 
 Status:
 
 - Queue messages: done (`ml/contracts.py`, schemas in `docs/contracts/`).
-- Stage 0 (ffmpeg) and stage 2 (faster-whisper large-v3): done.
+- Stage 0 (ffmpeg) and stage 2 (faster-whisper large-v3): done, with the language of every segment (`ml/language.py`).
 - Stage 3 (pyannote + voice check, teacher detection, student pauses): done, results below.
 - Stages 1, 4 and 5: not connected yet.
 
@@ -35,9 +35,24 @@ cd src/ml_service
 python -m ml.asr lesson.mp4 --language auto --out transcript.json   # en | ru | mixed | auto
 ```
 
-The output is JSON: language, duration and segments, each with words and their time codes in milliseconds.
+The output is JSON: language, duration and segments, each with its language, words and their time codes in milliseconds.
 Settings: `ASR_MODEL` (default `large-v3`), `ASR_DEVICE` (`auto`, `cuda`, `cpu`), `ASR_COMPUTE_TYPE`.
 On a CPU use `ASR_MODEL=small` or `turbo` for a quick check: `large-v3` is slow without a GPU.
+
+### Mixed lessons
+
+With `--language mixed` (the default choice for a lesson, FR-4.2) the language is found for every piece of speech, not once
+for the file (ADR-003):
+
+1. Silero VAD cuts the lesson at pauses of 0.1 s or more.
+2. Whisper gives the language probabilities of each piece; English and Russian are compared.
+3. A piece is clear when its probability is 0.6 or more. A piece shorter than 1 s needs 0.8 and a pause of 0.4 s on both
+   sides ("Already." as a separate reply). An unclear piece takes the language of the nearest
+   clear piece of 1 s or longer.
+4. Neighbouring pieces of one language are joined, up to 28 s, and decoded with that language.
+
+A foreign phrase without a pause around it ("Например, I have lost my keys") stays in the segment of the main language;
+Whisper still writes it in its own script. Every piece costs one more run of the Whisper encoder, which is slow on a CPU.
 
 Audio of lessons is personal data (including minors). It is never stored in the repository.
 
@@ -69,6 +84,9 @@ Run on 14-21 December 2026, large-v3 on CPU, language `auto` or `en`. All record
 | Water cycle, ru, 76 s | 2 distinct voices | yes | correct; a short "Отлично." stays at the end of the student's sentence |
 | Quadratic equations, en, 52 s (`research/make_test_dialogue.py`) | Samantha / Daniel | yes | correct; a short "Thank you." joins the teacher's segment |
 | Neural networks, ru, 83 s | one voice, pitch shifted | role right, speakers not separated | models can not tell a pitch-shifted copy of one voice apart: 96 % of speech goes to one speaker |
+
+On the role-played mixed lesson (two people, 3 min, SR-39) the voice check put one unusual sentence into a cluster of its own
+and gave the rest to one speaker. A cluster with under 10 % of the sentences is now ignored and the pyannote labels stay.
 
 Known limits: replies shorter than 0.6 s ("Да.", "Thank you.") are too short for a voice check and join the
 neighbouring sentence; Whisper may put a teacher's "Отлично." at the end of the student's sentence.

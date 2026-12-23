@@ -17,6 +17,7 @@ Tool, date, purpose and the key prompts used in the project
 |---|---|---|---|
 | December 2026 | Claude | Сhecking code and tests together with the team member | SR-33 to SR-37 |
 | 23 December 2026 | Claude| Collecting repository and board data, running local tests| docs/risk-register.md |
+| 23-24 December 2026 | Claude | Code, tests and WER runs for the language of each segment | SR-39 |
 
 
 

@@ -28,4 +28,6 @@ Reviewed every sprint for score >= 12, monthly for the rest. Probability level: 
 - R04 raised from 15 to 20: there is still no real consented lesson recording. Next step: consent text (SR-40).
 - R18 added: the frontend runs on mock data and has not been checked against the backend.
 - R01: first WER on role-played lessons is 4.7 % for mixed speech (docs/research/wer-baseline.md); one short recording is not enough to lower the score.
+  Per-segment detection is in the code since 24.12 (SR-39): 4.0 % on the same recording, the score stays until real lessons.
+- R02: per-segment detection makes recognition about three times slower on a laptop; to be measured on the server.
 - R12: sprint 003 closed all 16 cards, two days after its planned end. Score unchanged.

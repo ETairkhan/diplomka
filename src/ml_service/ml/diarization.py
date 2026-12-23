@@ -4,7 +4,7 @@
 2. Every word from Whisper gets the speaker whose turn covers it best; a sentence gets one speaker.
 3. The speaker of each sentence is checked by its voice (embedding of the sentence, two clusters),
    because pyannote can glue quick exchanges into one turn.
-4. Words of one speaker that follow each other become one segment: "speaker - time - text".
+4. Words of one speaker in one language that follow each other become one segment: "speaker - time - text".
 5. The teacher is the speaker with the larger score from speech time and questions.
 6. A student pause is a silence of STUDENT_PAUSE_SECONDS or more between a teacher
    segment and the student's answer.
@@ -116,10 +116,18 @@ def merge_speakers(words: list[dict], turns: list[dict]) -> list[dict]:
 
 
 def split_sentences(words: list[dict]) -> list[list[dict]]:
-    """Cut a word list into sentences. A sentence ends at . ? ! or an ellipsis."""
+    """Cut a word list into sentences. A sentence ends at . ? ! or an ellipsis.
+
+    Whisper can leave out the full stop between two replies, so there are two more borders: another
+    language, and a new Whisper segment that begins with a capital letter (`starts_segment`).
+    """
     sentences: list[list[dict]] = []
     current: list[dict] = []
     for w in words:
+        new_reply = w.get("starts_segment") and w["text"][:1].isupper()
+        if current and (new_reply or w.get("language") != current[-1].get("language")):
+            sentences.append(current)
+            current = []
         current.append(w)
         if w["text"].rstrip("\"')»").endswith((".", "?", "!", "…")):
             sentences.append(current)
@@ -154,6 +162,7 @@ def smooth_by_sentence(words: list[dict]) -> list[dict]:
 EMBEDDING_MODEL = "pyannote/wespeaker-voxceleb-resnet34-LM"
 MIN_SENTENCE_MS = 600          # shorter pieces carry too little voice to compare
 SAME_VOICE = 0.8               # two voice clusters closer than this are one person
+MIN_VOICE_SHARE = 0.1          # a cluster with fewer sentences is an unusual sentence, not a second person
 
 
 @lru_cache(maxsize=1)
@@ -187,7 +196,8 @@ def refine_by_voice(words: list[dict], embed) -> list[dict]:
     pyannote can glue quick exchanges into one long turn when the pauses between the speakers are
     short. A voice vector of each sentence does not have this problem. The two voice clusters get
     the pyannote labels they overlap most, so the labels stay the same. A sentence that is too
-    short to embed keeps its pyannote label. Nothing changes when there is no second voice.
+    short to embed keeps its pyannote label. Nothing changes when there is no second voice
+    or when the second cluster is only a sentence or two that sound unusual.
 
     `words` already carry `speaker` from pyannote. `embed(start_ms, end_ms)` returns a unit vector.
     """
@@ -203,7 +213,7 @@ def refine_by_voice(words: list[dict], embed) -> list[dict]:
     vectors = np.stack([embed(s[0]["start_ms"], s[-1]["end_ms"]) for s in usable])
     cluster = AgglomerativeClustering(n_clusters=2, metric="cosine", linkage="average").fit_predict(vectors)
     centres = [vectors[cluster == k].mean(axis=0) for k in (0, 1)]
-    if min(np.sum(cluster == 0), np.sum(cluster == 1)) == 0:
+    if min(np.sum(cluster == 0), np.sum(cluster == 1)) < MIN_VOICE_SHARE * len(usable):
         return words
     similarity = float(centres[0] @ centres[1] / (np.linalg.norm(centres[0]) * np.linalg.norm(centres[1])))
     if similarity >= SAME_VOICE:
@@ -232,15 +242,19 @@ def refine_by_voice(words: list[dict], embed) -> list[dict]:
 
 
 def group_segments(words: list[dict]) -> list[dict]:
-    """Join words of the same speaker into segments; a new speaker or a long silence starts a new one."""
+    """Join words into segments. A new speaker, another language or a long silence starts a new one."""
     segments: list[dict] = []
     for w in words:
         last = segments[-1] if segments else None
-        if last and last["speaker"] == w["speaker"] and w["start_ms"] - last["end_ms"] < SEGMENT_GAP_MS:
+        same = last and last["speaker"] == w["speaker"] and last["language"] == w.get("language")
+        if same and w["start_ms"] - last["end_ms"] < SEGMENT_GAP_MS:
             last["words"].append(w)
             last["end_ms"] = max(last["end_ms"], w["end_ms"])
         else:
-            segments.append({"speaker": w["speaker"], "start_ms": w["start_ms"], "end_ms": w["end_ms"], "words": [w]})
+            segments.append({
+                "speaker": w["speaker"], "start_ms": w["start_ms"], "end_ms": w["end_ms"],
+                "language": w.get("language"), "words": [w],
+            })
     for s in segments:
         s["text"] = " ".join(w["text"] for w in s["words"])
         s["words"] = [{k: w[k] for k in ("text", "start_ms", "end_ms", "probability")} for w in s["words"]]
@@ -314,7 +328,10 @@ def build_transcript(
 
     With `embed` (see `voice_embedder`) the sentence labels are refined by voice.
     """
-    words = [w for seg in asr_result["segments"] for w in seg["words"]]
+    words = [
+        {**w, "language": seg.get("language"), "starts_segment": i == 0}
+        for seg in asr_result["segments"] for i, w in enumerate(seg["words"])
+    ]
     words = smooth_by_sentence(merge_speakers(words, turns))
     if embed is not None:
         words = refine_by_voice(words, embed)

@@ -24,6 +24,15 @@
       "title": "AnalysisPayload",
       "type": "object"
     },
+    "Language": {
+      "description": "`lang_code`: the language of a report or of one transcript segment.",
+      "enum": [
+        "en",
+        "ru"
+      ],
+      "title": "Language",
+      "type": "string"
+    },
     "LessonLanguage": {
       "description": "`lesson_lang`: the language spoken in the lesson.",
       "enum": [
@@ -117,6 +126,18 @@
           "minimum": 0,
           "title": "End Ms",
           "type": "integer"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Language"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Language spoken in the segment (FR-6.1). Null when it is neither en nor ru."
         },
         "text": {
           "title": "Text",
@@ -308,8 +329,8 @@
       "type": "string"
     },
     "schema_version": {
-      "const": "1.0",
-      "default": "1.0",
+      "const": "1.1",
+      "default": "1.1",
       "title": "Schema Version",
       "type": "string"
     },

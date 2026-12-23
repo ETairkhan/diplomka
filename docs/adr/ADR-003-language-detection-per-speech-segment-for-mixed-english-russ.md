@@ -18,4 +18,15 @@ Lessons switch between English and Russian inside one 30-second window. The PoC 
 
 ## Decision and consequences
 
-Segments shorter than a threshold inherit the language of the neighbouring segment of the same speaker. The choice is confirmed or replaced after WER by language is measured on the test set (D2, D5); the teacher's language setting (FR-4.2) remains a fallback.
+Implemented in SR-39 (`src/ml_service/ml/language.py`). VAD cuts the speech at pauses of 0.1 s or more, Whisper compares English and Russian for every piece, and neighbouring pieces of one language are decoded together.
+
+A short or unclear piece inherits the language of the nearest clear long piece in time. The first idea was to take the neighbour of the same speaker, but the speakers are known only after stage 3, which runs after recognition.
+
+Consequences:
+
+- Every transcript segment carries `language` (`en`, `ru` or null); the queue contract became version 1.1.
+- The table `transcript_segments` has no language column yet; it is needed when the API starts to save transcripts (T5).
+- A foreign phrase said without a pause stays in the segment of the main language.
+- Every piece costs one more run of the Whisper encoder: recognition of a test lesson took about three times longer. The time on the GPU server is still to be measured (NFR-1.1).
+- The thresholds were chosen on one role-played lesson. They are confirmed or changed after WER by language is measured on the test set (D1, D5).
+- The teacher's language setting (FR-4.2) remains a fallback: `en` and `ru` switch the detection off.

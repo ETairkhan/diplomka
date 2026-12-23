@@ -75,13 +75,13 @@ def load_manifest(path: Path) -> list[dict]:
     return items
 
 
-def evaluate(items: list[dict], model: str) -> list[dict]:
+def evaluate(items: list[dict], model: str, language: str | None = None) -> list[dict]:
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
         for item in items:
             wav = prepare(item["audio"], Path(tmp) / f"{item['id']}.wav")
             started = time.perf_counter()
-            out = asr.transcribe(wav, language=item["language"], model=model)
+            out = asr.transcribe(wav, language=language or item["language"], model=model)
             seconds = time.perf_counter() - started
             hypothesis = " ".join(s["text"] for s in out["segments"])
             errors, words = word_errors(item["reference"].read_text(encoding="utf-8"), hypothesis)
@@ -90,6 +90,7 @@ def evaluate(items: list[dict], model: str) -> list[dict]:
                 "errors": errors, "words": words, "wer": round(errors / max(words, 1), 4),
                 "audio_seconds": round(duration_seconds(wav), 1), "processing_seconds": round(seconds, 1),
                 "hypothesis": hypothesis,
+                "segments": [{k: s[k] for k in ("start_ms", "end_ms", "language", "text")} for s in out["segments"]],
             })
             print(f"{model:15} {item['id']:30} WER {rows[-1]['wer']:.3f}", file=sys.stderr)
     return rows
@@ -128,11 +129,13 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--models", nargs="+", default=["large-v3", "turbo"])
+    parser.add_argument("--decode-as", choices=asr.LANGUAGES,
+                        help="recognise every file in this mode instead of its own language, to compare the modes")
     parser.add_argument("--out", type=Path, help="save per-file rows and the summary as JSON")
     args = parser.parse_args(argv)
 
     items = load_manifest(args.manifest)
-    rows = [row for model in args.models for row in evaluate(items, model)]
+    rows = [row for model in args.models for row in evaluate(items, model, args.decode_as)]
     table = summary(rows)
     print(markdown(table))
     if args.out:

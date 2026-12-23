@@ -24,14 +24,14 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
 
 TASKS_QUEUE = "ml.tasks"
 EVENTS_QUEUE = "ml.events"
 
 
 class Language(str, Enum):
-    """`lang_code`: the language a report is written in."""
+    """`lang_code`: the language of a report or of one transcript segment."""
 
     en = "en"
     ru = "ru"
@@ -90,7 +90,7 @@ class _Model(BaseModel):
 
 class _Message(_Model):
     message_id: UUID = Field(description="Unique id of this message. A repeated delivery has the same id.")
-    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    schema_version: Literal["1.1"] = SCHEMA_VERSION
     created_at: datetime = Field(description="When the message was sent, ISO 8601 with a time zone.")
 
 
@@ -205,6 +205,9 @@ class Segment(_Model):
     speaker: str = Field(description="`label` of one of the speakers.")
     start_ms: int = Field(ge=0)
     end_ms: int = Field(ge=0)
+    language: Language | None = Field(
+        None, description="Language spoken in the segment (FR-6.1). Null when it is neither en nor ru."
+    )
     text: str
     words: list[Word]
 

@@ -13,15 +13,22 @@ Messages between the Backend API and the ML service go through RabbitMQ (archite
 ## Rules
 
 - The message body is JSON in UTF-8. The `type` field names the message, so one queue can carry several kinds.
-- Every message has `message_id` (UUID), `schema_version` (`"1.0"`), `created_at` (ISO 8601 with a time zone) and `lesson_id`.
+- Every message has `message_id` (UUID), `schema_version` (`"1.1"`), `created_at` (ISO 8601 with a time zone) and `lesson_id`.
 - `lesson_id` is the id written to the logs of all services (NFR-7.5). A material is not tied to a lesson,
   so in `extract_topics` and in a `result` with topics `lesson_id` is `null` and `material_id` is set.
   This is the same rule as in the `processing_events` table.
 - `stage`, `state`, `language` and `role` use the values of the PostgreSQL enums
   (`pipeline_stage`, `stage_state`, `lesson_lang`, `lang_code`, `speaker_role`), so the API saves them as they are.
 - Times inside a transcript are in milliseconds, like `start_ms` / `end_ms` in `transcript_segments`.
+- `language` of a transcript segment is the language spoken in it (`en` or `ru`), or `null` for any other language.
+  `language` of the whole transcript stays the lesson language (`mixed` for a mixed lesson).
 - Unknown fields are rejected. A new field means a new `schema_version`.
 - A repeated delivery has the same `message_id`; the receiver must ignore a message it has already handled.
+
+| `schema_version` | What changed |
+| :-- | :-- |
+| 1.0 | First version (SR-33) |
+| 1.1 | `language` in transcript segments (SR-39) |
 
 Two rules can not be written in JSON Schema and are checked in code (the Go side should check them too):
 

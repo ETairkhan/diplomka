@@ -35,4 +35,6 @@ A reference text is what was really said, written by hand, without time codes.
    python research/wer.py research/data/manifest.json --models large-v3 turbo --out research/data/wer.json
    ```
 
+   Add `--decode-as auto` (or `mixed`, `en`, `ru`) to recognise every file in one mode and compare the modes.
+
 4. Copy the table into `docs/research/wer-baseline.md`.

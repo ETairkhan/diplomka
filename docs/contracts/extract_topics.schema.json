@@ -3,7 +3,7 @@
   "$id": "https://github.com/ETairkhan/diplomka/docs/contracts/extract_topics.schema.json",
   "$defs": {
     "Language": {
-      "description": "`lang_code`: the language a report is written in.",
+      "description": "`lang_code`: the language of a report or of one transcript segment.",
       "enum": [
         "en",
         "ru"
@@ -22,8 +22,8 @@
       "type": "string"
     },
     "schema_version": {
-      "const": "1.0",
-      "default": "1.0",
+      "const": "1.1",
+      "default": "1.1",
       "title": "Schema Version",
       "type": "string"
     },
