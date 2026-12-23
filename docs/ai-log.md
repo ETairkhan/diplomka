@@ -16,6 +16,18 @@ Tool, date, purpose and the key prompts used in the project. The PA1 report (Sec
 
 <!-- Add the prompts used to assemble the first version of the report and the other project documents. -->
 
+## MTR (midterm review)
+
+| Date | Tool | Purpose | Parts of the work |
+|---|---|---|---|
+| December 2026 | Claude (Anthropic) | Writing and checking code and tests together with the team member | SR-33 to SR-37: ML service, research scripts, tests, WER report |
+| 23 December 2026 | Claude (Anthropic) | Collecting repository and board data, running local tests, screenshots, burndown chart, drafting the report and the risk review | docs/mtr-report.docx, docs/risk-register.md |
+
+### Key prompt, 23 December 2026 (original language: Russian)
+
+1. "давай составим, опирайся на задачи в ютреке и последний код в гите [...] репорт по нынешнему прогрессу"
+   (Write the progress report from the YouTrack tasks and the latest code.)
+
 ## PA2 package
 
 | Date | Tool | Purpose | Parts of the work |
