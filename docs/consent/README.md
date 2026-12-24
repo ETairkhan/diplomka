@@ -4,7 +4,8 @@ Task SR-40. Requirements FR-2.1 - FR-2.4, FR-16.2, NFR-4, NFR-5.
 
 | File | For whom |
 | :-- | :-- |
-| [consent-ru.md](consent-ru.md) | Parent, adult student or teacher, in Russian |
+| [site/](site/) `ru.json`, `kk.json`, `en.json` | Text for the platform: first screen, full text and withdrawal, for each role |
+| [consent-ru.md](consent-ru.md) | Paper form for the first test recordings: parent, adult student or teacher, in Russian |
 | [consent-en.md](consent-en.md) | The same text in English |
 | [recording-guide-ru.md](recording-guide-ru.md) | Tutors: how to record a lesson, collect the consent and write the reference text |
 
@@ -17,7 +18,8 @@ a new version, and the consent is asked again.
 
 | Version | Date | What changed |
 | :-- | :-- | :-- |
-| `1.0-draft` | 24 December 2026 | First text, waiting for the supervisor |
+| `1.0-draft` | 24 December 2026 | First paper form, waiting for the supervisor |
+| `web-1.0-draft` | 24 December 2026 | First text for the platform, waiting for the supervisor |
 
 Items of the form and the types in the API:
 
@@ -26,6 +28,21 @@ Items of the form and the types in the API:
 | 1. Processing | `processing` | yes, the upload is blocked without it |
 | 2. Quality check (test set) | none, paper form only | no |
 | 3. Training | `training` | no |
+
+## Text for the platform
+
+For the consent screens (SR-46, Figma A4, P4 and P4C). The three files have the same keys:
+
+- `screen`: the first screen with the short list, two checkboxes and buttons;
+- `fullText`: opens by the link "Full text of the consent";
+- `withdraw`: the window that confirms the withdrawal.
+
+A value is one text for everybody or an object with the texts for `parent`, `student` (18 or over) and `teacher`.
+`{{student}}`, `{{signer}}`, `{{operator}}`, `{{operatorId}}`, `{{contactEmail}}`, `{{version}}` and `{{date}}` are filled in by
+the program; the real operator data stays out of Git. The checkboxes are the types `processing` and `training`.
+
+The version of these texts is `web-1.0-draft`. There is no signature and no test set item: they are only in the paper form.
+The Kazakh text must be read by a native speaker before use.
 
 ## Check against the law
 
@@ -52,11 +69,16 @@ This is a check by the team, not a legal opinion. NFR-4.6 still needs a legal re
 1. Who is the operator: the university or a team member? The name and the IIN/BIN go into the form.
 2. Is approval of the university (legal office, ethics) needed before the first recording?
 3. Is the period for the test set (until 30 June 2027) right?
-4. Is a Kazakh version of the text needed?
+4. Is a Kazakh version of the paper form needed too? The platform text has one.
 5. Is the text without names still personal data when it goes to a cloud model abroad? The law became stricter in 2026.
+6. If a teacher withdraws the consent, are the recordings and texts of all their lessons deleted? The specification describes
+   only the withdrawal for a student; the platform text says yes.
 
 ## Found while writing
 
+- The specification asks for the consent of a parent or an adult student (FR-2.1). The consent of a teacher is our addition,
+  because the teacher's voice is recorded too; the API and the screens do not have it yet.
+- The site has only Russian now (`src/frontend/src/locales/ru.json`), and a Kazakh interface is planned after the MVP.
 - An adult student gives the consent themselves (FR-2.1), but the API accepts it only from a user with the parent role
   (`authorizeParent` in `src/backend/services/consent.go`). This needs a backend task.
 - The marks `[неразборчиво]` and `[личные данные]` inside a line are not skipped by the WER script yet. Remove them
