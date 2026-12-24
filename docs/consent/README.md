@@ -9,7 +9,7 @@ Task SR-40. Requirements FR-2.1 - FR-2.4, FR-16.2, NFR-4, NFR-5.
 | [consent-en.md](consent-en.md) | The same text in English |
 | [recording-guide-ru.md](recording-guide-ru.md) | Tutors: how to record a lesson, collect the consent and write the reference text |
 
-Status: **draft, not approved yet.** No recording may be collected before the supervisor approves the text.
+Status: **approved by the supervisor on 24 December 2026** (reported by David Khamitskiy).
 
 ## Versions
 
@@ -18,8 +18,8 @@ a new version, and the consent is asked again.
 
 | Version | Date | What changed |
 | :-- | :-- | :-- |
-| `1.0-draft` | 24 December 2026 | First paper form, waiting for the supervisor |
-| `web-1.0-draft` | 24 December 2026 | First text for the platform, waiting for the supervisor |
+| `1.0` | 24 December 2026 | First paper form, approved by the supervisor |
+| `web-1.0` | 24 December 2026 | First text for the platform, approved by the supervisor |
 
 Items of the form and the types in the API:
 
@@ -39,9 +39,9 @@ For the consent screens (SR-46, Figma A4, P4 and P4C). The three files have the 
 
 A value is one text for everybody or an object with the texts for `parent`, `student` (18 or over) and `teacher`.
 `{{student}}`, `{{signer}}`, `{{operator}}`, `{{operatorId}}`, `{{contactEmail}}`, `{{version}}` and `{{date}}` are filled in by
-the program; the real operator data stays out of Git. The checkboxes are the types `processing` and `training`.
+the program; the contact phone and e-mail stay out of Git, because the repository is public. The checkboxes are the types `processing` and `training`.
 
-The version of these texts is `web-1.0-draft`. There is no signature and no test set item: they are only in the paper form.
+The version of these texts is `web-1.0`. There is no signature and no test set item: they are only in the paper form.
 The Kazakh text must be read by a native speaker before use.
 
 ## Check against the law
@@ -52,7 +52,7 @@ which shows changes up to 14 September 2026.
 
 | The law asks for | Where it is in the text |
 | :-- | :-- |
-| Name and IIN/BIN of the operator | "Who is responsible for the data", **to be filled in** |
+| Name and IIN/BIN of the operator | "Who is responsible for the data", filled in: Astana IT University, BIN 190240014589 |
 | Full name of the person | "Signature" |
 | Period of the consent | "Why and for how long" |
 | Transfer to third parties, yes or no | "Who can see the data" |
@@ -76,10 +76,9 @@ Answers received from David Khamitskiy on 24 December 2026:
 Still open:
 
 1. Does the university agree to be named as the operator?
-2. Does the supervisor approve the text?
-3. Is a Kazakh version of the paper form needed too? The platform text has one.
-4. Is the text without names still personal data when it goes to a cloud model abroad? The law became stricter in 2026.
-5. Does the law allow keeping past lessons with the teacher's voice after the teacher withdraws? To check in the legal
+2. Is a Kazakh version of the paper form needed too? The platform text has one.
+3. Is the text without names still personal data when it goes to a cloud model abroad? The law became stricter in 2026.
+4. Does the law allow keeping past lessons with the teacher's voice after the teacher withdraws? To check in the legal
    review (NFR-4.6).
 
 ## Found while writing

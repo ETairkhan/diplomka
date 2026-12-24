@@ -1,8 +1,8 @@
 # Consent to the processing of a lesson recording
 
-Text version: `1.0-draft` · Project: DATERA EDU, diploma project, Astana IT University
+Text version: `1.0` · Project: DATERA EDU, diploma project, Astana IT University
 
-> Draft. It may be signed only after the supervisor approves it and the fields in square brackets are filled in.
+> Approved by the supervisor on 24 December 2026. Fill in the fields in square brackets before signing.
 
 ## In short
 
@@ -13,7 +13,7 @@ Text version: `1.0-draft` · Project: DATERA EDU, diploma project, Astana IT Uni
 
 ## Who is responsible for the data
 
-Operator: Astana IT University, BIN: [number].
+Operator: Astana IT University, BIN: 190240014589.
 Contact: David Khamitskiy, [e-mail], [phone].
 Supervisor: Khaimuldin Nursultan Gazizovich, Astana IT University.
 
