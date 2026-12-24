@@ -28,7 +28,7 @@
         "The system turns speech into text and prepares reports. You can change any topic assessment.",
         "The data is stored on a server in Kazakhstan. Audio is deleted after 30 days.",
         "Only text without names goes to an external language model.",
-        "You can withdraw the consent at any time: the data is deleted within 3 working days."
+        "You can withdraw the consent at any time: new recordings cannot be uploaded, past lessons stay."
       ]
     },
     "openFullText": "Full text of the consent",
@@ -121,7 +121,7 @@
           ],
           "teacher": [
             "The consent is voluntary. Without it you cannot upload lesson recordings.",
-            "You can withdraw the consent in \"Settings\" or by writing to {{contactEmail}}. The recordings and texts of your lessons are deleted within 3 working days, and new recordings cannot be uploaded.",
+            "You can withdraw the consent in \"Settings\" or by writing to {{contactEmail}}. New recordings cannot be uploaded. Lessons that are already uploaded are not deleted: audio is kept until the end of its 30 days, texts and reports stay while the consent of the student or parent is valid.",
             "The consent to model training can be withdrawn separately. The text is removed from the training data, but a model that is already trained is not trained again."
           ]
         }
@@ -133,7 +133,7 @@
     "text": {
       "parent": "Student: {{student}}. Recordings, lesson texts and reports will be deleted within 3 working days. New recordings cannot be uploaded.",
       "student": "Your recordings, lesson texts and reports will be deleted within 3 working days. New recordings cannot be uploaded.",
-      "teacher": "The recordings and texts of your lessons will be deleted within 3 working days. New recordings cannot be uploaded."
+      "teacher": "New recordings cannot be uploaded. Lessons that are already uploaded stay: audio until the end of its 30 days, texts and reports while the consent of the student or parent is valid."
     },
     "cancel": "Cancel",
     "confirm": "Withdraw consent"

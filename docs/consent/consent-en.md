@@ -13,7 +13,7 @@ Text version: `1.0-draft` · Project: DATERA EDU, diploma project, Astana IT Uni
 
 ## Who is responsible for the data
 
-Operator: [full name or organisation], IIN/BIN: [number].
+Operator: Astana IT University, BIN: [number].
 Contact: David Khamitskiy, [e-mail], [phone].
 Supervisor: Khaimuldin Nursultan Gazizovich, Astana IT University.
 
@@ -51,7 +51,7 @@ The assessment of topics is meant to help the teacher. The program can make mist
 
 ## How to withdraw the consent
 
-Write to [e-mail] or tell the teacher. You can withdraw everything or only item 2 or 3. The student's recordings, texts and reports will be deleted within 3 working days. The data is also removed from the training texts; a model that is already trained is not trained again, but it does not keep the text as a file.
+Write to [e-mail] or tell the teacher. You can withdraw everything or only item 2 or 3. The student's recordings, texts and reports will be deleted within 3 working days. If the teacher withdraws the consent, no new lessons are recorded, and the recordings already made are kept until the end of their period. The data is also removed from the training texts; a model that is already trained is not trained again, but it does not keep the text as a file.
 
 ## Signature
 

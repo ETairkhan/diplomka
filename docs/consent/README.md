@@ -64,15 +64,23 @@ After a withdrawal the law gives 15 working days; the project promises 3 (FR-2.4
 
 This is a check by the team, not a legal opinion. NFR-4.6 still needs a legal review before the pilot.
 
-## Questions for the supervisor
+## Questions and answers
 
-1. Who is the operator: the university or a team member? The name and the IIN/BIN go into the form.
-2. Is approval of the university (legal office, ethics) needed before the first recording?
-3. Is the period for the test set (until 30 June 2027) right?
-4. Is a Kazakh version of the paper form needed too? The platform text has one.
-5. Is the text without names still personal data when it goes to a cloud model abroad? The law became stricter in 2026.
-6. If a teacher withdraws the consent, are the recordings and texts of all their lessons deleted? The specification describes
-   only the withdrawal for a student; the platform text says yes.
+Answers received from David Khamitskiy on 24 December 2026:
+
+1. The operator is Astana IT University. Its BIN goes into the form, not the IIN of a team member.
+2. Approval of the university before the first recording is not needed.
+3. The period for the test set (until 30 June 2027) is right.
+4. If a teacher withdraws the consent, their past lessons are not deleted; only new uploads stop.
+
+Still open:
+
+1. Does the university agree to be named as the operator?
+2. Does the supervisor approve the text?
+3. Is a Kazakh version of the paper form needed too? The platform text has one.
+4. Is the text without names still personal data when it goes to a cloud model abroad? The law became stricter in 2026.
+5. Does the law allow keeping past lessons with the teacher's voice after the teacher withdraws? To check in the legal
+   review (NFR-4.6).
 
 ## Found while writing
 
