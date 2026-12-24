@@ -42,7 +42,7 @@ A value is one text for everybody or an object with the texts for `parent`, `stu
 the program; the contact phone and e-mail stay out of Git, because the repository is public. The checkboxes are the types `processing` and `training`.
 
 The version of these texts is `web-1.0`. There is no signature and no test set item: they are only in the paper form.
-The Kazakh text must be read by a native speaker before use.
+The terms of the Kazakh text follow the Kazakh version of Law No. 94-V. A native speaker must still read it before use.
 
 ## Check against the law
 
@@ -78,8 +78,8 @@ Still open:
 1. Does the university agree to be named as the operator?
 2. Is a Kazakh version of the paper form needed too? The platform text has one.
 3. Is the text without names still personal data when it goes to a cloud model abroad? The law became stricter in 2026.
-4. Does the law allow keeping past lessons with the teacher's voice after the teacher withdraws? To check in the legal
-   review (NFR-4.6).
+4. Does the law allow keeping past lessons with the teacher's voice after the teacher withdraws? Article 8, item 7 asks to
+   stop the processing within 15 working days or to give a reasoned refusal. To check in the legal review (NFR-4.6).
 
 ## Found while writing
 
