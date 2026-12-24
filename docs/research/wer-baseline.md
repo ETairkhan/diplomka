@@ -67,6 +67,30 @@ What the errors are on FLEURS:
 - Times and numbers ("10:00") are written differently by the model and the reference.
   For lesson recordings the reference should be written with numbers in words, or numbers should be normalised.
 
+## Language per segment (SR-39)
+
+Since 24 December 2026 the `mixed` mode finds the language of every piece of speech (ADR-003); before that it was found for
+every 30-second window. The same three lessons, large-v3, all runs on one device (Apple M5 GPU, float16):
+
+| Lesson | Mode | Errors / words | WER | Segments with the wrong language |
+| :-- | :-- | --: | --: | --: |
+| mixed | `auto` | 13 / 301 | 4.3 % | 7 |
+| mixed | `mixed` | 12 / 301 | 4.0 % | 0 |
+| en | `en` | 31 / 398 | 7.8 % | 0 |
+| en | `mixed` | 19 / 398 | 4.8 % | 0 |
+| ru | `ru` | 9 / 251 | 3.6 % | 0 |
+| ru | `mixed` | 10 / 251 | 4.0 % | 0 |
+
+- "Wrong language" counts the segments written mostly in the other language. In the mixed lesson three English sentences are said
+  inside a Russian phrase without a pause ("Например, I have lost my keys"). Such a segment is counted as Russian in both modes.
+- The mixed lesson is not worse than with `auto`. The difference is one word, so it does not prove that the new mode is
+  more accurate; the gain is the language of the segments.
+- "We have just finished our homework", lost by both models before, is now recognised. "Yet" is still written as "Yes".
+- The numbers differ from the CPU table above (en 7.8 % and 5.8 %): float16 and int8 give slightly different texts.
+- The `mixed` mode took about three times longer on the Russian lesson (164 s and 56 s), because every piece needs its own run
+  of the encoder. This must be measured on the server (NFR-1.1).
+- The thresholds were chosen on this mixed lesson, so its result is optimistic. New recordings are needed to confirm them.
+
 ## Conclusion so far
 
 - On the three test lessons both models are at 3-6 % WER, close to each other. The mixed lesson is not worse than the

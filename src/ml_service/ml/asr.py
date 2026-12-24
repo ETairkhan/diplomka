@@ -1,6 +1,7 @@
 """Stage 2. Speech recognition with faster-whisper (FR-6.1).
 
 Gives segments with word time codes for English, Russian and mixed lessons.
+In a mixed lesson every segment is decoded in its own language (ml/language.py, ADR-003).
 
 Command line (stage 0 + stage 2 on one file):
 
@@ -24,6 +25,7 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
+from ml.language import SPOKEN, language_groups, main_language
 from ml.preprocessing import SAMPLE_RATE, prepare
 
 LANGUAGES = ("en", "ru", "mixed", "auto")
@@ -55,34 +57,39 @@ def load_model(name: str, device: str, compute_type: str):
 
 
 def decode_options(language: str) -> dict:
-    """Map the lesson language to faster-whisper options.
+    """faster-whisper options that do not depend on the length of the audio.
 
-    en / ru fix the language. For a mixed lesson the language is detected for every
-    30-second window, so English and Russian parts are each written in their own language.
+    en / ru fix the language, auto detects it once for the file. A mixed lesson is decoded
+    part by part with en or ru, see `_transcribe_mixed`.
     """
-    if language not in LANGUAGES:
-        raise ValueError(f"language must be one of {LANGUAGES}, got {language!r}")
-    if language in ("en", "ru"):
-        return {"language": language}
-    return {"language": None, "multilingual": language == "mixed"}
+    if language not in ("en", "ru", "auto"):
+        raise ValueError(f"language must be en, ru or auto, got {language!r}")
+    return {
+        "language": None if language == "auto" else language,
+        "word_timestamps": True,
+        "beam_size": 5,
+        "condition_on_previous_text": False,
+    }
 
 
 def _ms(seconds: float) -> int:
     return max(0, int(round(seconds * 1000)))
 
 
-def to_segments(raw_segments) -> list[dict]:
+def to_segments(raw_segments, language: str | None = None, offset: float = 0.0) -> list[dict]:
     """Turn faster-whisper segments into plain dicts with time codes in milliseconds.
 
-    The word fields are the same as `Word` in ml/contracts.py.
+    The word fields are the same as `Word` in ml/contracts.py. `offset` is the start of the decoded
+    part in the lesson, in seconds. `language` is en, ru or None for any other language.
     """
+    language = language if language in SPOKEN else None
     segments = []
     for seg in raw_segments:
         words = [
             {
                 "text": w.word.strip(),
-                "start_ms": _ms(w.start),
-                "end_ms": max(_ms(w.start), _ms(w.end)),
+                "start_ms": _ms(offset + w.start),
+                "end_ms": max(_ms(offset + w.start), _ms(offset + w.end)),
                 "probability": round(min(1.0, max(0.0, float(w.probability))), 4),
             }
             for w in (seg.words or [])
@@ -91,7 +98,10 @@ def to_segments(raw_segments) -> list[dict]:
         text = seg.text.strip()
         if not text:
             continue
-        segments.append({"start_ms": _ms(seg.start), "end_ms": _ms(seg.end), "text": text, "words": words})
+        segments.append({
+            "start_ms": _ms(offset + seg.start), "end_ms": _ms(offset + seg.end),
+            "language": language, "text": text, "words": words,
+        })
     return segments
 
 
@@ -113,27 +123,35 @@ def read_wav(path):
     return np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
 
 
+def _transcribe_mixed(whisper, samples) -> tuple[list[dict], str | None]:
+    """Decode every part of a mixed lesson with its own language. Returns segments and the main language."""
+    groups = language_groups(whisper, samples)
+    segments = []
+    for g in groups:
+        raw, _ = whisper.transcribe(samples[g["start"]:g["end"]], **decode_options(g["language"]))
+        segments += to_segments(raw, g["language"], offset=g["start"] / SAMPLE_RATE)
+    return segments, main_language(groups)
+
+
 def transcribe(audio_path, language: str = "auto", model: str | None = None, model_obj=None) -> dict:
     """Recognise a prepared WAV (mono 16 kHz). Returns language, duration and segments with words."""
+    if language not in LANGUAGES:
+        raise ValueError(f"language must be one of {LANGUAGES}, got {language!r}")
     cfg = settings()
     if model:
         cfg["model"] = model
     whisper = model_obj or load_model(cfg["model"], cfg["device"], cfg["compute_type"])
-    audio = read_wav(audio_path) if model_obj is None else str(audio_path)
+    samples = read_wav(audio_path)
     started = time.perf_counter()
-    raw, info = whisper.transcribe(
-        audio,
-        word_timestamps=True,
-        vad_filter=True,
-        beam_size=5,
-        condition_on_previous_text=False,
-        **decode_options(language),
-    )
-    segments = to_segments(raw)            # the generator runs the model here
+    if language == "mixed":
+        segments, detected = _transcribe_mixed(whisper, samples)
+    else:
+        raw, info = whisper.transcribe(samples, vad_filter=True, **decode_options(language))
+        segments, detected = to_segments(raw, info.language), info.language   # the model runs here
     return {
-        "language": language if language in ("en", "ru", "mixed") else info.language,
-        "detected_language": info.language,
-        "duration_ms": _ms(info.duration),
+        "language": detected if language == "auto" else language,
+        "detected_language": detected,
+        "duration_ms": _ms(len(samples) / SAMPLE_RATE),
         "model": f"faster-whisper {cfg['model']}",
         "device": cfg["device"],
         "processing_seconds": round(time.perf_counter() - started, 1),

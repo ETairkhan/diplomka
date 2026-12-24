@@ -43,6 +43,32 @@ ASR = {
 }
 
 
+def test_language_change_ends_a_sentence():
+    words = [{**w("already", 0, 500), "language": "en"}, {**w("Верно.", 1000, 1500), "language": "ru"}]
+    assert [[x["text"] for x in s] for s in split_sentences(words)] == [["already"], ["Верно."]]
+
+
+def test_capital_letter_of_a_new_whisper_segment_starts_a_sentence():
+    words = [w("спасибо", 0, 500), {**w("Здорово,", 900, 1500), "starts_segment": True},
+             {**w("сегодня", 1500, 2000), "starts_segment": True}]
+    assert [[x["text"] for x in s] for s in split_sentences(words)] == [["спасибо"], ["Здорово,", "сегодня"]]
+
+
+def test_segments_split_on_language_change():
+    asr = {
+        "language": "mixed", "duration_ms": 4000,
+        "segments": [
+            {"language": "ru", "words": [w("Например:", 0, 900)]},
+            {"language": "en", "words": [w("I", 1000, 1100), w("have", 1100, 1400), w("lost", 1400, 1900)]},
+        ],
+    }
+    transcript, _ = build_transcript(asr, TURNS)
+    TranscriptPayload(**transcript)
+    assert [(s["speaker"], s["language"], s["text"]) for s in transcript["segments"]] == [
+        ("SPEAKER_00", "ru", "Например:"), ("SPEAKER_00", "en", "I have lost"),
+    ]
+
+
 def test_words_get_speaker_with_most_overlap():
     words = [w("a", 3900, 4200), w("b", 9800, 10300)]
     result = merge_speakers(words, TURNS)
@@ -169,6 +195,13 @@ def test_voice_refinement_keeps_pyannote_when_one_voice():
     same = lambda a, b: np.array([1.0, 0.0])  # noqa: E731
     words = smooth_by_sentence(words)
     assert refine_by_voice(words, same) == words
+
+
+def test_voice_refinement_ignores_one_unusual_sentence():
+    """One sentence sounds different from all the others: it is not a second person, pyannote stays."""
+    words = [{**w(f"Фраза{i}.", i * 2000, i * 2000 + 1000), "speaker": f"SPEAKER_0{i % 2}"} for i in range(12)]
+    odd = lambda a, b: np.array([0.0, 1.0]) if a == 6000 else np.array([1.0, 0.0])  # noqa: E731
+    assert refine_by_voice(words, odd) == words
 
 
 def test_voice_refinement_needs_two_pyannote_speakers():

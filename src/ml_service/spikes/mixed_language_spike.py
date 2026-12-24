@@ -6,6 +6,9 @@ then compares three ways of choosing the language:
   2. mixed: multilingual=True (detection per 30-second window)
   3. per-segment: language detected separately for every VAD segment (ADR-003)
 
+The numbers in docs/poc were measured before SR-39. Since then `mixed` in ml/asr.py itself detects the language per
+segment, so a new run of mode 2 gives the result of mode 3.
+
 Synthetic speech only checks the mechanism. Accuracy is measured on real recordings (task D5).
 
 Usage (from src/ml_service, espeak-ng and ffmpeg installed):
