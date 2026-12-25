@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math"
 	"net/mail"
 	"net/url"
 	"strings"
@@ -26,15 +27,24 @@ const (
 )
 
 var (
-	ErrInvalidInput          = errors.New("invalid request")
-	ErrEmailAlreadyExists    = errors.New("email already registered")
-	ErrInvalidCredentials    = errors.New("invalid email or password")
-	ErrLoginLocked           = errors.New("login temporarily locked")
-	ErrInvalidRefreshToken   = errors.New("invalid refresh token")
-	ErrUnauthorized          = errors.New("unauthorized")
-	ErrForbidden             = errors.New("forbidden")
-	ErrInvitationUnavailable = models.ErrInvitationUnavailable
-	ErrAuthDependency        = errors.New("authentication dependency unavailable")
+	ErrInvalidInput            = errors.New("invalid request")
+	ErrEmailAlreadyExists      = errors.New("email already registered")
+	ErrInvalidCredentials      = errors.New("invalid email or password")
+	ErrLoginLocked             = errors.New("login temporarily locked")
+	ErrInvalidRefreshToken     = errors.New("invalid refresh token")
+	ErrUnauthorized            = errors.New("unauthorized")
+	ErrForbidden               = errors.New("forbidden")
+	ErrInvitationUnavailable   = models.ErrInvitationUnavailable
+	ErrInvitationNotResendable = models.ErrInvitationNotResendable
+	ErrAuthDependency          = errors.New("authentication dependency unavailable")
+	ErrMaterialsDependency     = errors.New("materials and topics dependency unavailable")
+	ErrFileTooLarge            = errors.New("material file exceeds the size limit")
+	ErrUnsupportedFile         = errors.New("unsupported material file")
+	ErrLessonDependency        = errors.New("lesson service dependency unavailable")
+	ErrLessonFileTooLarge      = errors.New("lesson file exceeds the size limit")
+	ErrUnsupportedLessonFile   = errors.New("unsupported lesson file")
+	ErrLessonUploadIncomplete  = errors.New("lesson upload is not complete")
+	ErrLessonUploadMismatch    = errors.New("uploaded lesson does not match the declared metadata")
 )
 
 type RegisterOrgInput struct {
@@ -57,7 +67,13 @@ type AcceptInvitationInput struct {
 	ReportLanguage string `json:"report_language"`
 }
 
+type UpdateProfileInput struct {
+	FullName       *string `json:"full_name,omitempty"`
+	ReportLanguage *string `json:"report_language,omitempty"`
+}
+
 type InvitationLink struct {
+	ID        string    `json:"id"`
 	InviteURL string    `json:"invite_url"`
 	ExpiresAt time.Time `json:"expires_at"`
 }
@@ -72,7 +88,13 @@ type AuthUserRepository interface {
 	CreateOrganizationUser(context.Context, models.NewOrganizationUser) (models.User, error)
 	UserByEmail(context.Context, string) (models.User, error)
 	UserByID(context.Context, string) (models.User, error)
-	CreateInvitation(context.Context, models.NewInvitation) error
+	UpdateProfile(context.Context, string, *string, *string) (models.User, error)
+	OrganizationSettings(context.Context, string) (models.OrganizationSettings, error)
+	UpdateOrganizationSettings(context.Context, string, models.OrganizationSettingsPatch) (models.OrganizationSettings, error)
+	CreateInvitation(context.Context, models.NewInvitation) (string, error)
+	ListTeam(context.Context, string) ([]models.TeamMember, error)
+	ListInvitations(context.Context, string) ([]models.InvitationSummary, error)
+	ResendInvitation(context.Context, string, string, string, time.Time) error
 	InvitationByToken(context.Context, string) (models.InvitationInfo, error)
 	AcceptInvitation(context.Context, models.AcceptInvitation) (models.User, error)
 }
@@ -262,13 +284,106 @@ func (s *AuthService) Me(ctx context.Context, accessToken string) (models.User, 
 	return user, nil
 }
 
+func (s *AuthService) UpdateProfile(ctx context.Context, accessToken string, input UpdateProfileInput) (models.User, error) {
+	user, err := s.Me(ctx, accessToken)
+	if err != nil {
+		return models.User{}, err
+	}
+	if input.FullName == nil && input.ReportLanguage == nil {
+		return models.User{}, ErrInvalidInput
+	}
+
+	var fullName *string
+	if input.FullName != nil {
+		value := strings.TrimSpace(*input.FullName)
+		if value == "" || len(value) > 200 {
+			return models.User{}, ErrInvalidInput
+		}
+		fullName = &value
+	}
+	var reportLanguage *string
+	if input.ReportLanguage != nil {
+		value := strings.TrimSpace(*input.ReportLanguage)
+		if value != "ru" && value != "en" {
+			return models.User{}, ErrInvalidInput
+		}
+		reportLanguage = &value
+	}
+
+	updated, err := s.users.UpdateProfile(ctx, user.ID, fullName, reportLanguage)
+	if errors.Is(err, models.ErrNotFound) {
+		return models.User{}, ErrUnauthorized
+	}
+	if err != nil {
+		return models.User{}, fmt.Errorf("%w: update user profile: %v", ErrAuthDependency, err)
+	}
+	return updated, nil
+}
+
+func (s *AuthService) GetOrganizationSettings(ctx context.Context, accessToken string) (models.OrganizationSettings, error) {
+	user, err := s.Me(ctx, accessToken)
+	if err != nil {
+		return models.OrganizationSettings{}, err
+	}
+	settings, err := s.users.OrganizationSettings(ctx, user.OrganizationID)
+	if errors.Is(err, models.ErrNotFound) {
+		return models.OrganizationSettings{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.OrganizationSettings{}, fmt.Errorf("%w: read organization settings: %v", ErrAuthDependency, err)
+	}
+	return settings, nil
+}
+
+func (s *AuthService) UpdateOrganizationSettings(
+	ctx context.Context,
+	accessToken string,
+	input models.OrganizationSettingsPatch,
+) (models.OrganizationSettings, error) {
+	admin, err := s.organizationAdmin(ctx, accessToken)
+	if err != nil {
+		return models.OrganizationSettings{}, err
+	}
+	if input.Name == nil && input.Type == nil && input.StudentPauseSeconds == nil {
+		return models.OrganizationSettings{}, ErrInvalidInput
+	}
+	if input.Name != nil {
+		name := strings.TrimSpace(*input.Name)
+		if name == "" || len(name) > 200 {
+			return models.OrganizationSettings{}, ErrInvalidInput
+		}
+		input.Name = &name
+	}
+	if input.Type != nil {
+		orgType := strings.TrimSpace(*input.Type)
+		switch orgType {
+		case "tutoring_center", "language_school", "online_school", "other":
+		default:
+			return models.OrganizationSettings{}, ErrInvalidInput
+		}
+		input.Type = &orgType
+	}
+	if input.StudentPauseSeconds != nil &&
+		(*input.StudentPauseSeconds <= 0 ||
+			math.IsNaN(*input.StudentPauseSeconds) ||
+			math.IsInf(*input.StudentPauseSeconds, 0)) {
+		return models.OrganizationSettings{}, ErrInvalidInput
+	}
+
+	settings, err := s.users.UpdateOrganizationSettings(ctx, admin.OrganizationID, input)
+	if errors.Is(err, models.ErrNotFound) {
+		return models.OrganizationSettings{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.OrganizationSettings{}, fmt.Errorf("%w: update organization settings: %v", ErrAuthDependency, err)
+	}
+	return settings, nil
+}
+
 func (s *AuthService) CreateInvitation(ctx context.Context, accessToken string, input CreateInvitationInput) (InvitationLink, error) {
-	admin, err := s.Me(ctx, accessToken)
+	admin, err := s.organizationAdmin(ctx, accessToken)
 	if err != nil {
 		return InvitationLink{}, err
-	}
-	if admin.Role != "org_admin" {
-		return InvitationLink{}, ErrForbidden
 	}
 
 	email, err := normalizeEmail(input.Email)
@@ -294,7 +409,7 @@ func (s *AuthService) CreateInvitation(ctx context.Context, accessToken string, 
 		return InvitationLink{}, fmt.Errorf("generate invitation token: %w", err)
 	}
 	expiresAt := s.now().Add(InvitationLifetime)
-	err = s.users.CreateInvitation(ctx, models.NewInvitation{
+	invitationID, err := s.users.CreateInvitation(ctx, models.NewInvitation{
 		OrganizationID: admin.OrganizationID,
 		Email:          email,
 		FullName:       input.FullName,
@@ -312,9 +427,72 @@ func (s *AuthService) CreateInvitation(ctx context.Context, accessToken string, 
 	}
 
 	return InvitationLink{
+		ID:        invitationID,
 		InviteURL: "/invite/" + url.PathEscape(token),
 		ExpiresAt: expiresAt,
 	}, nil
+}
+
+func (s *AuthService) ListTeam(ctx context.Context, accessToken string) ([]models.TeamMember, error) {
+	admin, err := s.organizationAdmin(ctx, accessToken)
+	if err != nil {
+		return nil, err
+	}
+	members, err := s.users.ListTeam(ctx, admin.OrganizationID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: list organization team: %v", ErrAuthDependency, err)
+	}
+	return members, nil
+}
+
+func (s *AuthService) ListInvitations(ctx context.Context, accessToken string) ([]models.InvitationSummary, error) {
+	admin, err := s.organizationAdmin(ctx, accessToken)
+	if err != nil {
+		return nil, err
+	}
+	invitations, err := s.users.ListInvitations(ctx, admin.OrganizationID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: list organization invitations: %v", ErrAuthDependency, err)
+	}
+	return invitations, nil
+}
+
+func (s *AuthService) ResendInvitation(ctx context.Context, accessToken, invitationID string) (InvitationLink, error) {
+	admin, err := s.organizationAdmin(ctx, accessToken)
+	if err != nil {
+		return InvitationLink{}, err
+	}
+	invitationID = strings.TrimSpace(invitationID)
+	if invitationID == "" {
+		return InvitationLink{}, ErrInvalidInput
+	}
+	token, err := newRefreshToken()
+	if err != nil {
+		return InvitationLink{}, fmt.Errorf("generate invitation token: %w", err)
+	}
+	expiresAt := s.now().Add(InvitationLifetime)
+	if err := s.users.ResendInvitation(ctx, invitationID, admin.OrganizationID, hashRefreshToken(token), expiresAt); err != nil {
+		if errors.Is(err, models.ErrNotFound) || errors.Is(err, models.ErrInvitationNotResendable) {
+			return InvitationLink{}, err
+		}
+		return InvitationLink{}, fmt.Errorf("%w: resend invitation: %v", ErrAuthDependency, err)
+	}
+	return InvitationLink{
+		ID:        invitationID,
+		InviteURL: "/invite/" + url.PathEscape(token),
+		ExpiresAt: expiresAt,
+	}, nil
+}
+
+func (s *AuthService) organizationAdmin(ctx context.Context, accessToken string) (models.User, error) {
+	admin, err := s.Me(ctx, accessToken)
+	if err != nil {
+		return models.User{}, err
+	}
+	if admin.Role != "org_admin" {
+		return models.User{}, ErrForbidden
+	}
+	return admin, nil
 }
 
 func (s *AuthService) GetInvitation(ctx context.Context, token string) (models.InvitationInfo, error) {

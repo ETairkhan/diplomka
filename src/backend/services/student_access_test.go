@@ -89,8 +89,12 @@ func (f fakeCurrentUsers) Me(_ context.Context, token string) (models.User, erro
 }
 
 type fakeStudentAccessRepository struct {
-	allowed map[string]models.StudentProfile
-	calls   int
+	allowed     map[string]models.StudentProfile
+	calls       int
+	created     models.NewStudent
+	studentList []models.StudentListItem
+	listedUser  models.User
+	err         error
 }
 
 func (f *fakeStudentAccessRepository) StudentForUser(_ context.Context, studentID string, user models.User) (models.StudentProfile, error) {
@@ -100,4 +104,17 @@ func (f *fakeStudentAccessRepository) StudentForUser(_ context.Context, studentI
 		return models.StudentProfile{}, models.ErrNotFound
 	}
 	return student, nil
+}
+
+func (f *fakeStudentAccessRepository) CreateStudent(_ context.Context, input models.NewStudent) (models.StudentProfile, error) {
+	f.created = input
+	if f.err != nil {
+		return models.StudentProfile{}, f.err
+	}
+	return models.StudentProfile{ID: "new-student", FullName: input.FullName, BirthDate: input.BirthDate.Format("2006-01-02")}, nil
+}
+
+func (f *fakeStudentAccessRepository) ListStudents(_ context.Context, user models.User) ([]models.StudentListItem, error) {
+	f.listedUser = user
+	return f.studentList, f.err
 }

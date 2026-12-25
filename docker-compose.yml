@@ -128,13 +128,17 @@ services:
 
   api:
     build:
-      context: ./src/backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: src/backend/Dockerfile
     environment:
       APP_ENV: ${APP_ENV:-development}
       APP_PORT: 8080
       JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-string}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      CONSENT_TEXT_DIR: /app/consent/site
+      CONSENT_OPERATOR_NAME: ${CONSENT_OPERATOR_NAME:-}
+      CONSENT_OPERATOR_BIN: ${CONSENT_OPERATOR_BIN:-}
+      CONSENT_CONTACT_EMAIL: ${CONSENT_CONTACT_EMAIL:-}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ${DB_NAME:-knowledge_control}
@@ -145,6 +149,10 @@ services:
       MINIO_ENDPOINT: minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-change-me-minio}
+      MINIO_BUCKET: materials
+      MINIO_AUDIO_BUCKET: audio
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-localhost:9000}
+      MINIO_USE_SSL: "false"
     depends_on:
       postgres:
         condition: service_healthy

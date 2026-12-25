@@ -170,7 +170,132 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
+    patch:
+      operationId: updateCurrentUserProfile
+      summary: Update the authenticated user's name and report language
+      description: Only full_name and report_language may be changed. Email is immutable. Report language is independent of lesson language.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: Updated user profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /organization/settings:
+    get:
+      operationId: getOrganizationSettings
+      summary: Get the authenticated user's organization settings
+      description: The organization is derived from the access token; clients cannot select another organization.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Organization name, type, and student pause threshold.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    patch:
+      operationId: updateOrganizationSettings
+      summary: Update organization settings
+      description: Requires an organization administrator. Omitted properties remain unchanged; organization identity comes from the authenticated user.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationSettingsPatch"
+      responses:
+        "200":
+          description: Updated organization settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /team:
+    get:
+      operationId: listOrganizationTeam
+      summary: List organization members and their account status
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Team members in the authenticated administrator's organization.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeamMember"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /invites:
+    get:
+      operationId: listOrganizationInvitations
+      summary: List organization invitations and their status
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Invitations for the authenticated administrator's organization.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InvitationSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       operationId: createInvitation
       summary: Create a seven-day invitation for an organization member
@@ -196,6 +321,43 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /invites/{invitation_id}/resend:
+    post:
+      operationId: resendOrganizationInvitation
+      summary: Issue a fresh invitation link and expire the previous one
+      description: Requires an organization administrator. Accepted invitations cannot be resent. The new one-time link is returned; email delivery is not performed by this API.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: invitation_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "201":
+          description: New invitation link with a renewed seven-day expiration.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationLink"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Invitation was already accepted and cannot be resent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
@@ -259,6 +421,524 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
+  /subjects:
+    get:
+      operationId: listSubjects
+      summary: List subjects in the authenticated user's organization
+      description: Organization administrators and teachers can see the subject names for their own organization.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Organization subjects.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Subject"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createSubject
+      summary: Create a subject in the administrator's organization
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSubjectRequest"
+      responses:
+        "201":
+          description: Subject created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subject"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: A subject with this exact name already exists in the organization.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /enrollments:
+    post:
+      operationId: createEnrollment
+      summary: Assign a teacher and subject to a student
+      description: Requires an organization administrator. The student, teacher account, and subject must all belong to the same organization; the target account must have the teacher role.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEnrollmentRequest"
+      responses:
+        "201":
+          description: Student-teacher-subject relationship created with its teaching language.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enrollment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Student, teacher or subject does not exist in the administrator's organization.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /subjects/{subject_id}/materials:
+    get:
+      operationId: listSubjectMaterials
+      summary: List materials for an organization subject
+      description: Requires an organization administrator or teacher token; subjects outside the caller's organization are not revealed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: subject_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Materials and their processing states.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Material"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: uploadSubjectMaterial
+      summary: Upload and queue a subject material for topic extraction
+      description: Requires an organization administrator or teacher token. Only PDF, DOCX, PPTX, TXT, and MD files up to 20 MiB are accepted. The upload is stored in MinIO and queued for processing.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: subject_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadMaterialRequest"
+      responses:
+        "201":
+          description: Material stored and queued for processing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Material"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          description: Material exceeds 20 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "415":
+          description: File type is unsupported or file contents do not match the extension.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /materials/{material_id}:
+    get:
+      operationId: getMaterial
+      summary: Get a material and its processing status
+      description: Returns metadata only for materials belonging to the authenticated user's organization.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: material_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Material metadata and current processing status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Material"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: replaceMaterial
+      summary: Replace a material file
+      description: Requires an organization administrator or teacher token. Stores a new object and queues it for processing; the old material is marked replaced and remains in the history.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: material_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadMaterialRequest"
+      responses:
+        "201":
+          description: Replacement material stored and queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Material"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          description: Material exceeds 20 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "415":
+          description: File type is unsupported or file contents do not match the extension.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /subjects/{subject_id}/topics:
+    get:
+      operationId: listSubjectTopics
+      summary: List suggested and confirmed topics for a subject
+      description: Requires an organization administrator or teacher token and is restricted to the caller's organization.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: subject_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Topics include their status and whether they came from a material or were added manually.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Topic"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createSubjectTopic
+      summary: Add a manual topic or a material-sourced suggestion
+      description: Requires an organization administrator or teacher token. Manual topics are immediately confirmed. Topics associated with a current source material are created as suggested and require teacher confirmation.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: subject_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTopicRequest"
+      responses:
+        "201":
+          description: Topic created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Topic"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /topics/{topic_id}/confirm:
+    post:
+      operationId: confirmTopic
+      summary: Confirm a suggested topic
+      description: Requires an organization administrator or teacher token. The response records the confirmer and confirmation time.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: topic_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Topic confirmed by the current user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Topic"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Only suggested topics can be confirmed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /topics/{topic_id}:
+    patch:
+      operationId: renameTopic
+      summary: Rename a topic and update its description
+      description: Requires an organization administrator or teacher token and is restricted to their organization.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: topic_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameTopicRequest"
+      responses:
+        "200":
+          description: Updated topic.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Topic"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteTopic
+      summary: Delete a topic in the authenticated user's organization
+      description: Requires an organization administrator or teacher token.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: topic_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Topic deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /topics/{topic_id}/merge:
+    post:
+      operationId: mergeTopic
+      summary: Merge a topic into another topic in the same subject
+      description: Requires an organization administrator or teacher token; the source is marked merged and the target remains active.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: topic_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MergeTopicRequest"
+      responses:
+        "204":
+          description: Source topic marked merged into the target.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /students:
+    get:
+      operationId: listStudents
+      summary: List students visible to the organization administrator or teacher
+      description: Organization administrators see all students in their organization; teachers see only students with their own active enrollment. Subjects, teaching languages, and current consent statuses are included.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Authorized student roster.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StudentListItem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createStudent
+      summary: Create a student profile in the administrator's organization
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStudentRequest"
+      responses:
+        "201":
+          description: Student profile created and ready to be invited.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /students/{student_id}:
     get:
       operationId: getStudentProfile
@@ -291,7 +971,8 @@ paths:
   /students/{student_id}/consents:
     get:
       operationId: listStudentConsents
-      summary: List consent history for a linked child
+      summary: List consent history for a linked student
+      description: A linked parent may access a student under 18; a student aged 18 or over may access their own record.
       security:
         - bearerAuth: []
       parameters:
@@ -313,7 +994,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: Caller does not have the parent role.
+          description: Caller is not a parent or student.
           content:
             application/json:
               schema:
@@ -326,7 +1007,8 @@ paths:
           $ref: "#/components/responses/InternalError"
     post:
       operationId: giveStudentConsent
-      summary: Record processing or training consent for a linked child
+      summary: Record processing or training consent for a linked student
+      description: A parent may consent for a linked student under 18. A student aged 18 or over may consent only for their own linked record. text_version must match the current text version for the selected language.
       security:
         - bearerAuth: []
       parameters:
@@ -354,7 +1036,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: Caller does not have the parent role.
+          description: Caller is not a parent or student.
           content:
             application/json:
               schema:
@@ -368,7 +1050,8 @@ paths:
   /students/{student_id}/consents/{type}:
     delete:
       operationId: revokeStudentConsent
-      summary: Revoke active consent for a linked child
+      summary: Revoke active consent for a linked student
+      description: A linked parent may revoke consent for a student under 18; an adult student may revoke consent for their own record.
       security:
         - bearerAuth: []
       parameters:
@@ -392,7 +1075,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: Caller does not have the parent role.
+          description: Caller is not a parent or student.
           content:
             application/json:
               schema:
@@ -404,10 +1087,42 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
   /lessons:
+    get:
+      operationId: listLessons
+      summary: List lessons visible to the authenticated teacher
+      description: Returns lessons from the authenticated teacher's organization enrollments, including the current processing stage.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [uploaded, queued, processing, completed, failed]
+      responses:
+        "200":
+          description: Teacher's lessons, optionally filtered by status.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Lesson"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       operationId: registerLesson
-      summary: Register a lesson after checking active processing consent
-      description: This minimal endpoint creates lesson metadata only; media upload and processing are not yet implemented.
+      summary: Create a lesson and get a signed MinIO upload URL
+      description: Requires an active teacher enrollment and processing consent. The upload URL accepts one PUT request and expires in 15 minutes; the file itself is uploaded directly to the private MinIO bucket.
       security:
         - bearerAuth: []
       requestBody:
@@ -418,11 +1133,11 @@ paths:
               $ref: "#/components/schemas/CreateLessonRequest"
       responses:
         "201":
-          description: Lesson registered.
+          description: Lesson metadata saved and short-lived upload URL issued.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Lesson"
+                $ref: "#/components/schemas/LessonUploadResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -435,8 +1150,138 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          description: Declared audio file size exceeds 2 GiB.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "415":
+          description: File extension is not an accepted audio or video format.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /lessons/{lesson_id}:
+    get:
+      operationId: getLesson
+      summary: Get a lesson and its current processing stage
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Lesson details are visible only to the assigned teacher.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /lessons/{lesson_id}/upload-complete:
+    post:
+      operationId: confirmLessonUpload
+      summary: Confirm the MinIO upload and queue lesson processing
+      description: The API verifies that the private object exists and matches the declared size and content type, rechecks processing consent, then queues the lesson.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Upload confirmed and processing queued. Repeated confirmation is safe.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Teacher role is missing or processing consent is no longer active.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The object has not arrived or the lesson is not awaiting upload confirmation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          description: Uploaded object size or content type does not match the request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Uploaded object exceeds 2 GiB.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /consents/text:
+    get:
+      operationId: getConsentText
+      summary: Get the consent text for a language and signer role
+      description: Returns the web consent document with role-specific copy. Operator name, BIN and contact e-mail are substituted from server configuration.
+      parameters:
+        - name: language
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [ru, kk, en]
+        - name: role
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [parent, student, teacher]
+      responses:
+        "200":
+          description: The localized consent text and its version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsentText"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "503":
+          description: Consent settings are missing or unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           $ref: "#/components/responses/InternalError"
 components:
@@ -522,14 +1367,61 @@ components:
           description: Required for student and parent invitations; links the invite to a student in the administrator's organization.
     InvitationLink:
       type: object
-      required: [invite_url, expires_at]
+      required: [id, invite_url, expires_at]
       properties:
+        id:
+          type: string
+          format: uuid
         invite_url:
           type: string
           description: Relative frontend URL containing the one-time invitation token.
         expires_at:
           type: string
           format: date-time
+    InvitationSummary:
+      type: object
+      required: [id, email, full_name, role, status, expires_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+        role:
+          type: string
+          enum: [teacher, student, parent]
+        student_id:
+          type: string
+          format: uuid
+        student_name:
+          type: string
+        status:
+          type: string
+          enum: [pending, expired, accepted]
+        expires_at:
+          type: string
+          format: date-time
+    TeamMember:
+      type: object
+      required: [id, email, full_name, role, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+        role:
+          type: string
+          enum: [system_admin, org_admin, teacher, student, parent]
+        status:
+          type: string
+          enum: [active, inactive]
     InvitationInfo:
       type: object
       required: [email, role, org_name, inviter_name]
@@ -570,10 +1462,223 @@ components:
         birth_date:
           type: string
           format: date
+    CreateSubjectRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Any non-empty subject name; it must be unique within the organization.
+    Subject:
+      type: object
+      required: [id, organization_id, name, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    CreateEnrollmentRequest:
+      type: object
+      required: [student_id, teacher_id, subject_id, teaching_language]
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        teacher_id:
+          type: string
+          format: uuid
+        subject_id:
+          type: string
+          format: uuid
+        teaching_language:
+          type: string
+          enum: [en, ru]
+    UploadMaterialRequest:
+      type: object
+      required: [file, teaching_language]
+      properties:
+        file:
+          type: string
+          format: binary
+        teaching_language:
+          type: string
+          enum: [en, ru]
+    Material:
+      type: object
+      required: [id, subject_id, file_name, size_bytes, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        subject_id:
+          type: string
+          format: uuid
+        uploaded_by:
+          type: [string, "null"]
+          format: uuid
+        file_name:
+          type: string
+        size_bytes:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [uploaded, processing, ready, failed, replaced]
+        replaced_by_id:
+          type: [string, "null"]
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+    CreateTopicRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        source_material_id:
+          type: string
+          format: uuid
+          description: If set, the topic starts as suggested and the material must belong to this subject and organization.
+    RenameTopicRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+          description: Omit or send an empty string to clear the description.
+    MergeTopicRequest:
+      type: object
+      required: [target_topic_id]
+      properties:
+        target_topic_id:
+          type: string
+          format: uuid
+    Topic:
+      type: object
+      required: [id, subject_id, name, status, source]
+      properties:
+        id:
+          type: string
+          format: uuid
+        subject_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        status:
+          type: string
+          description: suggested means new and waiting for confirmation.
+          enum: [suggested, confirmed, rejected, merged]
+        source:
+          type: string
+          enum: [custom, material]
+        source_material_id:
+          type: [string, "null"]
+          format: uuid
+        merged_into_id:
+          type: [string, "null"]
+          format: uuid
+        confirmed_by:
+          type: [string, "null"]
+          format: uuid
+        confirmed_at:
+          type: [string, "null"]
+          format: date-time
+    Enrollment:
+      type: object
+      required: [id, student_id, teacher_id, subject_id, teaching_language, started_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+        teacher_id:
+          type: string
+          format: uuid
+        subject_id:
+          type: string
+          format: uuid
+        teaching_language:
+          type: string
+          enum: [en, ru]
+        started_at:
+          type: string
+          format: date-time
+    CreateStudentRequest:
+      type: object
+      required: [full_name, birth_date]
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        birth_date:
+          type: string
+          format: date
+    StudentListItem:
+      allOf:
+        - $ref: "#/components/schemas/StudentProfile"
+        - type: object
+          required: [subjects, consent_status]
+          properties:
+            subjects:
+              type: array
+              items:
+                $ref: "#/components/schemas/StudentSubject"
+            consent_status:
+              $ref: "#/components/schemas/StudentConsentStatus"
+    StudentSubject:
+      type: object
+      required: [id, name, teaching_language]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        teaching_language:
+          type: string
+          enum: [en, ru]
+    StudentConsentStatus:
+      type: object
+      required: [processing, training]
+      properties:
+        processing:
+          type: string
+          enum: [given, revoked, missing]
+        training:
+          type: string
+          enum: [given, revoked, missing]
     GiveConsentRequest:
       type: object
-      required: [type, text_version]
+      required: [language, type, text_version]
       properties:
+        language:
+          type: string
+          enum: [ru, kk, en]
         type:
           type: string
           enum: [processing, training]
@@ -581,6 +1686,21 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+    ConsentText:
+      type: object
+      required: [version, language, role, content]
+      properties:
+        version:
+          type: string
+        language:
+          type: string
+          enum: [ru, kk, en]
+        role:
+          type: string
+          enum: [parent, student, teacher]
+        content:
+          type: object
+          additionalProperties: true
     Consent:
       type: object
       required: [id, type, text_version, given_at]
@@ -608,7 +1728,7 @@ components:
           format: date-time
     CreateLessonRequest:
       type: object
-      required: [enrollment_id, lesson_date, language]
+      required: [enrollment_id, lesson_date, language, file_name, file_size]
       properties:
         enrollment_id:
           type: string
@@ -619,14 +1739,35 @@ components:
         language:
           type: string
           enum: [en, ru, mixed]
+        denoise_enabled:
+          type: boolean
+          default: true
+          description: Set false to skip denoising for this recording.
+        file_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: File name with one of the accepted MP4, MOV, MKV, WEBM, MP3, WAV, M4A, or OGG extensions.
+        file_size:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 2147483648
+          description: Declared file size in bytes; verified again after upload.
     Lesson:
       type: object
-      required: [id, enrollment_id, lesson_date, language, status]
+      required: [id, enrollment_id, student_id, subject_id, lesson_date, language, status, denoise_enabled, created_at]
       properties:
         id:
           type: string
           format: uuid
         enrollment_id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+        subject_id:
           type: string
           format: uuid
         lesson_date:
@@ -638,6 +1779,36 @@ components:
         status:
           type: string
           enum: [uploaded, queued, processing, completed, failed]
+        denoise_enabled:
+          type: boolean
+        processing_stage:
+          type: [string, "null"]
+          enum: [audio_preparation, denoise_vad, transcription, diarization, analysis, report_generation, null]
+        processing_state:
+          type: [string, "null"]
+          enum: [queued, processing, completed, failed, retrying, null]
+        created_at:
+          type: string
+          format: date-time
+    LessonUploadResponse:
+      type: object
+      required: [lesson, upload_url, method, expires_at, headers]
+      properties:
+        lesson:
+          $ref: "#/components/schemas/Lesson"
+        upload_url:
+          type: string
+          format: uri
+        method:
+          type: string
+          const: PUT
+        expires_at:
+          type: string
+          format: date-time
+        headers:
+          type: object
+          additionalProperties:
+            type: string
     AuthResponse:
       type: object
       required: [access_token, token_type, expires_in, user]
@@ -674,6 +1845,51 @@ components:
         role:
           type: string
           enum: [system_admin, org_admin, teacher, student, parent]
+    UpdateProfileRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        report_language:
+          type: string
+          enum: [ru, en]
+          description: Report output language; independent of the lesson language.
+    OrganizationSettings:
+      type: object
+      required: [id, name, type, student_pause_seconds]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+          enum: [tutoring_center, language_school, online_school, other]
+        student_pause_seconds:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+    OrganizationSettingsPatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        type:
+          type: string
+          enum: [tutoring_center, language_school, online_school, other]
+        student_pause_seconds:
+          type: number
+          format: double
+          exclusiveMinimum: 0
     ErrorResponse:
       type: object
       required: [error]

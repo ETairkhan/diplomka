@@ -261,15 +261,195 @@ func TestInvitationInputValidatesAllowedRolesAndStudentLink(t *testing.T) {
 	}
 }
 
+func TestInvitationListingAndResendingAreOrganizationScoped(t *testing.T) {
+	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	admin := models.User{
+		ID: "admin-id", OrganizationID: "organization-id", Role: "org_admin", IsActive: true,
+	}
+	users := &fakeAuthUsers{user: admin, now: func() time.Time { return now }}
+	service, err := newAuthService(
+		users, &fakeAuthStore{now: func() time.Time { return now }},
+		"a-long-test-secret-that-is-at-least-32-bytes", func() time.Time { return now },
+	)
+	if err != nil {
+		t.Fatalf("create auth service: %v", err)
+	}
+	adminToken, err := service.tokens.Issue(admin)
+	if err != nil {
+		t.Fatalf("issue administrator token: %v", err)
+	}
+	created, err := service.CreateInvitation(context.Background(), adminToken, CreateInvitationInput{
+		Email: "teacher@example.com", FullName: "Teacher", Role: "teacher",
+	})
+	if err != nil {
+		t.Fatalf("create invitation: %v", err)
+	}
+	if created.ID == "" {
+		t.Fatal("invitation response did not contain its ID")
+	}
+	pending, err := service.ListInvitations(context.Background(), adminToken)
+	if err != nil || len(pending) != 1 || pending[0].ID != created.ID || pending[0].Status != "pending" {
+		t.Fatalf("unexpected invitation list: %+v err=%v", pending, err)
+	}
+
+	resent, err := service.ResendInvitation(context.Background(), adminToken, created.ID)
+	if err != nil || resent.ID != created.ID || resent.InviteURL == created.InviteURL ||
+		!resent.ExpiresAt.Equal(now.Add(InvitationLifetime)) {
+		t.Fatalf("unexpected resent invitation: %+v err=%v", resent, err)
+	}
+	oldToken := strings.TrimPrefix(created.InviteURL, "/invite/")
+	newToken := strings.TrimPrefix(resent.InviteURL, "/invite/")
+	if _, err := service.GetInvitation(context.Background(), oldToken); !errors.Is(err, ErrInvitationUnavailable) {
+		t.Fatalf("old invitation token still worked after resend: %v", err)
+	}
+	if _, err := service.GetInvitation(context.Background(), newToken); err != nil {
+		t.Fatalf("new invitation token is unavailable: %v", err)
+	}
+	if _, err := service.AcceptInvitation(context.Background(), newToken, AcceptInvitationInput{
+		Password: "strong-password-123", ReportLanguage: "en",
+	}); err != nil {
+		t.Fatalf("accept resent invitation: %v", err)
+	}
+	if _, err := service.ResendInvitation(context.Background(), adminToken, created.ID); !errors.Is(err, ErrInvitationNotResendable) {
+		t.Fatalf("accepted invitation was resent: %v", err)
+	}
+
+	teacher := admin
+	teacher.Role = "teacher"
+	users.user = teacher
+	teacherToken, err := service.tokens.Issue(teacher)
+	if err != nil {
+		t.Fatalf("issue teacher token: %v", err)
+	}
+	if _, err := service.ListInvitations(context.Background(), teacherToken); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("teacher could list invitations: %v", err)
+	}
+	if _, err := service.ListTeam(context.Background(), teacherToken); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("teacher could list organization team: %v", err)
+	}
+	if _, err := service.ResendInvitation(context.Background(), teacherToken, created.ID); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("teacher could resend invitation: %v", err)
+	}
+}
+
+func TestUpdateProfileChangesNameAndReportLanguageWithoutChangingEmail(t *testing.T) {
+	user := models.User{
+		ID: "user-id", OrganizationID: "organization-id", Email: "account@example.com",
+		FullName: "Original Name", ReportLanguage: "ru", Role: "teacher", IsActive: true,
+	}
+	users := &fakeAuthUsers{user: user}
+	service, err := newAuthService(
+		users,
+		&fakeAuthStore{},
+		"a-long-test-secret-that-is-at-least-32-bytes",
+		time.Now,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := service.tokens.Issue(user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fullName, language := "  Updated Name  ", "en"
+
+	updated, err := service.UpdateProfile(context.Background(), token, UpdateProfileInput{
+		FullName: &fullName, ReportLanguage: &language,
+	})
+	if err != nil {
+		t.Fatalf("update profile: %v", err)
+	}
+	if updated.FullName != "Updated Name" || updated.ReportLanguage != "en" ||
+		updated.Email != "account@example.com" || users.profileEmail != "account@example.com" {
+		t.Fatalf("profile update changed unexpected fields: updated=%+v email=%q", updated, users.profileEmail)
+	}
+
+	invalidLanguage := "kk"
+	if _, err := service.UpdateProfile(context.Background(), token, UpdateProfileInput{ReportLanguage: &invalidLanguage}); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("unsupported report language accepted: %v", err)
+	}
+}
+
+func TestOrganizationSettingsAreScopedAndAdminOnlyForUpdates(t *testing.T) {
+	now := time.Now
+	teacher := models.User{
+		ID: "teacher-id", OrganizationID: "organization-id",
+		Email: "teacher@example.com", Role: "teacher", IsActive: true,
+	}
+	users := &fakeAuthUsers{
+		user: teacher,
+		organizationSettings: models.OrganizationSettings{
+			ID: "organization-id", Name: "School", Type: "tutoring_center", StudentPauseSeconds: 5,
+		},
+	}
+	service, err := newAuthService(
+		users,
+		&fakeAuthStore{},
+		"a-long-test-secret-that-is-at-least-32-bytes",
+		now,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	teacherToken, err := service.tokens.Issue(teacher)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings, err := service.GetOrganizationSettings(context.Background(), teacherToken)
+	if err != nil || settings.ID != teacher.OrganizationID {
+		t.Fatalf("get own organization's settings: settings=%+v err=%v", settings, err)
+	}
+	name := "Updated School"
+	if _, err := service.UpdateOrganizationSettings(context.Background(), teacherToken, models.OrganizationSettingsPatch{Name: &name}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("teacher was allowed to update organization settings: %v", err)
+	}
+	if users.organizationUpdateCalls != 0 {
+		t.Fatal("repository called for non-admin organization update")
+	}
+
+	admin := teacher
+	admin.ID = "admin-id"
+	admin.Role = "org_admin"
+	users.user = admin
+	adminToken, err := service.tokens.Issue(admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	orgType := "language_school"
+	pauseSeconds := 3.5
+	settings, err = service.UpdateOrganizationSettings(context.Background(), adminToken, models.OrganizationSettingsPatch{
+		Name: &name, Type: &orgType, StudentPauseSeconds: &pauseSeconds,
+	})
+	if err != nil {
+		t.Fatalf("admin update organization settings: %v", err)
+	}
+	if settings.Name != name || settings.Type != orgType || settings.StudentPauseSeconds != pauseSeconds ||
+		users.organizationUpdateID != admin.OrganizationID {
+		t.Fatalf("organization settings update not applied to caller's organization: %+v", settings)
+	}
+
+	invalidPause := 0.0
+	if _, err := service.UpdateOrganizationSettings(context.Background(), adminToken, models.OrganizationSettingsPatch{
+		StudentPauseSeconds: &invalidPause,
+	}); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("non-positive pause threshold accepted: %v", err)
+	}
+}
+
 type fakeAuthUsers struct {
-	user        models.User
-	err         error
-	now         func() time.Time
-	invitations map[string]fakeInvitation
-	nextUserID  int
+	user                    models.User
+	err                     error
+	now                     func() time.Time
+	invitations             map[string]fakeInvitation
+	nextUserID              int
+	profileEmail            string
+	organizationSettings    models.OrganizationSettings
+	organizationUpdateID    string
+	organizationUpdateCalls int
 }
 
 type fakeInvitation struct {
+	id       string
 	record   models.NewInvitation
 	accepted bool
 }
@@ -299,12 +479,97 @@ func (f *fakeAuthUsers) UserByID(context.Context, string) (models.User, error) {
 	return f.user, f.err
 }
 
-func (f *fakeAuthUsers) CreateInvitation(_ context.Context, invitation models.NewInvitation) error {
+func (f *fakeAuthUsers) UpdateProfile(_ context.Context, userID string, fullName, reportLanguage *string) (models.User, error) {
+	if f.user.ID != userID {
+		return models.User{}, models.ErrNotFound
+	}
+	if fullName != nil {
+		f.user.FullName = *fullName
+	}
+	if reportLanguage != nil {
+		f.user.ReportLanguage = *reportLanguage
+	}
+	f.profileEmail = f.user.Email
+	return f.user, f.err
+}
+
+func (f *fakeAuthUsers) OrganizationSettings(_ context.Context, organizationID string) (models.OrganizationSettings, error) {
+	if f.organizationSettings.ID != organizationID {
+		return models.OrganizationSettings{}, models.ErrNotFound
+	}
+	return f.organizationSettings, f.err
+}
+
+func (f *fakeAuthUsers) UpdateOrganizationSettings(
+	_ context.Context,
+	organizationID string,
+	patch models.OrganizationSettingsPatch,
+) (models.OrganizationSettings, error) {
+	f.organizationUpdateCalls++
+	f.organizationUpdateID = organizationID
+	if f.organizationSettings.ID != organizationID {
+		return models.OrganizationSettings{}, models.ErrNotFound
+	}
+	if patch.Name != nil {
+		f.organizationSettings.Name = *patch.Name
+	}
+	if patch.Type != nil {
+		f.organizationSettings.Type = *patch.Type
+	}
+	if patch.StudentPauseSeconds != nil {
+		f.organizationSettings.StudentPauseSeconds = *patch.StudentPauseSeconds
+	}
+	return f.organizationSettings, f.err
+}
+
+func (f *fakeAuthUsers) CreateInvitation(_ context.Context, invitation models.NewInvitation) (string, error) {
 	if f.invitations == nil {
 		f.invitations = make(map[string]fakeInvitation)
 	}
-	f.invitations[invitation.TokenHash] = fakeInvitation{record: invitation}
-	return f.err
+	id := fmt.Sprintf("invitation-%d", len(f.invitations)+1)
+	f.invitations[invitation.TokenHash] = fakeInvitation{id: id, record: invitation}
+	return id, f.err
+}
+
+func (f *fakeAuthUsers) ListTeam(context.Context, string) ([]models.TeamMember, error) {
+	return []models.TeamMember{}, f.err
+}
+
+func (f *fakeAuthUsers) ListInvitations(_ context.Context, organizationID string) ([]models.InvitationSummary, error) {
+	invitations := make([]models.InvitationSummary, 0)
+	for _, invitation := range f.invitations {
+		if invitation.record.OrganizationID != organizationID {
+			continue
+		}
+		status := "pending"
+		if invitation.accepted {
+			status = "accepted"
+		} else if !invitation.record.ExpiresAt.After(f.clock()) {
+			status = "expired"
+		}
+		invitations = append(invitations, models.InvitationSummary{
+			ID: invitation.id, Email: invitation.record.Email, FullName: invitation.record.FullName,
+			Role: invitation.record.Role, Status: status, ExpiresAt: invitation.record.ExpiresAt,
+		})
+	}
+	return invitations, f.err
+}
+
+func (f *fakeAuthUsers) ResendInvitation(_ context.Context, invitationID, organizationID, tokenHash string, expiresAt time.Time) error {
+	for oldHash, invitation := range f.invitations {
+		if invitation.id != invitationID || invitation.record.OrganizationID != organizationID {
+			continue
+		}
+		if invitation.accepted {
+			return models.ErrInvitationNotResendable
+		}
+		delete(f.invitations, oldHash)
+		invitation.record.TokenHash = tokenHash
+		invitation.record.ExpiresAt = expiresAt
+		f.invitations[tokenHash] = invitation
+		return f.err
+	}
+	return models.ErrNotFound
 }
 
 func (f *fakeAuthUsers) InvitationByToken(_ context.Context, tokenHash string) (models.InvitationInfo, error) {

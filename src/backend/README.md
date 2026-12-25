@@ -19,6 +19,11 @@ refresh token is set as an HttpOnly cookie and rotated by `POST /api/auth/refres
 The frontend must send requests with credentials enabled. Set a random
 `JWT_SECRET` of at least 32 bytes and configure `REDIS_URL` before starting the
 API. Redis stores refresh tokens and the 15-minute login lockout state.
+`PATCH /api/me` updates the authenticated user's name and report language
+(`ru` or `en`); email cannot be changed. `GET /api/organization/settings`
+returns settings for the caller's own organization. Only its administrator can
+`PATCH` the organization's name, type, and positive student pause threshold
+(default 5 seconds).
 
 Organization administrators can create seven-day invitations with
 `POST /api/invites`. The response contains a one-time `/invite/{token}` link;
@@ -28,21 +33,76 @@ Tokens are stored as SHA-256 hashes and accepted invitations cannot be reused.
 Student invitations must reference an unlinked student in the administrator's
 organization. Parent invitations require a student ID, and acceptance creates
 the parent-student relationship in the same transaction as the account.
+Organization administrators can review invitation states with `GET /api/invites`,
+list team accounts with `GET /api/team`, and renew an unaccepted invitation with
+`POST /api/invites/{invitation_id}/resend`. Resending invalidates the previous
+link and returns a fresh link; this API does not send email.
+
+Administrators create student profiles with `POST /api/students`. The profile
+can then be referenced by student and parent invitations. `GET /api/students`
+lists students with active subjects, teaching languages, and processing/training
+consent states. Organization administrators see their organization's roster;
+teachers see only students assigned to them through active enrollments.
+
+Organization administrators create subjects with `POST /api/subjects`; both
+administrators and teachers can list their organization's subjects with
+`GET /api/subjects`. Administrators assign a student, a teacher account and a
+subject with `POST /api/enrollments`, specifying `teaching_language` as `en` or
+`ru`. All three records must belong to the administrator's organization, and
+the assigned account must have the teacher role.
+
+Teachers and organization administrators can upload PDF, DOCX, PPTX, TXT, and MD
+files up to 20 MiB with `POST /api/subjects/{subject_id}/materials` as
+`multipart/form-data` (`file` and `teaching_language`). Files are stored in the
+MinIO `materials` bucket and an `extract_topics` task is published to RabbitMQ.
+`GET /api/subjects/{subject_id}/materials` lists files and processing statuses;
+`GET /api/materials/{material_id}` returns one file's status. Replacing a file
+with `PUT /api/materials/{material_id}` marks the prior version `replaced` and
+queues the replacement. `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`,
+`MINIO_SECRET_KEY`, `MINIO_BUCKET`, `MINIO_USE_SSL`, and `RABBITMQ_URL` configure
+these dependencies.
+
+Topics are organization-scoped through their subject. `GET` and `POST
+/api/subjects/{subject_id}/topics` list and add topics. A manual topic is
+confirmed immediately; a topic linked to `source_material_id` starts as
+`suggested` and awaits confirmation. Teachers can confirm with
+`POST /api/topics/{topic_id}/confirm`, rename with `PATCH
+/api/topics/{topic_id}`, merge with `POST /api/topics/{topic_id}/merge`, or
+delete with `DELETE /api/topics/{topic_id}`. Topic responses include `status`,
+`source` (`custom` or `material`), and the source material ID when applicable.
 
 `GET /api/students/{student_id}` returns a student profile only when the
 authenticated student owns it, the authenticated parent is linked to that
 student, or the authenticated teacher has an active enrollment for that
 student. Other roles and unrelated students receive the same 404 response.
 
-Parents can manage linked children's processing and training consent through
-`GET` and `POST /api/students/{student_id}/consents`, and revoke an active
-consent with `DELETE /api/students/{student_id}/consents/{type}`. Every grant
-stores its text version, timestamp and granting user; revoked grants remain in
-the history. A new processing-consent grant replaces any active grant of the
-same type while preserving the previous record.
+Parents can manage a linked child's processing and training consent while the
+child is under 18; from age 18, the student can manage consent for their own
+record through `GET` and `POST /api/students/{student_id}/consents` and
+`DELETE /api/students/{student_id}/consents/{type}`. Every grant stores its
+text version, timestamp and granting user; revoked grants remain in the
+history. A new consent grant replaces any active grant of the same type while
+preserving the previous record.
 
-Teachers can register lesson metadata with `POST /api/lessons`. The endpoint
-requires an active enrollment and an active processing consent; it returns
-`403 consent_required` otherwise. Media upload and processing are not part of
-this minimal endpoint yet.
+Teachers create a lesson with `POST /api/lessons`, including its enrollment,
+date, language, file name, and declared file size. The endpoint requires an
+active enrollment and active processing consent, then returns a 15-minute
+signed MinIO `PUT` URL. Upload the file directly to that URL using the returned
+`Content-Type` header, then call
+`POST /api/lessons/{lesson_id}/upload-complete` to verify the object and queue
+processing. Supported formats are MP4, MOV, MKV, WEBM, MP3, WAV, M4A, and OGG,
+up to 2 GiB. `GET /api/lessons?status=queued` lists the authenticated teacher's
+lessons, and `GET /api/lessons/{lesson_id}` returns one lesson with its current
+processing stage. Configure `MINIO_PUBLIC_ENDPOINT` to an address reachable by
+the client; the default in local Compose is `localhost:9000`. The bucket stays
+private, and the API does not expose a download URL.
+
+`GET /api/consents/text?language=ru&role=parent` serves the approved consent
+copy from `docs/consent/site/{ru,kk,en}.json`, selecting role-specific text.
+Set `CONSENT_OPERATOR_NAME`, `CONSENT_OPERATOR_BIN`, and
+`CONSENT_CONTACT_EMAIL` in the server environment; the API substitutes these
+settings and returns `503` until all are configured. They are intentionally
+not stored in Git. Consent grants must include the language and version returned
+by this endpoint. A parent can act only for a linked student under 18; a student
+can give or withdraw consent only for their own linked record at age 18 or over.
 

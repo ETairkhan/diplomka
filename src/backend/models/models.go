@@ -6,12 +6,16 @@ import (
 )
 
 var (
-	ErrNotFound              = errors.New("record not found")
-	ErrEmailAlreadyUsed      = errors.New("email already registered")
-	ErrInvitationUnavailable = errors.New("invitation is expired or already used")
-	ErrStudentUnavailable    = errors.New("student is unavailable for invitation")
-	ErrConsentRequired       = errors.New("active processing consent is required")
-	ErrConsentNotFound       = errors.New("active consent not found")
+	ErrNotFound                = errors.New("record not found")
+	ErrEmailAlreadyUsed        = errors.New("email already registered")
+	ErrInvitationUnavailable   = errors.New("invitation is expired or already used")
+	ErrStudentUnavailable      = errors.New("student is unavailable for invitation")
+	ErrInvitationNotResendable = errors.New("invitation cannot be resent")
+	ErrSubjectAlreadyExists    = errors.New("subject already exists in organization")
+	ErrTopicNotConfirmable     = errors.New("topic cannot be confirmed")
+	ErrConsentRequired         = errors.New("active processing consent is required")
+	ErrConsentNotFound         = errors.New("active consent not found")
+	ErrLessonUploadUnavailable = errors.New("lesson upload cannot be completed")
 )
 
 type User struct {
@@ -23,6 +27,19 @@ type User struct {
 	Role           string `json:"role"`
 	PasswordHash   string `json:"-"`
 	IsActive       bool   `json:"-"`
+}
+
+type OrganizationSettings struct {
+	ID                  string  `json:"id"`
+	Name                string  `json:"name"`
+	Type                string  `json:"type"`
+	StudentPauseSeconds float64 `json:"student_pause_seconds"`
+}
+
+type OrganizationSettingsPatch struct {
+	Name                *string  `json:"name,omitempty"`
+	Type                *string  `json:"type,omitempty"`
+	StudentPauseSeconds *float64 `json:"student_pause_seconds,omitempty"`
 }
 
 type NewOrganizationUser struct {
@@ -42,6 +59,119 @@ type NewInvitation struct {
 	TokenHash      string
 	CreatedBy      string
 	ExpiresAt      time.Time
+}
+
+type NewStudent struct {
+	OrganizationID string
+	FullName       string
+	BirthDate      time.Time
+}
+
+type NewSubject struct {
+	OrganizationID string
+	Name           string
+}
+
+type Subject struct {
+	ID             string    `json:"id"`
+	OrganizationID string    `json:"organization_id"`
+	Name           string    `json:"name"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+type NewEnrollment struct {
+	StudentID        string
+	TeacherID        string
+	SubjectID        string
+	TeachingLanguage string
+}
+
+type Enrollment struct {
+	ID               string    `json:"id"`
+	StudentID        string    `json:"student_id"`
+	TeacherID        string    `json:"teacher_id"`
+	SubjectID        string    `json:"subject_id"`
+	TeachingLanguage string    `json:"teaching_language"`
+	StartedAt        time.Time `json:"started_at"`
+}
+
+type Material struct {
+	ID           string    `json:"id"`
+	SubjectID    string    `json:"subject_id"`
+	UploadedBy   *string   `json:"uploaded_by,omitempty"`
+	FileName     string    `json:"file_name"`
+	ObjectKey    string    `json:"-"`
+	SizeBytes    int64     `json:"size_bytes"`
+	Status       string    `json:"status"`
+	ReplacedByID *string   `json:"replaced_by_id,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+type NewMaterial struct {
+	SubjectID  string
+	UploadedBy string
+	FileName   string
+	ObjectKey  string
+	SizeBytes  int64
+}
+
+type Topic struct {
+	ID               string     `json:"id"`
+	SubjectID        string     `json:"subject_id"`
+	Name             string     `json:"name"`
+	Description      *string    `json:"description,omitempty"`
+	Status           string     `json:"status"`
+	Source           string     `json:"source"`
+	SourceMaterialID *string    `json:"source_material_id,omitempty"`
+	MergedIntoID     *string    `json:"merged_into_id,omitempty"`
+	ConfirmedBy      *string    `json:"confirmed_by,omitempty"`
+	ConfirmedAt      *time.Time `json:"confirmed_at,omitempty"`
+}
+
+type NewTopic struct {
+	SubjectID        string
+	Name             string
+	Description      string
+	SourceMaterialID string
+	CreatedBy        string
+}
+
+type StudentSubject struct {
+	ID               string `json:"id"`
+	Name             string `json:"name"`
+	TeachingLanguage string `json:"teaching_language"`
+}
+
+type StudentConsentStatus struct {
+	Processing string `json:"processing"`
+	Training   string `json:"training"`
+}
+
+type StudentListItem struct {
+	ID            string               `json:"id"`
+	FullName      string               `json:"full_name"`
+	BirthDate     string               `json:"birth_date"`
+	Subjects      []StudentSubject     `json:"subjects"`
+	ConsentStatus StudentConsentStatus `json:"consent_status"`
+}
+
+type TeamMember struct {
+	ID       string `json:"id"`
+	Email    string `json:"email"`
+	FullName string `json:"full_name"`
+	Role     string `json:"role"`
+	Status   string `json:"status"`
+}
+
+type InvitationSummary struct {
+	ID          string    `json:"id"`
+	Email       string    `json:"email"`
+	FullName    string    `json:"full_name"`
+	Role        string    `json:"role"`
+	StudentID   *string   `json:"student_id,omitempty"`
+	StudentName *string   `json:"student_name,omitempty"`
+	Status      string    `json:"status"`
+	ExpiresAt   time.Time `json:"expires_at"`
 }
 
 type InvitationInfo struct {
@@ -74,15 +204,56 @@ type Consent struct {
 }
 
 type NewLesson struct {
-	EnrollmentID string
-	LessonDate   time.Time
-	Language     string
+	EnrollmentID   string
+	LessonDate     time.Time
+	Language       string
+	DenoiseEnabled bool
+	UploadedBy     string
+	FileName       string
+	ContentType    string
+	SizeBytes      int64
+	ObjectKey      string
 }
 
 type Lesson struct {
-	ID           string `json:"id"`
-	EnrollmentID string `json:"enrollment_id"`
-	LessonDate   string `json:"lesson_date"`
-	Language     string `json:"language"`
-	Status       string `json:"status"`
+	ID              string    `json:"id"`
+	EnrollmentID    string    `json:"enrollment_id"`
+	StudentID       string    `json:"student_id"`
+	SubjectID       string    `json:"subject_id"`
+	LessonDate      string    `json:"lesson_date"`
+	Language        string    `json:"language"`
+	Status          string    `json:"status"`
+	DenoiseEnabled  bool      `json:"denoise_enabled"`
+	ProcessingStage *string   `json:"processing_stage,omitempty"`
+	ProcessingState *string   `json:"processing_state,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
+}
+
+type LessonUploadResponse struct {
+	Lesson    Lesson            `json:"lesson"`
+	UploadURL string            `json:"upload_url"`
+	Method    string            `json:"method"`
+	ExpiresAt time.Time         `json:"expires_at"`
+	Headers   map[string]string `json:"headers"`
+}
+
+type LessonUploadRecord struct {
+	Lesson      Lesson
+	ObjectKey   string
+	FileName    string
+	ContentType string
+	SizeBytes   int64
+}
+
+type ConfirmedLessonTopic struct {
+	ID    string
+	Title string
+}
+
+type LessonProcessingData struct {
+	Lesson          Lesson
+	ObjectKey       string
+	TeacherName     string
+	StudentName     string
+	ConfirmedTopics []ConfirmedLessonTopic
 }

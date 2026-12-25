@@ -12,27 +12,27 @@ func TestParentCanGiveListAndRevokeConsent(t *testing.T) {
 	parent := models.User{ID: "parent-id", OrganizationID: "organization-id", Role: "parent"}
 	users := fixedCurrentUsers{user: parent}
 	repository := &fakeConsentRepository{
-		consent: models.Consent{ID: "consent-id", Type: "processing", TextVersion: "v2"},
+		consent: models.Consent{ID: "consent-id", Type: "processing", TextVersion: "web-1.0"},
 	}
-	service, err := NewConsentService(users, repository)
+	service, err := NewConsentService(users, repository, fixedConsentVersion("web-1.0"))
 	if err != nil {
 		t.Fatalf("create consent service: %v", err)
 	}
 
-	consent, err := service.Give(context.Background(), "parent-token", "student-id", " processing ", " v2 ")
+	consent, err := service.Give(context.Background(), "parent-token", "student-id", "ru", " processing ", " web-1.0 ")
 	if err != nil {
 		t.Fatalf("give consent: %v", err)
 	}
 	if consent.ID != "consent-id" {
 		t.Fatalf("expected consent id %q, got %q", "consent-id", consent.ID)
 	}
-	if repository.givenType != "processing" || repository.givenVersion != "v2" {
+	if repository.givenType != "processing" || repository.givenVersion != "web-1.0" {
 		t.Fatalf("consent values were not normalized: type=%q version=%q", repository.givenType, repository.givenVersion)
 	}
-	if _, err := service.Give(context.Background(), "parent-token", "student-id", "training", "v1"); err != nil {
+	if _, err := service.Give(context.Background(), "parent-token", "student-id", "kk", "training", "web-1.0"); err != nil {
 		t.Fatalf("give training consent: %v", err)
 	}
-	if repository.givenType != "training" || repository.givenVersion != "v1" {
+	if repository.givenType != "training" || repository.givenVersion != "web-1.0" {
 		t.Fatalf("training consent was not preserved: type=%q version=%q", repository.givenType, repository.givenVersion)
 	}
 
@@ -50,32 +50,84 @@ func TestParentCanGiveListAndRevokeConsent(t *testing.T) {
 func TestConsentServiceRejectsNonParentAndInvalidConsent(t *testing.T) {
 	repository := &fakeConsentRepository{}
 	studentService, err := NewConsentService(
-		fixedCurrentUsers{user: models.User{ID: "student-id", Role: "student"}},
+		fixedCurrentUsers{user: models.User{ID: "teacher-id", Role: "teacher"}},
 		repository,
+		fixedConsentVersion("web-1.0"),
 	)
 	if err != nil {
 		t.Fatalf("create consent service: %v", err)
 	}
-	if _, err := studentService.Give(context.Background(), "student-token", "student-id", "processing", "v1"); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("expected non-parent to be forbidden, got %v", err)
+	if _, err := studentService.Give(context.Background(), "teacher-token", "student-id", "ru", "processing", "web-1.0"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("expected teacher to be forbidden, got %v", err)
 	}
 	if repository.giveCalls != 0 {
-		t.Fatalf("repository called for non-parent %d times", repository.giveCalls)
+		t.Fatalf("repository called for unauthorized role %d times", repository.giveCalls)
 	}
 
 	parentService, err := NewConsentService(
 		fixedCurrentUsers{user: models.User{ID: "parent-id", Role: "parent"}},
 		repository,
+		fixedConsentVersion("web-1.0"),
 	)
 	if err != nil {
 		t.Fatalf("create parent consent service: %v", err)
 	}
-	if _, err := parentService.Give(context.Background(), "parent-token", "student-id", "unknown", "v1"); !errors.Is(err, ErrInvalidInput) {
+	if _, err := parentService.Give(context.Background(), "parent-token", "student-id", "ru", "unknown", "web-1.0"); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("expected invalid consent type to be rejected, got %v", err)
 	}
 	if repository.giveCalls != 0 {
 		t.Fatalf("repository called for invalid consent %d times", repository.giveCalls)
 	}
+	if _, err := parentService.Give(context.Background(), "parent-token", "student-id", "ru", "processing", "older-version"); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("expected stale consent text version to be rejected, got %v", err)
+	}
+}
+
+func TestAdultStudentMayGiveConsentForOwnRecord(t *testing.T) {
+	student := models.User{ID: "adult-user-id", OrganizationID: "organization-id", Role: "student"}
+	repository := &fakeConsentRepository{
+		consent: models.Consent{ID: "consent-id", Type: "processing", TextVersion: "web-1.0"},
+	}
+	service, err := NewConsentService(
+		fixedCurrentUsers{user: student},
+		repository,
+		fixedConsentVersion("web-1.0"),
+	)
+	if err != nil {
+		t.Fatalf("create consent service: %v", err)
+	}
+
+	consent, err := service.Give(context.Background(), "student-token", "adult-student-id", "en", "processing", "web-1.0")
+	if err != nil {
+		t.Fatalf("adult student could not give own consent: %v", err)
+	}
+	if consent.ID != "consent-id" || repository.givenBy.ID != student.ID {
+		t.Fatalf("adult student's consent was not recorded under own account: consent=%+v giver=%+v", consent, repository.givenBy)
+	}
+}
+
+func TestMinorStudentConsentIsRejectedByRepository(t *testing.T) {
+	repository := &fakeConsentRepository{err: models.ErrNotFound}
+	service, err := NewConsentService(
+		fixedCurrentUsers{user: models.User{ID: "minor-user-id", Role: "student"}},
+		repository,
+		fixedConsentVersion("web-1.0"),
+	)
+	if err != nil {
+		t.Fatalf("create consent service: %v", err)
+	}
+	if _, err := service.Give(context.Background(), "student-token", "minor-student-id", "ru", "processing", "web-1.0"); !errors.Is(err, models.ErrNotFound) {
+		t.Fatalf("expected repository to deny minor student's self-consent, got %v", err)
+	}
+}
+
+type fixedConsentVersion string
+
+func (v fixedConsentVersion) Version(language string) (string, error) {
+	if language != "ru" && language != "kk" && language != "en" {
+		return "", ErrInvalidConsentTextRequest
+	}
+	return string(v), nil
 }
 
 type fixedCurrentUsers struct {
@@ -97,12 +149,14 @@ type fakeConsentRepository struct {
 	revokeCalls    int
 	revokedType    string
 	revokedStudent string
+	givenBy        models.User
 }
 
-func (f *fakeConsentRepository) CreateConsent(_ context.Context, _ string, _ models.User, consentType, textVersion string) (models.Consent, error) {
+func (f *fakeConsentRepository) CreateConsent(_ context.Context, _ string, giver models.User, consentType, textVersion string) (models.Consent, error) {
 	f.giveCalls++
 	f.givenType = consentType
 	f.givenVersion = textVersion
+	f.givenBy = giver
 	return f.consent, f.err
 }
 

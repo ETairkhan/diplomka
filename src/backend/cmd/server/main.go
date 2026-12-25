@@ -11,8 +11,10 @@ import (
 
 	"knowledge-control/backend/config"
 	"knowledge-control/backend/handlers"
+	"knowledge-control/backend/processing"
 	"knowledge-control/backend/repository"
 	"knowledge-control/backend/services"
+	"knowledge-control/backend/storage"
 )
 
 func main() {
@@ -54,17 +56,63 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("configure student access: %w", err)
 	}
-	consents, err := services.NewConsentService(auth, postgres)
+	learning, err := services.NewLearningService(auth, postgres)
+	if err != nil {
+		return fmt.Errorf("configure learning structure: %w", err)
+	}
+	consentTexts, err := services.NewConsentTextCatalog(
+		cfg.ConsentTextDir,
+		cfg.ConsentOperator,
+		cfg.ConsentOperatorBIN,
+		cfg.ConsentContactEmail,
+	)
+	if err != nil {
+		return fmt.Errorf("configure consent texts: %w", err)
+	}
+	consents, err := services.NewConsentService(auth, postgres, consentTexts)
 	if err != nil {
 		return fmt.Errorf("configure consent management: %w", err)
 	}
-	lessons, err := services.NewLessonService(auth, postgres)
+	rabbitMQ := processing.NewRabbitMQ(cfg.RabbitMQURL)
+	materialObjects, err := storage.NewMinIO(
+		cfg.MinIOEndpoint,
+		cfg.MinIOAccessKey,
+		cfg.MinIOSecretKey,
+		cfg.MinIOBucket,
+		cfg.MinIOUseSSL,
+	)
 	if err != nil {
-		return fmt.Errorf("configure lesson creation: %w", err)
+		return fmt.Errorf("configure MinIO material storage: %w", err)
+	}
+	materialsTopics, err := services.NewMaterialsTopicsService(
+		auth,
+		postgres,
+		materialObjects,
+		rabbitMQ,
+	)
+	if err != nil {
+		return fmt.Errorf("configure material and topic management: %w", err)
+	}
+	audioObjects, err := storage.NewMinIOWithPublicEndpoint(
+		cfg.MinIOEndpoint,
+		cfg.MinIOPublicEndpoint,
+		cfg.MinIOAccessKey,
+		cfg.MinIOSecretKey,
+		cfg.MinIOAudioBucket,
+		cfg.MinIOUseSSL,
+	)
+	if err != nil {
+		return fmt.Errorf("configure MinIO audio storage: %w", err)
+	}
+	lessons, err := services.NewLessonService(auth, postgres, audioObjects, rabbitMQ)
+	if err != nil {
+		return fmt.Errorf("configure lesson upload service: %w", err)
 	}
 	server := &http.Server{
-		Addr:              ":" + cfg.Port,
-		Handler:           handlers.NewRouter(health, auth, students, consents, lessons, logger, cfg.CorsOrigin, cfg.Env == "production"),
+		Addr: ":" + cfg.Port,
+		Handler: handlers.NewRouter(
+			health, auth, students, learning, consents, consentTexts, lessons, logger, cfg.CorsOrigin, cfg.Env == "production", materialsTopics,
+		),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	logger.Info("server started", "address", server.Addr)

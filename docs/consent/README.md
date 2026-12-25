@@ -83,11 +83,11 @@ Still open:
 
 ## Found while writing
 
-- The specification asks for the consent of a parent or an adult student (FR-2.1). The consent of a teacher is our addition,
-  because the teacher's voice is recorded too; the API and the screens do not have it yet.
-- The site has only Russian now (`src/frontend/src/locales/ru.json`), and a Kazakh interface is planned after the MVP.
-- An adult student gives the consent themselves (FR-2.1), but the API accepts it only from a user with the parent role
-  (`authorizeParent` in `src/backend/services/consent.go`). This needs a backend task.
+- The specification asks for the consent of a parent or an adult student (FR-2.1). The consent-text API also serves teacher
+  copy because the teacher's voice is recorded; recording a teacher's consent is outside this task.
+- The consent API serves the approved Russian, Kazakh and English site texts from these files and substitutes operator
+  details from server settings.
+- An adult student gives consent for their own linked record; only a linked parent can consent for a student under 18.
 - The marks `[неразборчиво]` and `[личные данные]` inside a line are not skipped by the WER script yet. Remove them
   before measuring, or handle them in the test set task (X2 in the project plan).
 - The test set must keep audio longer than the 30 days of NFR-4.3, so it has its own item in the form.

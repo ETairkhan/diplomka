@@ -16,10 +16,10 @@ docker compose up -d postgres
 docker compose run --rm migrate up
 ```
 
-Roll back the initial schema with:
+Roll back all migrations with:
 
 ```sh
-docker compose run --rm migrate down
+docker compose run --rm migrate down -all
 ```
 
 The `down` migration removes all 17 tables, their enum types and the `vector`
@@ -58,7 +58,7 @@ deletion by default; the cascades and `SET NULL` cases below are explicit.
 
 | Table | Columns |
 |---|---|
-| `organizations` | `id uuid PK`, `name text`, `type org_type`, `report_publish_mode publish_mode`, `parents_see_recordings boolean DEFAULT false`, `created_at timestamptz` |
+| `organizations` | `id uuid PK`, `name text`, `type org_type`, `report_publish_mode publish_mode`, `parents_see_recordings boolean DEFAULT false`, `student_pause_seconds double precision DEFAULT 5` (positive and finite), `created_at timestamptz` |
 | `users` | `id uuid PK`, `organization_id uuid FK → organizations`, `email text` (case-insensitive unique), `password_hash text`, `full_name text`, `report_language lang_code`, `is_active boolean DEFAULT true`, `created_at timestamptz` |
 | `user_roles` | `user_id uuid PK/FK → users`, `role user_role`; deleting a user cascades |
 | `invitations` | `id uuid PK`, `organization_id uuid FK → organizations`, `"for" user_role`, `student_id uuid FK → students NULL`, `token_hash text` (unique), `expires_at timestamptz`, `created_by uuid FK → users`, `accepted_by uuid FK → users NULL`, `email text NULL`, `full_name text NULL`; invitation API writes both account fields; nullable for pre-existing rows |
@@ -81,10 +81,16 @@ deletion by default; the cascades and `SET NULL` cases below are explicit.
 | Table | Columns |
 |---|---|
 | `lessons` | `id uuid PK`, `enrollment_id uuid FK → enrollments`, `lesson_date date`, `language lesson_lang`, `status lesson_status`, `denoise_enabled boolean DEFAULT true`, `error_message text NULL`, `uploaded_by uuid FK → users NULL`, `created_at timestamptz`; deleting an enrollment cascades |
-| `audio_files` | `id uuid PK`, `lesson_id uuid FK → lessons`, `kind audio_kind`, `object_key text`, `duration_sec integer`, `deleted_at timestamptz NULL`; deleting a lesson cascades |
+| `audio_files` | `id uuid PK`, `lesson_id uuid FK → lessons`, `kind audio_kind`, `object_key text`, `file_name text`, `content_type text`, `size_bytes bigint`, `duration_sec integer`, `deleted_at timestamptz NULL`; `size_bytes` is limited to 2 GiB; deleting a lesson cascades |
 | `speakers` | `id uuid PK`, `lesson_id uuid FK → lessons`, `label text`, `role speaker_role`, `is_corrected boolean DEFAULT false`; `(lesson_id, label)` is unique; deleting a lesson cascades |
 | `transcript_segments` | `id uuid PK`, `lesson_id uuid FK → lessons`, `speaker_id uuid FK → speakers`, `start_ms integer`, `end_ms integer`, `text text`, `words jsonb NULL`; deleting a lesson or speaker cascades |
 | `processing_events` | `id uuid PK`, `lesson_id uuid FK → lessons NULL`, `material_id uuid FK → materials NULL`, `stage pipeline_stage`, `state stage_state`, `attempt smallint DEFAULT 1`, `message text NULL`, `created_at timestamptz`; at least one of `lesson_id` and `material_id` is required |
+
+Migration `000004` adds the original-upload metadata and the 2 GiB size limit
+to `audio_files`; its down migration removes only those added columns and
+constraint.
+Migration `000005` adds the organization-specific student pause threshold,
+defaulting existing and new organizations to 5 seconds.
 
 The `embedding` columns use 1024-dimensional vectors as shown in the ER
 diagram. The extension is enabled by the initial migration; no vector index is
