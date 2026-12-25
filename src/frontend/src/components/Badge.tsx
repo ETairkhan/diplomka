@@ -1,0 +1,36 @@
+import type { ReactNode } from "react";
+
+const colors = {
+    red: "bg-status-red-bg text-status-red-text",
+    yellow: "bg-status-yellow-bg text-status-yellow-text",
+    green: "bg-status-green-bg text-status-green-text",
+    gray: "bg-secondary text-slate-600",
+};
+
+const dots = {
+    red: "bg-status-red",
+    yellow: "bg-status-yellow",
+    green: "bg-status-green",
+    gray: "bg-muted-foreground",
+};
+
+type Props = {
+    color: keyof typeof colors;
+    children: ReactNode;
+};
+
+function Badge({ color, children }: Props) {
+    return (
+        <span
+            className={
+                "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap " +
+                colors[color]
+            }
+        >
+            <span className={"size-1.5 rounded-full " + dots[color]} />
+            {children}
+        </span>
+    );
+}
+
+export default Badge;

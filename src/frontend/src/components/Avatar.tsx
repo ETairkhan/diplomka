@@ -2,11 +2,17 @@ import { initials } from "@/lib/names";
 
 type Props = {
     name: string;
+    small?: boolean;
 };
 
-function Avatar({ name }: Props) {
+function Avatar({ name, small }: Props) {
     return (
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-medium text-blue-700">
+        <span
+            className={
+                "flex shrink-0 items-center justify-center rounded-full bg-blue-100 font-medium text-blue-700 " +
+                (small ? "size-7 text-[10px]" : "size-8 text-xs")
+            }
+        >
             {initials(name)}
         </span>
     );
