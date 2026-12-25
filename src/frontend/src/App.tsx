@@ -10,8 +10,10 @@ import Invite from "@/pages/auth/Invite";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
 import Consent from "@/pages/consent/Consent";
+import ConsentSettings from "@/pages/consent/ConsentSettings";
 import Team from "@/pages/org-admin/Team";
 import Stub from "@/pages/Stub";
+import Upload from "@/pages/teacher/Upload";
 
 function cabinet(role: Role, pages?: ReactNode) {
     return (
@@ -39,9 +41,18 @@ function App() {
                 </Route>
                 {cabinet("system_admin")}
                 {cabinet("org_admin", <Route path="team" element={<Team />} />)}
-                {cabinet("teacher", <Route path="upload" element={<Stub title="menu.upload" />} />)}
-                {cabinet("student")}
-                {cabinet("parent")}
+                {cabinet("teacher", <Route path="upload" element={<Upload />} />)}
+                {cabinet(
+                    "student",
+                    <Route path="settings" element={<ConsentSettings title="menu.settings" />} />
+                )}
+                {cabinet(
+                    "parent",
+                    <Route
+                        path="settings"
+                        element={<ConsentSettings title="menu.settingsConsent" />}
+                    />
+                )}
                 <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
         </AuthProvider>
