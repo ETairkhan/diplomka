@@ -13,11 +13,20 @@ import PasswordInput from "@/components/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import CardLayout from "@/layout/CardLayout";
-import { homeFor } from "@/lib/roles";
 import { inviteSchema } from "./schemas";
 import type { InviteForm } from "./schemas";
 
 const languages = ["ru", "en"];
+
+function errorKey(error: unknown): string {
+    if (error instanceof ApiError && error.status === 409) {
+        return "register.emailTaken";
+    }
+    if (error instanceof ApiError && error.status === 410) {
+        return "invite.invalid";
+    }
+    return "errors.server";
+}
 
 function Invite() {
     const { token = "" } = useParams();
@@ -38,8 +47,9 @@ function Invite() {
         defaultValues: { report_language: "ru" },
     });
 
+    // The consent page opens the cabinet by itself when there is nothing to sign.
     if (user) {
-        return <Navigate to={homeFor(user.role)} replace />;
+        return <Navigate to="/consent" replace />;
     }
 
     if (invite.isPending) {
@@ -68,8 +78,8 @@ function Invite() {
         setError("");
         try {
             await acceptInvite(token, form);
-        } catch {
-            setError("errors.server");
+        } catch (e) {
+            setError(errorKey(e));
         }
     }
 

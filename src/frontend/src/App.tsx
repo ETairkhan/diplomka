@@ -9,6 +9,7 @@ import type { Role } from "@/lib/roles";
 import Invite from "@/pages/auth/Invite";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
+import Consent from "@/pages/consent/Consent";
 import Team from "@/pages/org-admin/Team";
 import Stub from "@/pages/Stub";
 
@@ -33,6 +34,9 @@ function App() {
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
                 <Route path="/invite/:token" element={<Invite />} />
+                <Route element={<RequireAuth roles={["parent", "student"]} />}>
+                    <Route path="/consent/:studentId?" element={<Consent />} />
+                </Route>
                 {cabinet("system_admin")}
                 {cabinet("org_admin", <Route path="team" element={<Team />} />)}
                 {cabinet("teacher", <Route path="upload" element={<Stub title="menu.upload" />} />)}

@@ -61,7 +61,7 @@ test("a registered email cannot be used again", async () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Эта почта уже зарегистрирована");
 });
 
-test("an invited parent sets a password and opens the parent cabinet", async () => {
+test("an invited parent sets a password and is asked for the consent", async () => {
     renderAt("/invite/demo");
     expect(await screen.findByText(/приглашает вас как родителя/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Придумайте пароль"), {
@@ -69,7 +69,31 @@ test("an invited parent sets a password and opens the parent cabinet", async () 
     });
     fireEvent.click(screen.getByLabelText("English"));
     fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
-    expect(await screen.findByText("Кабинет родителя")).toBeInTheDocument();
+    expect(
+        await screen.findByRole("heading", { name: "Согласие на обработку записей уроков" })
+    ).toBeInTheDocument();
+});
+
+test.each([
+    [409, "Эта почта уже зарегистрирована"],
+    [410, "Ссылка-приглашение недействительна или устарела"],
+    [503, "Ошибка сервера"],
+])("a refused invitation explains the reason, status %i", async (status, message) => {
+    server.use(
+        http.post(`${API_URL}/invites/:token/accept`, () => new HttpResponse(null, { status }))
+    );
+    renderAt("/invite/demo");
+    fireEvent.change(await screen.findByLabelText("Придумайте пароль"), {
+        target: { value: "novyi2024" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+});
+
+test("a teacher who opens an invitation again goes to the cabinet", async () => {
+    await login("teacher@test.kz", "12345678");
+    renderAt("/invite/demo");
+    expect(await screen.findByText("Кабинет преподавателя")).toBeInTheDocument();
 });
 
 test("an unknown invite link shows an error", async () => {
