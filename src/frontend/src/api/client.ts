@@ -88,7 +88,7 @@ async function send(path: string, init: RequestInit): Promise<Response> {
     return fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers });
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     let response = await send(path, init);
 
     // On /auth/* a 401 means a wrong password or a dead refresh token, not an expired access token.

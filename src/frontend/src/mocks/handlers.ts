@@ -1,6 +1,8 @@
 import { http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
 import type { AcceptInviteInput, AuthSession, RegisterOrganizationInput, User } from "@/api/client";
+import { studentHandlers } from "./students";
+import { teamHandlers } from "./team";
 
 const PASSWORD = "12345678";
 const MAX_FAILED_LOGINS = 5;
@@ -43,6 +45,8 @@ function errorResponse(status: number, code: string) {
 }
 
 export const handlers = [
+    ...studentHandlers,
+    ...teamHandlers,
     http.post(`${API_URL}/auth/login`, async ({ request }) => {
         const { email, password } = (await request.json()) as { email: string; password: string };
         const failed = failedLogins.get(email) ?? 0;

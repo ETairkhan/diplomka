@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import * as client from "@/api/client";
 import type { AcceptInviteInput, RegisterOrganizationInput, User } from "@/api/client";
@@ -11,6 +12,7 @@ type Props = {
 
 export function AuthProvider({ children }: Props) {
     const { t } = useTranslation();
+    const queryClient = useQueryClient();
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
 
@@ -39,6 +41,7 @@ export function AuthProvider({ children }: Props) {
 
     async function logout() {
         await client.logout();
+        queryClient.clear();
         setUser(null);
     }
 
