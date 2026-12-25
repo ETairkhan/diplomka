@@ -13,7 +13,7 @@ function AppShell({ role }: Props) {
         <div className="min-h-screen bg-background">
             <Sidebar role={role} />
             <MobileHeader role={role} />
-            <main className="px-4 pt-6 pb-24 md:ml-60 md:p-8">
+            <main className="px-4 pt-6 pb-24 md:ml-60 md:px-6 md:py-10">
                 <Outlet />
             </main>
             <BottomNav role={role} />
