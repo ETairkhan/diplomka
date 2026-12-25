@@ -39,6 +39,13 @@ lists students with active subjects, teaching languages, and processing/training
 consent states. Organization administrators see their organization's roster;
 teachers see only students assigned to them through active enrollments.
 
+Organization administrators create subjects with `POST /api/subjects`; both
+administrators and teachers can list their organization's subjects with
+`GET /api/subjects`. Administrators assign a student, a teacher account and a
+subject with `POST /api/enrollments`, specifying `teaching_language` as `en` or
+`ru`. All three records must belong to the administrator's organization, and
+the assigned account must have the teacher role.
+
 `GET /api/students/{student_id}` returns a student profile only when the
 authenticated student owns it, the authenticated parent is linked to that
 student, or the authenticated teacher has an active enrollment for that

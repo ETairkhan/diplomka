@@ -11,6 +11,7 @@ var (
 	ErrInvitationUnavailable   = errors.New("invitation is expired or already used")
 	ErrStudentUnavailable      = errors.New("student is unavailable for invitation")
 	ErrInvitationNotResendable = errors.New("invitation cannot be resent")
+	ErrSubjectAlreadyExists    = errors.New("subject already exists in organization")
 	ErrConsentRequired         = errors.New("active processing consent is required")
 	ErrConsentNotFound         = errors.New("active consent not found")
 )
@@ -49,6 +50,34 @@ type NewStudent struct {
 	OrganizationID string
 	FullName       string
 	BirthDate      time.Time
+}
+
+type NewSubject struct {
+	OrganizationID string
+	Name           string
+}
+
+type Subject struct {
+	ID             string    `json:"id"`
+	OrganizationID string    `json:"organization_id"`
+	Name           string    `json:"name"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+type NewEnrollment struct {
+	StudentID        string
+	TeacherID        string
+	SubjectID        string
+	TeachingLanguage string
+}
+
+type Enrollment struct {
+	ID               string    `json:"id"`
+	StudentID        string    `json:"student_id"`
+	TeacherID        string    `json:"teacher_id"`
+	SubjectID        string    `json:"subject_id"`
+	TeachingLanguage string    `json:"teaching_language"`
+	StartedAt        time.Time `json:"started_at"`
 }
 
 type StudentSubject struct {

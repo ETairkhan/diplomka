@@ -69,6 +69,21 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 			status: http.StatusOK, openAPIRoute: "  /team:\n    get:",
 		},
 		{
+			method: http.MethodGet, path: "/subjects", authorization: "Bearer access-token",
+			status: http.StatusOK, openAPIRoute: "      operationId: listSubjects",
+		},
+		{
+			method: http.MethodPost, path: "/subjects",
+			body: `{"name":"Biology"}`, authorization: "Bearer access-token",
+			status: http.StatusCreated, openAPIRoute: "      operationId: createSubject",
+		},
+		{
+			method: http.MethodPost, path: "/enrollments",
+			body:          `{"student_id":"student-id","teacher_id":"teacher-id","subject_id":"subject-id","teaching_language":"en"}`,
+			authorization: "Bearer access-token", status: http.StatusCreated,
+			openAPIRoute: "      operationId: createEnrollment",
+		},
+		{
 			method: http.MethodPost, path: "/invites/invitation-id/resend",
 			authorization: "Bearer access-token", status: http.StatusCreated,
 			openAPIRoute: "  /invites/{invitation_id}/resend:\n    post:",
@@ -132,6 +147,7 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 				testHealthService{},
 				authService,
 				testStudentService{},
+				testLearningService{},
 				nil,
 				nil,
 				nil,
@@ -152,6 +168,7 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 				testHealthService{},
 				authService,
 				testStudentService{},
+				nil,
 				nil,
 				nil,
 				nil,
@@ -195,6 +212,7 @@ func TestAuthenticationResponseDoesNotExposeRefreshToken(t *testing.T) {
 		nil,
 		nil,
 		nil,
+		nil,
 		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
 		"",
 		false,
@@ -231,6 +249,7 @@ func TestInvitationTokenIsRedactedFromRequestLogs(t *testing.T) {
 		nil,
 		nil,
 		nil,
+		nil,
 		slog.New(slog.NewJSONHandler(&logOutput, nil)),
 		"",
 		false,
@@ -253,6 +272,7 @@ func TestStudentProfileHidesUnlinkedStudentAndRequiresBearerToken(t *testing.T) 
 		testHealthService{},
 		testAuthService{},
 		testStudentService{},
+		nil,
 		nil,
 		nil,
 		nil,
@@ -305,6 +325,7 @@ func TestConsentRoutes(t *testing.T) {
 				testHealthService{},
 				testAuthService{},
 				testStudentService{},
+				nil,
 				testConsentService{},
 				testConsentTextService{},
 				testLessonService{},
@@ -330,6 +351,7 @@ func TestConsentTextEndpointServesSelectedLanguageAndRole(t *testing.T) {
 		testHealthService{},
 		testAuthService{},
 		testStudentService{},
+		nil,
 		testConsentService{},
 		testConsentTextService{},
 		testLessonService{},
@@ -366,6 +388,7 @@ func TestLessonUploadRequiresProcessingConsent(t *testing.T) {
 		testHealthService{},
 		testAuthService{},
 		testStudentService{},
+		nil,
 		testConsentService{},
 		testConsentTextService{},
 		testLessonService{err: models.ErrConsentRequired},
@@ -391,6 +414,7 @@ func TestLessonRouteRegistersLessonMetadata(t *testing.T) {
 		testHealthService{},
 		testAuthService{},
 		testStudentService{},
+		nil,
 		testConsentService{},
 		testConsentTextService{},
 		testLessonService{},
@@ -486,6 +510,23 @@ func (testStudentService) CreateStudent(_ context.Context, _ string, input servi
 
 func (testStudentService) ListStudents(context.Context, string) ([]models.StudentListItem, error) {
 	return []models.StudentListItem{}, nil
+}
+
+type testLearningService struct{}
+
+func (testLearningService) CreateSubject(_ context.Context, _ string, input services.CreateSubjectInput) (models.Subject, error) {
+	return models.Subject{ID: "subject-id", OrganizationID: "organization-id", Name: input.Name}, nil
+}
+
+func (testLearningService) ListSubjects(context.Context, string) ([]models.Subject, error) {
+	return []models.Subject{}, nil
+}
+
+func (testLearningService) CreateEnrollment(_ context.Context, _ string, input services.CreateEnrollmentInput) (models.Enrollment, error) {
+	return models.Enrollment{
+		ID: "enrollment-id", StudentID: input.StudentID, TeacherID: input.TeacherID,
+		SubjectID: input.SubjectID, TeachingLanguage: input.TeachingLanguage,
+	}, nil
 }
 
 type testConsentService struct{}

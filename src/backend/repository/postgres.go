@@ -420,6 +420,87 @@ func (p *Postgres) CreateStudent(ctx context.Context, input models.NewStudent) (
 	return student, nil
 }
 
+func (p *Postgres) CreateSubject(ctx context.Context, input models.NewSubject) (models.Subject, error) {
+	var subject models.Subject
+	err := p.pool.QueryRow(ctx, `
+		INSERT INTO subjects (organization_id, name)
+		VALUES ($1, $2)
+		RETURNING id::text, organization_id::text, name, created_at
+	`, input.OrganizationID, input.Name).Scan(
+		&subject.ID,
+		&subject.OrganizationID,
+		&subject.Name,
+		&subject.CreatedAt,
+	)
+	if err != nil {
+		var postgresError *pgconn.PgError
+		if errors.As(err, &postgresError) &&
+			postgresError.Code == "23505" && postgresError.ConstraintName == "subjects_organization_name_key" {
+			return models.Subject{}, models.ErrSubjectAlreadyExists
+		}
+		return models.Subject{}, fmt.Errorf("create organization subject: %w", err)
+	}
+	return subject, nil
+}
+
+func (p *Postgres) ListSubjects(ctx context.Context, organizationID string) ([]models.Subject, error) {
+	rows, err := p.pool.Query(ctx, `
+		SELECT id::text, organization_id::text, name, created_at
+		FROM subjects
+		WHERE organization_id = $1
+		ORDER BY name, id
+	`, organizationID)
+	if err != nil {
+		return nil, fmt.Errorf("list organization subjects: %w", err)
+	}
+	defer rows.Close()
+
+	subjects := make([]models.Subject, 0)
+	for rows.Next() {
+		var subject models.Subject
+		if err := rows.Scan(&subject.ID, &subject.OrganizationID, &subject.Name, &subject.CreatedAt); err != nil {
+			return nil, fmt.Errorf("scan organization subject: %w", err)
+		}
+		subjects = append(subjects, subject)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate organization subjects: %w", err)
+	}
+	return subjects, nil
+}
+
+func (p *Postgres) CreateEnrollment(ctx context.Context, input models.NewEnrollment, organizationID string) (models.Enrollment, error) {
+	var enrollment models.Enrollment
+	err := p.pool.QueryRow(ctx, `
+		INSERT INTO enrollments (student_id, teacher_id, subject_id, teaching_language)
+		SELECT student.id, teacher.id, subject.id, $4::lang_code
+		FROM students AS student
+		JOIN users AS teacher
+		  ON teacher.id = $2 AND teacher.organization_id = student.organization_id AND teacher.is_active
+		JOIN user_roles AS teacher_role
+		  ON teacher_role.user_id = teacher.id AND teacher_role.role = 'teacher'
+		JOIN subjects AS subject
+		  ON subject.id = $3 AND subject.organization_id = student.organization_id
+		WHERE student.id = $1 AND student.organization_id = $5
+		RETURNING id::text, student_id::text, teacher_id::text,
+		          subject_id::text, teaching_language::text, started_at
+	`, input.StudentID, input.TeacherID, input.SubjectID, input.TeachingLanguage, organizationID).Scan(
+		&enrollment.ID,
+		&enrollment.StudentID,
+		&enrollment.TeacherID,
+		&enrollment.SubjectID,
+		&enrollment.TeachingLanguage,
+		&enrollment.StartedAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		return models.Enrollment{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.Enrollment{}, fmt.Errorf("create organization student enrollment: %w", err)
+	}
+	return enrollment, nil
+}
+
 func (p *Postgres) ListStudents(ctx context.Context, user models.User) ([]models.StudentListItem, error) {
 	rows, err := p.pool.Query(ctx, `
 		SELECT s.id::text, s.full_name, s.birth_date::text,

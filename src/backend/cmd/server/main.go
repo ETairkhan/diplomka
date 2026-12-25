@@ -54,6 +54,10 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("configure student access: %w", err)
 	}
+	learning, err := services.NewLearningService(auth, postgres)
+	if err != nil {
+		return fmt.Errorf("configure learning structure: %w", err)
+	}
 	consentTexts, err := services.NewConsentTextCatalog(
 		cfg.ConsentTextDir,
 		cfg.ConsentOperator,
@@ -74,7 +78,7 @@ func run(logger *slog.Logger) error {
 	server := &http.Server{
 		Addr: ":" + cfg.Port,
 		Handler: handlers.NewRouter(
-			health, auth, students, consents, consentTexts, lessons, logger, cfg.CorsOrigin, cfg.Env == "production",
+			health, auth, students, learning, consents, consentTexts, lessons, logger, cfg.CorsOrigin, cfg.Env == "production",
 		),
 		ReadHeaderTimeout: 5 * time.Second,
 	}

@@ -13,6 +13,7 @@ func NewRouter(
 	health HealthService,
 	auth AuthService,
 	students StudentService,
+	learning LearningService,
 	consents ConsentService,
 	consentTexts consentTextService,
 	lessons LessonService,
@@ -36,6 +37,10 @@ func NewRouter(
 	router.Post("/invites/{token}/accept", authHandlers.AcceptInvitation)
 	router.Post("/invites/{invitation_id}/resend", authHandlers.ResendInvitation)
 	router.Get("/team", authHandlers.ListTeam)
+	learningHandlers := newLearningHandlers(learning, logger)
+	router.Get("/subjects", learningHandlers.ListSubjects)
+	router.Post("/subjects", learningHandlers.CreateSubject)
+	router.Post("/enrollments", learningHandlers.CreateEnrollment)
 	studentHandlers := newStudentHandlers(students, logger)
 	router.Get("/students", studentHandlers.List)
 	router.Post("/students", studentHandlers.Create)

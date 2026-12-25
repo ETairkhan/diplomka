@@ -341,6 +341,100 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
+  /subjects:
+    get:
+      operationId: listSubjects
+      summary: List subjects in the authenticated user's organization
+      description: Organization administrators and teachers can see the subject names for their own organization.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Organization subjects.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Subject"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createSubject
+      summary: Create a subject in the administrator's organization
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSubjectRequest"
+      responses:
+        "201":
+          description: Subject created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subject"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: A subject with this exact name already exists in the organization.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /enrollments:
+    post:
+      operationId: createEnrollment
+      summary: Assign a teacher and subject to a student
+      description: Requires an organization administrator. The student, teacher account, and subject must all belong to the same organization; the target account must have the teacher role.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEnrollmentRequest"
+      responses:
+        "201":
+          description: Student-teacher-subject relationship created with its teaching language.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enrollment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Student, teacher or subject does not exist in the administrator's organization.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /students:
     get:
       operationId: listStudents
@@ -789,6 +883,67 @@ components:
         birth_date:
           type: string
           format: date
+    CreateSubjectRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Any non-empty subject name; it must be unique within the organization.
+    Subject:
+      type: object
+      required: [id, organization_id, name, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    CreateEnrollmentRequest:
+      type: object
+      required: [student_id, teacher_id, subject_id, teaching_language]
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        teacher_id:
+          type: string
+          format: uuid
+        subject_id:
+          type: string
+          format: uuid
+        teaching_language:
+          type: string
+          enum: [en, ru]
+    Enrollment:
+      type: object
+      required: [id, student_id, teacher_id, subject_id, teaching_language, started_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+        teacher_id:
+          type: string
+          format: uuid
+        subject_id:
+          type: string
+          format: uuid
+        teaching_language:
+          type: string
+          enum: [en, ru]
+        started_at:
+          type: string
+          format: date-time
     CreateStudentRequest:
       type: object
       required: [full_name, birth_date]
