@@ -1,14 +1,33 @@
 import { http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
-import type { Student } from "@/api/students";
+import { consentStatus } from "./consents";
 
-export const students: Student[] = [
-    { id: "1", full_name: "Айгерим Садыкова" },
-    { id: "2", full_name: "Даурен Ахметов" },
-    { id: "3", full_name: "Тимур Садыков" },
-    { id: "4", full_name: "Мадина Ержанова" },
-    { id: "5", full_name: "Арсен Беков" },
-    { id: "6", full_name: "Самал Тулегенова" },
+const english = { id: "1", name: "Английский язык", teaching_language: "en" };
+const math = { id: "2", name: "Математика", teaching_language: "ru" };
+
+export const students = [
+    { id: "1", full_name: "Айгерим Садыкова", birth_date: "2012-05-14", subjects: [english] },
+    { id: "2", full_name: "Даурен Ахметов", birth_date: "2010-11-02", subjects: [math] },
+    { id: "3", full_name: "Тимур Садыков", birth_date: "2015-02-20", subjects: [math] },
+    { id: "4", full_name: "Мадина Ержанова", birth_date: "2011-08-30", subjects: [english] },
+    { id: "5", full_name: "Арсен Беков", birth_date: "2009-06-17", subjects: [math, english] },
+    { id: "6", full_name: "Самал Тулегенова", birth_date: "2013-09-12", subjects: [english] },
 ];
 
-export const studentHandlers = [http.get(`${API_URL}/students`, () => HttpResponse.json(students))];
+// By user id. Parents and students get only these records, other roles get everyone.
+export const ownStudents = new Map([
+    ["3", ["1"]],
+    ["4", ["1", "3"]],
+]);
+
+export const studentHandlers = [
+    http.get(`${API_URL}/students`, ({ request }) => {
+        const userId = request.headers.get("Authorization")?.replace("Bearer mock-", "") ?? "";
+        const own = ownStudents.get(userId);
+        return HttpResponse.json(
+            students
+                .filter((student) => !own || own.includes(student.id))
+                .map((student) => ({ ...student, consent_status: consentStatus(student.id) }))
+        );
+    }),
+];

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { initials } from "@/lib/names";
+import { fillNames, initials } from "@/lib/names";
 
 test("two words give two letters", () => {
     expect(initials("Айгерим Садыкова")).toBe("АС");
@@ -11,4 +11,10 @@ test("one word gives one letter", () => {
 
 test("extra spaces are ignored", () => {
     expect(initials(" Алия  Нурланова Ерлановна ")).toBe("АН");
+});
+
+test("fillNames puts names into the consent text and keeps unknown marks", () => {
+    expect(fillNames("Я, {{signer}}, родитель ученика {{student}}", { signer: "Анна" })).toBe(
+        "Я, Анна, родитель ученика {{student}}"
+    );
 });
