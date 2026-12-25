@@ -44,15 +44,25 @@ authenticated student owns it, the authenticated parent is linked to that
 student, or the authenticated teacher has an active enrollment for that
 student. Other roles and unrelated students receive the same 404 response.
 
-Parents can manage linked children's processing and training consent through
-`GET` and `POST /api/students/{student_id}/consents`, and revoke an active
-consent with `DELETE /api/students/{student_id}/consents/{type}`. Every grant
-stores its text version, timestamp and granting user; revoked grants remain in
-the history. A new processing-consent grant replaces any active grant of the
-same type while preserving the previous record.
+Parents can manage a linked child's processing and training consent while the
+child is under 18; from age 18, the student can manage consent for their own
+record through `GET` and `POST /api/students/{student_id}/consents` and
+`DELETE /api/students/{student_id}/consents/{type}`. Every grant stores its
+text version, timestamp and granting user; revoked grants remain in the
+history. A new consent grant replaces any active grant of the same type while
+preserving the previous record.
 
 Teachers can register lesson metadata with `POST /api/lessons`. The endpoint
 requires an active enrollment and an active processing consent; it returns
 `403 consent_required` otherwise. Media upload and processing are not part of
 this minimal endpoint yet.
+
+`GET /api/consents/text?language=ru&role=parent` serves the approved consent
+copy from `docs/consent/site/{ru,kk,en}.json`, selecting role-specific text.
+Set `CONSENT_OPERATOR_NAME`, `CONSENT_OPERATOR_BIN`, and
+`CONSENT_CONTACT_EMAIL` in the server environment; the API substitutes these
+settings and returns `503` until all are configured. They are intentionally
+not stored in Git. Consent grants must include the language and version returned
+by this endpoint. A parent can act only for a linked student under 18; a student
+can give or withdraw consent only for their own linked record at age 18 or over.
 

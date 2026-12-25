@@ -576,7 +576,7 @@ func (p *Postgres) StudentForUser(ctx context.Context, studentID string, user mo
 	return student, nil
 }
 
-func (p *Postgres) CreateConsent(ctx context.Context, studentID string, parent models.User, consentType, textVersion string) (models.Consent, error) {
+func (p *Postgres) CreateConsent(ctx context.Context, studentID string, actor models.User, consentType, textVersion string) (models.Consent, error) {
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {
 		return models.Consent{}, fmt.Errorf("begin consent grant: %w", err)
@@ -589,15 +589,20 @@ func (p *Postgres) CreateConsent(ctx context.Context, studentID string, parent m
 	err = tx.QueryRow(ctx, `
 		SELECT s.id::text
 		FROM students AS s
-		JOIN parent_students AS ps ON ps.student_id = s.id
-		WHERE s.id = $1 AND s.organization_id = $2 AND ps.parent_id = $3
+		LEFT JOIN parent_students AS ps ON ps.student_id = s.id
+		WHERE s.id = $1
+		  AND s.organization_id = $2
+		  AND (
+		    ($3 = 'parent' AND ps.parent_id = $4 AND age(CURRENT_DATE, s.birth_date) < interval '18 years')
+		    OR ($3 = 'student' AND s.user_id = $4 AND age(CURRENT_DATE, s.birth_date) >= interval '18 years')
+		  )
 		FOR UPDATE OF s
-	`, studentID, parent.OrganizationID, parent.ID).Scan(&linkedStudentID)
+	`, studentID, actor.OrganizationID, actor.Role, actor.ID).Scan(&linkedStudentID)
 	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
 		return models.Consent{}, models.ErrNotFound
 	}
 	if err != nil {
-		return models.Consent{}, fmt.Errorf("verify parent-student consent access: %w", err)
+		return models.Consent{}, fmt.Errorf("verify consent signer access: %w", err)
 	}
 
 	if _, err := tx.Exec(ctx, `
@@ -613,7 +618,7 @@ func (p *Postgres) CreateConsent(ctx context.Context, studentID string, parent m
 		INSERT INTO consents (student_id, type, given_by, text_version)
 		VALUES ($1, $2, $3, $4)
 		RETURNING id::text, type::text, given_by::text, text_version, given_at, revoked_at
-	`, studentID, consentType, parent.ID, textVersion).Scan(
+	`, studentID, consentType, actor.ID, textVersion).Scan(
 		&consent.ID,
 		&consent.Type,
 		&consent.GivenBy,
@@ -630,21 +635,26 @@ func (p *Postgres) CreateConsent(ctx context.Context, studentID string, parent m
 	return consent, nil
 }
 
-func (p *Postgres) ListConsents(ctx context.Context, studentID string, parent models.User) ([]models.Consent, error) {
+func (p *Postgres) ListConsents(ctx context.Context, studentID string, actor models.User) ([]models.Consent, error) {
 	var linked bool
 	err := p.pool.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1
 			FROM students AS s
-			JOIN parent_students AS ps ON ps.student_id = s.id
-			WHERE s.id = $1 AND s.organization_id = $2 AND ps.parent_id = $3
+			LEFT JOIN parent_students AS ps ON ps.student_id = s.id
+			WHERE s.id = $1
+			  AND s.organization_id = $2
+			  AND (
+			    ($3 = 'parent' AND ps.parent_id = $4 AND age(CURRENT_DATE, s.birth_date) < interval '18 years')
+			    OR ($3 = 'student' AND s.user_id = $4 AND age(CURRENT_DATE, s.birth_date) >= interval '18 years')
+			  )
 		)
-	`, studentID, parent.OrganizationID, parent.ID).Scan(&linked)
+	`, studentID, actor.OrganizationID, actor.Role, actor.ID).Scan(&linked)
 	if isInvalidUUID(err) || (err == nil && !linked) {
 		return nil, models.ErrNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("verify parent-student consent access: %w", err)
+		return nil, fmt.Errorf("verify consent signer access: %w", err)
 	}
 
 	rows, err := p.pool.Query(ctx, `
@@ -679,7 +689,7 @@ func (p *Postgres) ListConsents(ctx context.Context, studentID string, parent mo
 	return consents, nil
 }
 
-func (p *Postgres) RevokeConsent(ctx context.Context, studentID string, parent models.User, consentType string) error {
+func (p *Postgres) RevokeConsent(ctx context.Context, studentID string, actor models.User, consentType string) error {
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin consent revocation: %w", err)
@@ -692,15 +702,20 @@ func (p *Postgres) RevokeConsent(ctx context.Context, studentID string, parent m
 	err = tx.QueryRow(ctx, `
 		SELECT s.id::text
 		FROM students AS s
-		JOIN parent_students AS ps ON ps.student_id = s.id
-		WHERE s.id = $1 AND s.organization_id = $2 AND ps.parent_id = $3
+		LEFT JOIN parent_students AS ps ON ps.student_id = s.id
+		WHERE s.id = $1
+		  AND s.organization_id = $2
+		  AND (
+		    ($3 = 'parent' AND ps.parent_id = $4 AND age(CURRENT_DATE, s.birth_date) < interval '18 years')
+		    OR ($3 = 'student' AND s.user_id = $4 AND age(CURRENT_DATE, s.birth_date) >= interval '18 years')
+		  )
 		FOR UPDATE OF s
-	`, studentID, parent.OrganizationID, parent.ID).Scan(&linkedStudentID)
+	`, studentID, actor.OrganizationID, actor.Role, actor.ID).Scan(&linkedStudentID)
 	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
 		return models.ErrNotFound
 	}
 	if err != nil {
-		return fmt.Errorf("verify parent-student consent access: %w", err)
+		return fmt.Errorf("verify consent signer access: %w", err)
 	}
 
 	result, err := tx.Exec(ctx, `

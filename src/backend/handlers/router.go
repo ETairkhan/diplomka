@@ -14,6 +14,7 @@ func NewRouter(
 	auth AuthService,
 	students StudentService,
 	consents ConsentService,
+	consentTexts consentTextService,
 	lessons LessonService,
 	logger *slog.Logger,
 	corsOrigin string,
@@ -44,6 +45,7 @@ func NewRouter(
 	router.Post("/students/{student_id}/consents", consentHandlers.Give)
 	router.Delete("/students/{student_id}/consents/{type}", consentHandlers.Revoke)
 	router.Post("/lessons", newLessonHandlers(lessons, logger).Create)
+	router.Get("/consents/text", newConsentTextHandlers(consentTexts, logger).Get)
 	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, logger, http.StatusNotFound, "not_found", "resource not found")
 	})

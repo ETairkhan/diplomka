@@ -21,6 +21,20 @@ func TestLoadFromEnv(t *testing.T) {
 	}
 }
 
+func TestLoadConsentSettingsFromEnv(t *testing.T) {
+	t.Setenv("CONSENT_TEXT_DIR", "consent-copy")
+	t.Setenv("CONSENT_OPERATOR_NAME", "Configured Operator")
+	t.Setenv("CONSENT_OPERATOR_BIN", "configured-bin")
+	t.Setenv("CONSENT_CONTACT_EMAIL", "consent@example.test")
+	cfg := Load()
+	if cfg.ConsentTextDir != "consent-copy" ||
+		cfg.ConsentOperator != "Configured Operator" ||
+		cfg.ConsentOperatorBIN != "configured-bin" ||
+		cfg.ConsentContactEmail != "consent@example.test" {
+		t.Fatalf("consent settings were not loaded from the environment: %+v", cfg)
+	}
+}
+
 func TestDatabaseURLEscapesCredentials(t *testing.T) {
 	cfg := Config{
 		DBHost:     "postgres",
