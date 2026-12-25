@@ -1,0 +1,141 @@
+{
+  "version": "web-1.0",
+  "language": "en",
+  "screen": {
+    "title": "Consent to the processing of lesson recordings",
+    "subtitle": {
+      "parent": "Student: {{student}}. The student is under 18, so a parent gives the consent",
+      "student": "You are 18 or over, so you give the consent yourself",
+      "teacher": "Your voice is on the recordings, so your consent is needed too"
+    },
+    "points": {
+      "parent": [
+        "The teacher uploads recordings of your child's one-to-one lessons.",
+        "The system turns speech into text and checks the answers against the study materials.",
+        "The data is stored on a server in Kazakhstan. Audio is deleted after 30 days.",
+        "Only text without names goes to an external language model.",
+        "You can withdraw the consent at any time: the data is deleted within 3 working days."
+      ],
+      "student": [
+        "The teacher uploads recordings of your one-to-one lessons.",
+        "The system turns speech into text and checks the answers against the study materials.",
+        "The data is stored on a server in Kazakhstan. Audio is deleted after 30 days.",
+        "Only text without names goes to an external language model.",
+        "You can withdraw the consent at any time: the data is deleted within 3 working days."
+      ],
+      "teacher": [
+        "You upload recordings of your one-to-one lessons.",
+        "The system turns speech into text and prepares reports. You can change any topic assessment.",
+        "The data is stored on a server in Kazakhstan. Audio is deleted after 30 days.",
+        "Only text without names goes to an external language model.",
+        "You can withdraw the consent at any time: new recordings cannot be uploaded, past lessons stay."
+      ]
+    },
+    "openFullText": "Full text of the consent",
+    "versionLabel": "Version {{version}} of {{date}}",
+    "processing": {
+      "label": {
+        "parent": "I agree to the processing of my child's lesson recordings",
+        "student": "I agree to the processing of my lesson recordings",
+        "teacher": "I agree to the processing of my lesson recordings"
+      },
+      "hint": "Required, recordings cannot be uploaded without it"
+    },
+    "training": {
+      "label": "I allow the text of the lessons without names to be used to train the model",
+      "hint": "Optional. Everything works the same without it"
+    },
+    "later": "Later",
+    "accept": "Give consent"
+  },
+  "fullText": {
+    "title": "Consent to the processing of personal data",
+    "sections": [
+      {
+        "title": "Who is responsible for the data",
+        "text": [
+          "Operator: {{operator}}, IIN/BIN: {{operatorId}}.",
+          "Contact: {{contactEmail}}."
+        ]
+      },
+      {
+        "title": "Who gives the consent",
+        "text": {
+          "parent": [
+            "I, {{signer}}, a parent or another legal guardian of the student {{student}}, give the consent on the student's behalf.",
+            "I have told the child that the lessons are recorded, and the child does not object."
+          ],
+          "student": ["I, {{signer}}, am 18 or over and give the consent for myself."],
+          "teacher": [
+            "I, {{signer}}, a teacher, give the consent for myself.",
+            "I upload recordings only of students whose consent is already in the system."
+          ]
+        }
+      },
+      {
+        "title": "What data is collected",
+        "text": [
+          "Names of the student, the parent and the teacher, and the e-mail used to sign in.",
+          "The audio recording of the lesson: the voices and everything said in the lesson. If a video is uploaded, only the sound is taken and the video is deleted.",
+          "The text of the lesson with time codes and speakers.",
+          "Results of the analysis: topics, how well they are learned, reports, the knowledge map.",
+          "Date, subject and language of the lesson.",
+          "The voice is not used to identify a person: the program only tells the teacher from the student inside one recording."
+        ]
+      },
+      {
+        "title": "Why and for how long",
+        "text": [
+          "Processing of recordings (required): recognise speech, separate the speakers, assess the topics and prepare reports. Audio is kept for 30 days. The text, reports and knowledge map are kept until the account is deleted or the consent is withdrawn.",
+          "Model training (optional): use the text of the lessons without names to fine-tune a language model. Valid while the trained model is in use or until the consent is withdrawn."
+        ]
+      },
+      {
+        "title": "Who can see the data",
+        "text": [
+          "A teacher sees the data of their own students, a parent only their own child's, a student only their own. The organization administrator sees the students of the organization. The project team has access to maintain the system.",
+          "Transfer to third parties: personal data is not transferred.",
+          "Transfer abroad: audio and names are not transferred. The text of the lesson without names is sent to a cloud language model whose server may be outside Kazakhstan.",
+          "Names are replaced with labels automatically. The program may miss a personal detail said aloud, so it is better not to mention surnames, addresses, phone numbers or the school during the lesson.",
+          "Publication in open sources: no."
+        ]
+      },
+      {
+        "title": "Decisions of the program",
+        "text": [
+          "The assessment of topics helps the teacher. The program can make mistakes, and the teacher can change any assessment."
+        ]
+      },
+      {
+        "title": "Refusing and withdrawing",
+        "text": {
+          "parent": [
+            "The consent is voluntary. Without it the lessons go on, but their recordings cannot be uploaded.",
+            "You can withdraw the consent in \"Settings and consent\" or by writing to {{contactEmail}}. The child's recordings, lesson texts and reports are deleted within 3 working days, and new recordings cannot be uploaded.",
+            "The consent to model training can be withdrawn separately. The text is removed from the training data, but a model that is already trained is not trained again."
+          ],
+          "student": [
+            "The consent is voluntary. Without it the lessons go on, but their recordings cannot be uploaded.",
+            "You can withdraw the consent in \"Settings\" or by writing to {{contactEmail}}. Your recordings, lesson texts and reports are deleted within 3 working days, and new recordings cannot be uploaded.",
+            "The consent to model training can be withdrawn separately. The text is removed from the training data, but a model that is already trained is not trained again."
+          ],
+          "teacher": [
+            "The consent is voluntary. Without it you cannot upload lesson recordings.",
+            "You can withdraw the consent in \"Settings\" or by writing to {{contactEmail}}. New recordings cannot be uploaded. Lessons that are already uploaded are not deleted: audio is kept until the end of its 30 days, texts and reports stay while the consent of the student or parent is valid.",
+            "The consent to model training can be withdrawn separately. The text is removed from the training data, but a model that is already trained is not trained again."
+          ]
+        }
+      }
+    ]
+  },
+  "withdraw": {
+    "title": "Withdraw the consent?",
+    "text": {
+      "parent": "Student: {{student}}. Recordings, lesson texts and reports will be deleted within 3 working days. New recordings cannot be uploaded.",
+      "student": "Your recordings, lesson texts and reports will be deleted within 3 working days. New recordings cannot be uploaded.",
+      "teacher": "New recordings cannot be uploaded. Lessons that are already uploaded stay: audio until the end of its 30 days, texts and reports while the consent of the student or parent is valid."
+    },
+    "cancel": "Cancel",
+    "confirm": "Withdraw consent"
+  }
+}
