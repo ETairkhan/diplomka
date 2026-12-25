@@ -1,41 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { setupServer } from "msw/node";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
-import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { API_URL, login } from "@/api/client";
-import App from "@/App";
-import { handlers } from "@/mocks/handlers";
+import { renderAt, server, signIn, startServer } from "./helpers";
 
-const server = setupServer(...handlers);
-
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => {
-    server.resetHandlers();
-    sessionStorage.clear();
-});
-afterAll(() => server.close());
-
-function renderAt(path: string) {
-    render(
-        <QueryClientProvider client={new QueryClient()}>
-            <MemoryRouter initialEntries={[path]}>
-                <App />
-            </MemoryRouter>
-        </QueryClientProvider>
-    );
-}
-
-async function signIn(email: string, password: string) {
-    fireEvent.change(await screen.findByLabelText("Электронная почта"), {
-        target: { value: email },
-    });
-    fireEvent.change(screen.getByLabelText("Пароль"), {
-        target: { value: password },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Войти" }));
-}
+startServer();
 
 test("guest is sent from a cabinet to the login page", async () => {
     renderAt("/teacher");

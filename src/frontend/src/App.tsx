@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import AuthProvider from "@/auth/AuthProvider";
 import RequireAuth from "@/auth/RequireAuth";
@@ -8,19 +9,18 @@ import type { Role } from "@/lib/roles";
 import Invite from "@/pages/auth/Invite";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
+import Team from "@/pages/org-admin/Team";
 import Stub from "@/pages/Stub";
 
-function cabinet(role: Role) {
+function cabinet(role: Role, pages?: ReactNode) {
     return (
         <Route element={<RequireAuth roles={[role]} />}>
             <Route path={homeFor(role)} element={<AppShell role={role} />}>
                 <Route index element={<Navigate to={menus[role][0].path} replace />} />
+                {pages}
                 {menus[role].map((item) => (
                     <Route key={item.path} path={item.path} element={<Stub title={item.label} />} />
                 ))}
-                {role === "teacher" && (
-                    <Route path="upload" element={<Stub title="menu.upload" />} />
-                )}
             </Route>
         </Route>
     );
@@ -34,8 +34,8 @@ function App() {
                 <Route path="/register" element={<Register />} />
                 <Route path="/invite/:token" element={<Invite />} />
                 {cabinet("system_admin")}
-                {cabinet("org_admin")}
-                {cabinet("teacher")}
+                {cabinet("org_admin", <Route path="team" element={<Team />} />)}
+                {cabinet("teacher", <Route path="upload" element={<Stub title="menu.upload" />} />)}
                 {cabinet("student")}
                 {cabinet("parent")}
                 <Route path="*" element={<Navigate to="/login" replace />} />
