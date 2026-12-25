@@ -23,20 +23,20 @@ function TeamList() {
         return <LoadState failed={team.isError} onRetry={() => team.refetch()} />;
     }
 
+    // The API returns every account of the organization, students and parents included.
+    const staff = team.data.filter((m) => m.role === "org_admin" || m.role === "teacher");
+
     return (
         <Table>
             <TableHeader>
                 <TableRow>
                     <TableHead>{t("team.teacher")}</TableHead>
-                    <TableHead className="hidden w-[23%] lg:table-cell">{t("team.role")}</TableHead>
-                    <TableHead className="hidden w-[13%] lg:table-cell">
-                        {t("team.students")}
-                    </TableHead>
+                    <TableHead className="hidden w-[36%] lg:table-cell">{t("team.role")}</TableHead>
                     <TableHead className="w-32 lg:w-[34%]">{t("team.status")}</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
-                {team.data.map((member) => (
+                {staff.map((member) => (
                     <TableRow key={member.id}>
                         <TableCell>
                             <Person
@@ -50,14 +50,9 @@ function TeamList() {
                         <TableCell className="hidden lg:table-cell">
                             {t("roles." + member.role)}
                         </TableCell>
-                        <TableCell className="hidden lg:table-cell">
-                            {member.students_count > 0
-                                ? t("team.studentsCount", { count: member.students_count })
-                                : "—"}
-                        </TableCell>
                         <TableCell>
-                            <Badge color={member.is_active ? "green" : "gray"}>
-                                {t(member.is_active ? "team.active" : "team.blocked")}
+                            <Badge color={member.status === "active" ? "green" : "gray"}>
+                                {t("team." + member.status)}
                             </Badge>
                         </TableCell>
                     </TableRow>

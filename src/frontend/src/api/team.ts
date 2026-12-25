@@ -1,14 +1,14 @@
 import { z } from "zod";
 import { request } from "./client";
+import type { InviteLink } from "./client";
 
 const teamResponse = z.array(
     z.object({
         id: z.string(),
         full_name: z.string(),
         email: z.string(),
-        role: z.enum(["org_admin", "teacher"]),
-        students_count: z.number(),
-        is_active: z.boolean(),
+        role: z.enum(["system_admin", "org_admin", "teacher", "student", "parent"]),
+        status: z.enum(["active", "inactive"]),
     })
 );
 
@@ -18,7 +18,6 @@ const invitesResponse = z.array(
         full_name: z.string(),
         email: z.string(),
         role: z.enum(["teacher", "student", "parent"]),
-        student_id: z.string().nullable(),
         status: z.enum(["pending", "accepted", "expired"]),
         expires_at: z.string(),
     })
@@ -33,4 +32,8 @@ export async function getTeam(): Promise<TeamMember[]> {
 
 export async function getInvites(): Promise<SentInvite[]> {
     return invitesResponse.parse(await request<unknown>("/invites"));
+}
+
+export async function resendInvite(id: string): Promise<InviteLink> {
+    return request<InviteLink>(`/invites/${id}/resend`, { method: "POST" });
 }
