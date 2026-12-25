@@ -14,7 +14,7 @@ import (
 
 type ConsentService interface {
 	List(context.Context, string, string) ([]models.Consent, error)
-	Give(context.Context, string, string, string, string) (models.Consent, error)
+	Give(context.Context, string, string, string, string, string) (models.Consent, error)
 	Revoke(context.Context, string, string, string) error
 }
 
@@ -24,6 +24,7 @@ type consentHandlers struct {
 }
 
 type giveConsentRequest struct {
+	Language    string `json:"language"`
 	Type        string `json:"type"`
 	TextVersion string `json:"text_version"`
 }
@@ -57,7 +58,14 @@ func (h *consentHandlers) Give(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_request", "invalid JSON request")
 		return
 	}
-	consent, err := h.service.Give(r.Context(), token, chi.URLParam(r, "student_id"), input.Type, input.TextVersion)
+	consent, err := h.service.Give(
+		r.Context(),
+		token,
+		chi.URLParam(r, "student_id"),
+		input.Language,
+		input.Type,
+		input.TextVersion,
+	)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -89,7 +97,7 @@ func (h *consentHandlers) writeError(w http.ResponseWriter, r *http.Request, err
 	case errors.Is(err, services.ErrUnauthorized):
 		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid access token required")
 	case errors.Is(err, services.ErrForbidden):
-		writeError(w, r, h.logger, http.StatusForbidden, "forbidden", "parent role required")
+		writeError(w, r, h.logger, http.StatusForbidden, "forbidden", "parent or adult student role required")
 	case errors.Is(err, services.ErrInvalidInput):
 		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_request", "invalid consent type or text version")
 	case errors.Is(err, models.ErrNotFound):

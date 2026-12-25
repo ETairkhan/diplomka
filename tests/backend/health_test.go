@@ -25,7 +25,7 @@ func (s testHealthService) Check(context.Context) error {
 func TestHealth(t *testing.T) {
 	var logOutput bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logOutput, nil))
-	handler := handlers.NewRouter(testHealthService{}, nil, nil, nil, nil, logger, "http://localhost:5173", false)
+	handler := handlers.NewRouter(testHealthService{}, nil, nil, nil, nil, nil, logger, "http://localhost:5173", false)
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)
 	rec := httptest.NewRecorder()
 
@@ -47,7 +47,7 @@ func TestHealth(t *testing.T) {
 }
 
 func TestHealthFailureUsesJSONError(t *testing.T) {
-	handler := handlers.NewRouter(testHealthService{err: errors.New("database unavailable")}, nil, nil, nil, nil, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)), "", false)
+	handler := handlers.NewRouter(testHealthService{err: errors.New("database unavailable")}, nil, nil, nil, nil, nil, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)), "", false)
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)
 	rec := httptest.NewRecorder()
 
@@ -72,7 +72,7 @@ func TestHealthFailureUsesJSONError(t *testing.T) {
 }
 
 func TestOpenAPIRoutes(t *testing.T) {
-	handler := handlers.NewRouter(testHealthService{}, nil, nil, nil, nil, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)), "", false)
+	handler := handlers.NewRouter(testHealthService{}, nil, nil, nil, nil, nil, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)), "", false)
 	for _, path := range []string{"/health", "/openapi.yaml", "/docs"} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		rec := httptest.NewRecorder()
@@ -101,6 +101,7 @@ func TestOpenAPIRoutes(t *testing.T) {
 		"/students/{student_id}/consents:",
 		"/students/{student_id}/consents/{type}:",
 		"/lessons:",
+		"/consents/text:",
 	} {
 		if !strings.Contains(rec.Body.String(), route) {
 			t.Errorf("OpenAPI document missing route %s", route)
@@ -109,7 +110,7 @@ func TestOpenAPIRoutes(t *testing.T) {
 }
 
 func TestUnknownRouteUsesJSONError(t *testing.T) {
-	handler := handlers.NewRouter(testHealthService{}, nil, nil, nil, nil, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)), "", false)
+	handler := handlers.NewRouter(testHealthService{}, nil, nil, nil, nil, nil, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)), "", false)
 	req := httptest.NewRequest(http.MethodGet, "/missing", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -120,7 +121,7 @@ func TestUnknownRouteUsesJSONError(t *testing.T) {
 }
 
 func TestMethodNotAllowedUsesJSONError(t *testing.T) {
-	handler := handlers.NewRouter(testHealthService{}, nil, nil, nil, nil, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)), "", false)
+	handler := handlers.NewRouter(testHealthService{}, nil, nil, nil, nil, nil, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)), "", false)
 	req := httptest.NewRequest(http.MethodPost, "/health", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -133,6 +134,7 @@ func TestMethodNotAllowedUsesJSONError(t *testing.T) {
 func TestCORSPreflight(t *testing.T) {
 	handler := handlers.NewRouter(
 		testHealthService{},
+		nil,
 		nil,
 		nil,
 		nil,

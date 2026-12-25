@@ -7,32 +7,40 @@ import (
 )
 
 type Config struct {
-	Env        string
-	Port       string
-	JWTSecret  string
-	CorsOrigin string
-	DBHost     string
-	DBPort     string
-	DBName     string
-	DBUser     string
-	DBPassword string
-	DBSSLMode  string
-	RedisURL   string
+	Env                 string
+	Port                string
+	JWTSecret           string
+	CorsOrigin          string
+	DBHost              string
+	DBPort              string
+	DBName              string
+	DBUser              string
+	DBPassword          string
+	DBSSLMode           string
+	RedisURL            string
+	ConsentTextDir      string
+	ConsentOperator     string
+	ConsentOperatorBIN  string
+	ConsentContactEmail string
 }
 
 func Load() Config {
 	return Config{
-		Env:        get("APP_ENV", "development"),
-		Port:       get("APP_PORT", "8080"),
-		JWTSecret:  get("JWT_SECRET", ""),
-		CorsOrigin: get("CORS_ORIGINS", "http://localhost:5173"),
-		DBHost:     get("DB_HOST", "localhost"),
-		DBPort:     get("DB_PORT", "5432"),
-		DBName:     get("DB_NAME", "knowledge_control"),
-		DBUser:     get("DB_USER", "knowledge_control"),
-		DBPassword: get("DB_PASSWORD", "change-me"),
-		DBSSLMode:  get("DB_SSLMODE", "disable"),
-		RedisURL:   get("REDIS_URL", "redis://localhost:6379/0"),
+		Env:                 get("APP_ENV", "development"),
+		Port:                get("APP_PORT", "8080"),
+		JWTSecret:           get("JWT_SECRET", ""),
+		CorsOrigin:          get("CORS_ORIGINS", "http://localhost:5173"),
+		DBHost:              get("DB_HOST", "localhost"),
+		DBPort:              get("DB_PORT", "5432"),
+		DBName:              get("DB_NAME", "knowledge_control"),
+		DBUser:              get("DB_USER", "knowledge_control"),
+		DBPassword:          get("DB_PASSWORD", "change-me"),
+		DBSSLMode:           get("DB_SSLMODE", "disable"),
+		RedisURL:            get("REDIS_URL", "redis://localhost:6379/0"),
+		ConsentTextDir:      get("CONSENT_TEXT_DIR", "../../docs/consent/site"),
+		ConsentOperator:     get("CONSENT_OPERATOR_NAME", ""),
+		ConsentOperatorBIN:  get("CONSENT_OPERATOR_BIN", ""),
+		ConsentContactEmail: get("CONSENT_CONTACT_EMAIL", ""),
 	}
 }
 

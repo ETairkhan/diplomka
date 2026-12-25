@@ -291,7 +291,8 @@ paths:
   /students/{student_id}/consents:
     get:
       operationId: listStudentConsents
-      summary: List consent history for a linked child
+      summary: List consent history for a linked student
+      description: A linked parent may access a student under 18; a student aged 18 or over may access their own record.
       security:
         - bearerAuth: []
       parameters:
@@ -313,7 +314,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: Caller does not have the parent role.
+          description: Caller is not a parent or student.
           content:
             application/json:
               schema:
@@ -326,7 +327,8 @@ paths:
           $ref: "#/components/responses/InternalError"
     post:
       operationId: giveStudentConsent
-      summary: Record processing or training consent for a linked child
+      summary: Record processing or training consent for a linked student
+      description: A parent may consent for a linked student under 18. A student aged 18 or over may consent only for their own linked record. text_version must match the current text version for the selected language.
       security:
         - bearerAuth: []
       parameters:
@@ -354,7 +356,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: Caller does not have the parent role.
+          description: Caller is not a parent or student.
           content:
             application/json:
               schema:
@@ -368,7 +370,8 @@ paths:
   /students/{student_id}/consents/{type}:
     delete:
       operationId: revokeStudentConsent
-      summary: Revoke active consent for a linked child
+      summary: Revoke active consent for a linked student
+      description: A linked parent may revoke consent for a student under 18; an adult student may revoke consent for their own record.
       security:
         - bearerAuth: []
       parameters:
@@ -392,7 +395,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: Caller does not have the parent role.
+          description: Caller is not a parent or student.
           content:
             application/json:
               schema:
@@ -437,6 +440,41 @@ paths:
           $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /consents/text:
+    get:
+      operationId: getConsentText
+      summary: Get the consent text for a language and signer role
+      description: Returns the web consent document with role-specific copy. Operator name, BIN and contact e-mail are substituted from server configuration.
+      parameters:
+        - name: language
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [ru, kk, en]
+        - name: role
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [parent, student, teacher]
+      responses:
+        "200":
+          description: The localized consent text and its version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsentText"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "503":
+          description: Consent settings are missing or unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           $ref: "#/components/responses/InternalError"
 components:
@@ -572,8 +610,11 @@ components:
           format: date
     GiveConsentRequest:
       type: object
-      required: [type, text_version]
+      required: [language, type, text_version]
       properties:
+        language:
+          type: string
+          enum: [ru, kk, en]
         type:
           type: string
           enum: [processing, training]
@@ -581,6 +622,21 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+    ConsentText:
+      type: object
+      required: [version, language, role, content]
+      properties:
+        version:
+          type: string
+        language:
+          type: string
+          enum: [ru, kk, en]
+        role:
+          type: string
+          enum: [parent, student, teacher]
+        content:
+          type: object
+          additionalProperties: true
     Consent:
       type: object
       required: [id, type, text_version, given_at]

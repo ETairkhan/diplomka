@@ -111,6 +111,7 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 				testStudentService{},
 				nil,
 				nil,
+				nil,
 				slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
 				"",
 				true,
@@ -128,6 +129,7 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 				testHealthService{},
 				authService,
 				testStudentService{},
+				nil,
 				nil,
 				nil,
 				slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
@@ -169,6 +171,7 @@ func TestAuthenticationResponseDoesNotExposeRefreshToken(t *testing.T) {
 		testStudentService{},
 		nil,
 		nil,
+		nil,
 		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
 		"",
 		false,
@@ -204,6 +207,7 @@ func TestInvitationTokenIsRedactedFromRequestLogs(t *testing.T) {
 		testStudentService{},
 		nil,
 		nil,
+		nil,
 		slog.New(slog.NewJSONHandler(&logOutput, nil)),
 		"",
 		false,
@@ -226,6 +230,7 @@ func TestStudentProfileHidesUnlinkedStudentAndRequiresBearerToken(t *testing.T) 
 		testHealthService{},
 		testAuthService{},
 		testStudentService{},
+		nil,
 		nil,
 		nil,
 		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
@@ -266,7 +271,7 @@ func TestConsentRoutes(t *testing.T) {
 		{method: http.MethodGet, path: "/students/student-id/consents", status: http.StatusOK},
 		{
 			method: http.MethodPost, path: "/students/student-id/consents",
-			body: `{"type":"processing","text_version":"v1"}`, status: http.StatusCreated,
+			body: `{"language":"ru","type":"processing","text_version":"web-1.0"}`, status: http.StatusCreated,
 		},
 		{method: http.MethodDelete, path: "/students/student-id/consents/processing", status: http.StatusNoContent},
 	}
@@ -278,6 +283,7 @@ func TestConsentRoutes(t *testing.T) {
 				testAuthService{},
 				testStudentService{},
 				testConsentService{},
+				testConsentTextService{},
 				testLessonService{},
 				slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
 				"",
@@ -296,12 +302,49 @@ func TestConsentRoutes(t *testing.T) {
 	}
 }
 
+func TestConsentTextEndpointServesSelectedLanguageAndRole(t *testing.T) {
+	handler := handlers.NewRouter(
+		testHealthService{},
+		testAuthService{},
+		testStudentService{},
+		testConsentService{},
+		testConsentTextService{},
+		testLessonService{},
+		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+		"",
+		false,
+	)
+	request := httptest.NewRequest(http.MethodGet, "/consents/text?language=kk&role=student", nil)
+	response := httptest.NewRecorder()
+
+	handler.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d: %s", response.Code, response.Body.String())
+	}
+	var body services.ConsentText
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode localized consent response: %v", err)
+	}
+	if body.Version != "kk-web-1.0" || body.Language != "kk" || body.Role != "student" {
+		t.Fatalf("unexpected localized consent response: %+v", body)
+	}
+
+	request = httptest.NewRequest(http.MethodGet, "/consents/text?language=fr&role=student", nil)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), `"code":"invalid_request"`) {
+		t.Fatalf("expected invalid language to be rejected, got %d: %s", response.Code, response.Body.String())
+	}
+}
+
 func TestLessonUploadRequiresProcessingConsent(t *testing.T) {
 	handler := handlers.NewRouter(
 		testHealthService{},
 		testAuthService{},
 		testStudentService{},
 		testConsentService{},
+		testConsentTextService{},
 		testLessonService{err: models.ErrConsentRequired},
 		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
 		"",
@@ -326,6 +369,7 @@ func TestLessonRouteRegistersLessonMetadata(t *testing.T) {
 		testAuthService{},
 		testStudentService{},
 		testConsentService{},
+		testConsentTextService{},
 		testLessonService{},
 		slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
 		"",
@@ -407,12 +451,27 @@ func (testConsentService) List(context.Context, string, string) ([]models.Consen
 	return []models.Consent{}, nil
 }
 
-func (testConsentService) Give(context.Context, string, string, string, string) (models.Consent, error) {
-	return models.Consent{ID: "consent-id", Type: "processing", TextVersion: "v1"}, nil
+func (testConsentService) Give(context.Context, string, string, string, string, string) (models.Consent, error) {
+	return models.Consent{ID: "consent-id", Type: "processing", TextVersion: "web-1.0"}, nil
 }
 
 func (testConsentService) Revoke(context.Context, string, string, string) error {
 	return nil
+}
+
+type testConsentTextService struct{}
+
+func (testConsentTextService) Get(language, role string) (services.ConsentText, error) {
+	if language != "ru" && language != "kk" && language != "en" {
+		return services.ConsentText{}, services.ErrInvalidConsentTextRequest
+	}
+	if role != "parent" && role != "student" && role != "teacher" {
+		return services.ConsentText{}, services.ErrInvalidConsentTextRequest
+	}
+	return services.ConsentText{
+		Version: language + "-web-1.0", Language: language, Role: role,
+		Content: map[string]any{"screen": map[string]any{"title": "Consent"}},
+	}, nil
 }
 
 type testLessonService struct {
