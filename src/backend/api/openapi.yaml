@@ -170,7 +170,52 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
+  /team:
+    get:
+      operationId: listOrganizationTeam
+      summary: List organization members and their account status
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Team members in the authenticated administrator's organization.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeamMember"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /invites:
+    get:
+      operationId: listOrganizationInvitations
+      summary: List organization invitations and their status
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Invitations for the authenticated administrator's organization.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InvitationSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       operationId: createInvitation
       summary: Create a seven-day invitation for an organization member
@@ -196,6 +241,43 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /invites/{invitation_id}/resend:
+    post:
+      operationId: resendOrganizationInvitation
+      summary: Issue a fresh invitation link and expire the previous one
+      description: Requires an organization administrator. Accepted invitations cannot be resent. The new one-time link is returned; email delivery is not performed by this API.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: invitation_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "201":
+          description: New invitation link with a renewed seven-day expiration.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationLink"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Invitation was already accepted and cannot be resent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
@@ -255,6 +337,58 @@ paths:
           $ref: "#/components/responses/Conflict"
         "410":
           $ref: "#/components/responses/InvitationUnavailable"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /students:
+    get:
+      operationId: listStudents
+      summary: List students visible to the organization administrator or teacher
+      description: Organization administrators see all students in their organization; teachers see only students with their own active enrollment. Subjects, teaching languages, and current consent statuses are included.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Authorized student roster.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StudentListItem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createStudent
+      summary: Create a student profile in the administrator's organization
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStudentRequest"
+      responses:
+        "201":
+          description: Student profile created and ready to be invited.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
@@ -522,14 +656,61 @@ components:
           description: Required for student and parent invitations; links the invite to a student in the administrator's organization.
     InvitationLink:
       type: object
-      required: [invite_url, expires_at]
+      required: [id, invite_url, expires_at]
       properties:
+        id:
+          type: string
+          format: uuid
         invite_url:
           type: string
           description: Relative frontend URL containing the one-time invitation token.
         expires_at:
           type: string
           format: date-time
+    InvitationSummary:
+      type: object
+      required: [id, email, full_name, role, status, expires_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+        role:
+          type: string
+          enum: [teacher, student, parent]
+        student_id:
+          type: string
+          format: uuid
+        student_name:
+          type: string
+        status:
+          type: string
+          enum: [pending, expired, accepted]
+        expires_at:
+          type: string
+          format: date-time
+    TeamMember:
+      type: object
+      required: [id, email, full_name, role, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+        role:
+          type: string
+          enum: [system_admin, org_admin, teacher, student, parent]
+        status:
+          type: string
+          enum: [active, inactive]
     InvitationInfo:
       type: object
       required: [email, role, org_name, inviter_name]
@@ -570,6 +751,51 @@ components:
         birth_date:
           type: string
           format: date
+    CreateStudentRequest:
+      type: object
+      required: [full_name, birth_date]
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        birth_date:
+          type: string
+          format: date
+    StudentListItem:
+      allOf:
+        - $ref: "#/components/schemas/StudentProfile"
+        - type: object
+          required: [subjects, consent_status]
+          properties:
+            subjects:
+              type: array
+              items:
+                $ref: "#/components/schemas/StudentSubject"
+            consent_status:
+              $ref: "#/components/schemas/StudentConsentStatus"
+    StudentSubject:
+      type: object
+      required: [id, name, teaching_language]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        teaching_language:
+          type: string
+          enum: [en, ru]
+    StudentConsentStatus:
+      type: object
+      required: [processing, training]
+      properties:
+        processing:
+          type: string
+          enum: [given, revoked, missing]
+        training:
+          type: string
+          enum: [given, revoked, missing]
     GiveConsentRequest:
       type: object
       required: [type, text_version]

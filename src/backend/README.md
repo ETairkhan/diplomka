@@ -28,6 +28,16 @@ Tokens are stored as SHA-256 hashes and accepted invitations cannot be reused.
 Student invitations must reference an unlinked student in the administrator's
 organization. Parent invitations require a student ID, and acceptance creates
 the parent-student relationship in the same transaction as the account.
+Organization administrators can review invitation states with `GET /api/invites`,
+list team accounts with `GET /api/team`, and renew an unaccepted invitation with
+`POST /api/invites/{invitation_id}/resend`. Resending invalidates the previous
+link and returns a fresh link; this API does not send email.
+
+Administrators create student profiles with `POST /api/students`. The profile
+can then be referenced by student and parent invitations. `GET /api/students`
+lists students with active subjects, teaching languages, and processing/training
+consent states. Organization administrators see their organization's roster;
+teachers see only students assigned to them through active enrollments.
 
 `GET /api/students/{student_id}` returns a student profile only when the
 authenticated student owns it, the authenticated parent is linked to that

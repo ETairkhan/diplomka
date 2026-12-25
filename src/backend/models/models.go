@@ -6,12 +6,13 @@ import (
 )
 
 var (
-	ErrNotFound              = errors.New("record not found")
-	ErrEmailAlreadyUsed      = errors.New("email already registered")
-	ErrInvitationUnavailable = errors.New("invitation is expired or already used")
-	ErrStudentUnavailable    = errors.New("student is unavailable for invitation")
-	ErrConsentRequired       = errors.New("active processing consent is required")
-	ErrConsentNotFound       = errors.New("active consent not found")
+	ErrNotFound                = errors.New("record not found")
+	ErrEmailAlreadyUsed        = errors.New("email already registered")
+	ErrInvitationUnavailable   = errors.New("invitation is expired or already used")
+	ErrStudentUnavailable      = errors.New("student is unavailable for invitation")
+	ErrInvitationNotResendable = errors.New("invitation cannot be resent")
+	ErrConsentRequired         = errors.New("active processing consent is required")
+	ErrConsentNotFound         = errors.New("active consent not found")
 )
 
 type User struct {
@@ -42,6 +43,50 @@ type NewInvitation struct {
 	TokenHash      string
 	CreatedBy      string
 	ExpiresAt      time.Time
+}
+
+type NewStudent struct {
+	OrganizationID string
+	FullName       string
+	BirthDate      time.Time
+}
+
+type StudentSubject struct {
+	ID               string `json:"id"`
+	Name             string `json:"name"`
+	TeachingLanguage string `json:"teaching_language"`
+}
+
+type StudentConsentStatus struct {
+	Processing string `json:"processing"`
+	Training   string `json:"training"`
+}
+
+type StudentListItem struct {
+	ID            string               `json:"id"`
+	FullName      string               `json:"full_name"`
+	BirthDate     string               `json:"birth_date"`
+	Subjects      []StudentSubject     `json:"subjects"`
+	ConsentStatus StudentConsentStatus `json:"consent_status"`
+}
+
+type TeamMember struct {
+	ID       string `json:"id"`
+	Email    string `json:"email"`
+	FullName string `json:"full_name"`
+	Role     string `json:"role"`
+	Status   string `json:"status"`
+}
+
+type InvitationSummary struct {
+	ID          string    `json:"id"`
+	Email       string    `json:"email"`
+	FullName    string    `json:"full_name"`
+	Role        string    `json:"role"`
+	StudentID   *string   `json:"student_id,omitempty"`
+	StudentName *string   `json:"student_name,omitempty"`
+	Status      string    `json:"status"`
+	ExpiresAt   time.Time `json:"expires_at"`
 }
 
 type InvitationInfo struct {

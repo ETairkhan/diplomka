@@ -29,6 +29,9 @@ type AuthService interface {
 	CreateInvitation(context.Context, string, services.CreateInvitationInput) (services.InvitationLink, error)
 	GetInvitation(context.Context, string) (models.InvitationInfo, error)
 	AcceptInvitation(context.Context, string, services.AcceptInvitationInput) (services.AuthSession, error)
+	ListTeam(context.Context, string) ([]models.TeamMember, error)
+	ListInvitations(context.Context, string) ([]models.InvitationSummary, error)
+	ResendInvitation(context.Context, string, string) (services.InvitationLink, error)
 }
 
 type authHandlers struct {
@@ -146,6 +149,48 @@ func (h *authHandlers) CreateInvitation(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, r, h.logger, http.StatusCreated, invitation)
 }
 
+func (h *authHandlers) ListTeam(w http.ResponseWriter, r *http.Request) {
+	token, ok := bearerToken(r)
+	if !ok {
+		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid bearer token required")
+		return
+	}
+	members, err := h.service.ListTeam(r.Context(), token)
+	if err != nil {
+		h.writeServiceError(w, r, err)
+		return
+	}
+	writeJSON(w, r, h.logger, http.StatusOK, members)
+}
+
+func (h *authHandlers) ListInvitations(w http.ResponseWriter, r *http.Request) {
+	token, ok := bearerToken(r)
+	if !ok {
+		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid bearer token required")
+		return
+	}
+	invitations, err := h.service.ListInvitations(r.Context(), token)
+	if err != nil {
+		h.writeServiceError(w, r, err)
+		return
+	}
+	writeJSON(w, r, h.logger, http.StatusOK, invitations)
+}
+
+func (h *authHandlers) ResendInvitation(w http.ResponseWriter, r *http.Request) {
+	token, ok := bearerToken(r)
+	if !ok {
+		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid bearer token required")
+		return
+	}
+	invitation, err := h.service.ResendInvitation(r.Context(), token, chi.URLParam(r, "invitation_id"))
+	if err != nil {
+		h.writeServiceError(w, r, err)
+		return
+	}
+	writeJSON(w, r, h.logger, http.StatusCreated, invitation)
+}
+
 func (h *authHandlers) GetInvitation(w http.ResponseWriter, r *http.Request) {
 	invitation, err := h.service.GetInvitation(r.Context(), chi.URLParam(r, "token"))
 	if err != nil {
@@ -180,6 +225,10 @@ func (h *authHandlers) writeServiceError(w http.ResponseWriter, r *http.Request,
 		writeError(w, r, h.logger, http.StatusConflict, "email_already_registered", "email is already registered")
 	case errors.Is(err, services.ErrInvitationUnavailable):
 		writeError(w, r, h.logger, http.StatusGone, "invitation_unavailable", "invitation is expired or already used")
+	case errors.Is(err, services.ErrInvitationNotResendable):
+		writeError(w, r, h.logger, http.StatusConflict, "invitation_not_resendable", "accepted invitation cannot be resent")
+	case errors.Is(err, models.ErrNotFound):
+		writeError(w, r, h.logger, http.StatusNotFound, "not_found", "invitation not found")
 	case errors.Is(err, services.ErrInvalidCredentials):
 		writeError(w, r, h.logger, http.StatusUnauthorized, "invalid_credentials", "email or password is incorrect")
 	case errors.Is(err, services.ErrLoginLocked):

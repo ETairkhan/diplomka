@@ -26,15 +26,16 @@ const (
 )
 
 var (
-	ErrInvalidInput          = errors.New("invalid request")
-	ErrEmailAlreadyExists    = errors.New("email already registered")
-	ErrInvalidCredentials    = errors.New("invalid email or password")
-	ErrLoginLocked           = errors.New("login temporarily locked")
-	ErrInvalidRefreshToken   = errors.New("invalid refresh token")
-	ErrUnauthorized          = errors.New("unauthorized")
-	ErrForbidden             = errors.New("forbidden")
-	ErrInvitationUnavailable = models.ErrInvitationUnavailable
-	ErrAuthDependency        = errors.New("authentication dependency unavailable")
+	ErrInvalidInput            = errors.New("invalid request")
+	ErrEmailAlreadyExists      = errors.New("email already registered")
+	ErrInvalidCredentials      = errors.New("invalid email or password")
+	ErrLoginLocked             = errors.New("login temporarily locked")
+	ErrInvalidRefreshToken     = errors.New("invalid refresh token")
+	ErrUnauthorized            = errors.New("unauthorized")
+	ErrForbidden               = errors.New("forbidden")
+	ErrInvitationUnavailable   = models.ErrInvitationUnavailable
+	ErrInvitationNotResendable = models.ErrInvitationNotResendable
+	ErrAuthDependency          = errors.New("authentication dependency unavailable")
 )
 
 type RegisterOrgInput struct {
@@ -58,6 +59,7 @@ type AcceptInvitationInput struct {
 }
 
 type InvitationLink struct {
+	ID        string    `json:"id"`
 	InviteURL string    `json:"invite_url"`
 	ExpiresAt time.Time `json:"expires_at"`
 }
@@ -72,7 +74,10 @@ type AuthUserRepository interface {
 	CreateOrganizationUser(context.Context, models.NewOrganizationUser) (models.User, error)
 	UserByEmail(context.Context, string) (models.User, error)
 	UserByID(context.Context, string) (models.User, error)
-	CreateInvitation(context.Context, models.NewInvitation) error
+	CreateInvitation(context.Context, models.NewInvitation) (string, error)
+	ListTeam(context.Context, string) ([]models.TeamMember, error)
+	ListInvitations(context.Context, string) ([]models.InvitationSummary, error)
+	ResendInvitation(context.Context, string, string, string, time.Time) error
 	InvitationByToken(context.Context, string) (models.InvitationInfo, error)
 	AcceptInvitation(context.Context, models.AcceptInvitation) (models.User, error)
 }
@@ -263,12 +268,9 @@ func (s *AuthService) Me(ctx context.Context, accessToken string) (models.User, 
 }
 
 func (s *AuthService) CreateInvitation(ctx context.Context, accessToken string, input CreateInvitationInput) (InvitationLink, error) {
-	admin, err := s.Me(ctx, accessToken)
+	admin, err := s.organizationAdmin(ctx, accessToken)
 	if err != nil {
 		return InvitationLink{}, err
-	}
-	if admin.Role != "org_admin" {
-		return InvitationLink{}, ErrForbidden
 	}
 
 	email, err := normalizeEmail(input.Email)
@@ -294,7 +296,7 @@ func (s *AuthService) CreateInvitation(ctx context.Context, accessToken string, 
 		return InvitationLink{}, fmt.Errorf("generate invitation token: %w", err)
 	}
 	expiresAt := s.now().Add(InvitationLifetime)
-	err = s.users.CreateInvitation(ctx, models.NewInvitation{
+	invitationID, err := s.users.CreateInvitation(ctx, models.NewInvitation{
 		OrganizationID: admin.OrganizationID,
 		Email:          email,
 		FullName:       input.FullName,
@@ -312,9 +314,72 @@ func (s *AuthService) CreateInvitation(ctx context.Context, accessToken string, 
 	}
 
 	return InvitationLink{
+		ID:        invitationID,
 		InviteURL: "/invite/" + url.PathEscape(token),
 		ExpiresAt: expiresAt,
 	}, nil
+}
+
+func (s *AuthService) ListTeam(ctx context.Context, accessToken string) ([]models.TeamMember, error) {
+	admin, err := s.organizationAdmin(ctx, accessToken)
+	if err != nil {
+		return nil, err
+	}
+	members, err := s.users.ListTeam(ctx, admin.OrganizationID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: list organization team: %v", ErrAuthDependency, err)
+	}
+	return members, nil
+}
+
+func (s *AuthService) ListInvitations(ctx context.Context, accessToken string) ([]models.InvitationSummary, error) {
+	admin, err := s.organizationAdmin(ctx, accessToken)
+	if err != nil {
+		return nil, err
+	}
+	invitations, err := s.users.ListInvitations(ctx, admin.OrganizationID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: list organization invitations: %v", ErrAuthDependency, err)
+	}
+	return invitations, nil
+}
+
+func (s *AuthService) ResendInvitation(ctx context.Context, accessToken, invitationID string) (InvitationLink, error) {
+	admin, err := s.organizationAdmin(ctx, accessToken)
+	if err != nil {
+		return InvitationLink{}, err
+	}
+	invitationID = strings.TrimSpace(invitationID)
+	if invitationID == "" {
+		return InvitationLink{}, ErrInvalidInput
+	}
+	token, err := newRefreshToken()
+	if err != nil {
+		return InvitationLink{}, fmt.Errorf("generate invitation token: %w", err)
+	}
+	expiresAt := s.now().Add(InvitationLifetime)
+	if err := s.users.ResendInvitation(ctx, invitationID, admin.OrganizationID, hashRefreshToken(token), expiresAt); err != nil {
+		if errors.Is(err, models.ErrNotFound) || errors.Is(err, models.ErrInvitationNotResendable) {
+			return InvitationLink{}, err
+		}
+		return InvitationLink{}, fmt.Errorf("%w: resend invitation: %v", ErrAuthDependency, err)
+	}
+	return InvitationLink{
+		ID:        invitationID,
+		InviteURL: "/invite/" + url.PathEscape(token),
+		ExpiresAt: expiresAt,
+	}, nil
+}
+
+func (s *AuthService) organizationAdmin(ctx context.Context, accessToken string) (models.User, error) {
+	admin, err := s.Me(ctx, accessToken)
+	if err != nil {
+		return models.User{}, err
+	}
+	if admin.Role != "org_admin" {
+		return models.User{}, ErrForbidden
+	}
+	return admin, nil
 }
 
 func (s *AuthService) GetInvitation(ctx context.Context, token string) (models.InvitationInfo, error) {

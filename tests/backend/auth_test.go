@@ -58,7 +58,30 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 			body:          `{"email":"teacher@example.com","full_name":"Teacher","role":"teacher"}`,
 			authorization: "Bearer access-token",
 			status:        http.StatusCreated,
-			openAPIRoute:  "  /invites:\n    post:",
+			openAPIRoute:  "      operationId: createInvitation",
+		},
+		{
+			method: http.MethodGet, path: "/invites", authorization: "Bearer access-token",
+			status: http.StatusOK, openAPIRoute: "  /invites:\n    get:",
+		},
+		{
+			method: http.MethodGet, path: "/team", authorization: "Bearer access-token",
+			status: http.StatusOK, openAPIRoute: "  /team:\n    get:",
+		},
+		{
+			method: http.MethodPost, path: "/invites/invitation-id/resend",
+			authorization: "Bearer access-token", status: http.StatusCreated,
+			openAPIRoute: "  /invites/{invitation_id}/resend:\n    post:",
+		},
+		{
+			method: http.MethodGet, path: "/students", authorization: "Bearer access-token",
+			status: http.StatusOK, openAPIRoute: "  /students:\n    get:",
+		},
+		{
+			method: http.MethodPost, path: "/students",
+			body:          `{"full_name":"Student","birth_date":"2010-01-01"}`,
+			authorization: "Bearer access-token", status: http.StatusCreated,
+			openAPIRoute: "      operationId: createStudent",
 		},
 		{
 			method: http.MethodGet, path: "/invites/invitation-token",
@@ -371,7 +394,19 @@ func (testAuthService) Me(context.Context, string) (models.User, error) {
 }
 
 func (testAuthService) CreateInvitation(context.Context, string, services.CreateInvitationInput) (services.InvitationLink, error) {
-	return services.InvitationLink{InviteURL: "/invite/example-token", ExpiresAt: time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)}, nil
+	return services.InvitationLink{ID: "invitation-id", InviteURL: "/invite/example-token", ExpiresAt: time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)}, nil
+}
+
+func (testAuthService) ListTeam(context.Context, string) ([]models.TeamMember, error) {
+	return []models.TeamMember{}, nil
+}
+
+func (testAuthService) ListInvitations(context.Context, string) ([]models.InvitationSummary, error) {
+	return []models.InvitationSummary{}, nil
+}
+
+func (testAuthService) ResendInvitation(context.Context, string, string) (services.InvitationLink, error) {
+	return services.InvitationLink{ID: "invitation-id", InviteURL: "/invite/new-token"}, nil
 }
 
 func (s testAuthService) GetInvitation(context.Context, string) (models.InvitationInfo, error) {
@@ -399,6 +434,14 @@ func (testStudentService) GetStudent(_ context.Context, _, studentID string) (mo
 	return models.StudentProfile{
 		ID: "student-id", FullName: "Student", BirthDate: "2010-01-01",
 	}, nil
+}
+
+func (testStudentService) CreateStudent(_ context.Context, _ string, input services.CreateStudentInput) (models.StudentProfile, error) {
+	return models.StudentProfile{ID: "new-student", FullName: input.FullName, BirthDate: input.BirthDate}, nil
+}
+
+func (testStudentService) ListStudents(context.Context, string) ([]models.StudentListItem, error) {
+	return []models.StudentListItem{}, nil
 }
 
 type testConsentService struct{}

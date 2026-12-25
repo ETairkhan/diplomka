@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"knowledge-control/backend/config"
 	"knowledge-control/backend/models"
@@ -114,10 +115,10 @@ func (p *Postgres) UserByID(ctx context.Context, id string) (models.User, error)
 	return user, nil
 }
 
-func (p *Postgres) CreateInvitation(ctx context.Context, input models.NewInvitation) error {
+func (p *Postgres) CreateInvitation(ctx context.Context, input models.NewInvitation) (string, error) {
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("begin invitation creation: %w", err)
+		return "", fmt.Errorf("begin invitation creation: %w", err)
 	}
 	defer func() {
 		_ = tx.Rollback(ctx)
@@ -133,31 +134,145 @@ func (p *Postgres) CreateInvitation(ctx context.Context, input models.NewInvitat
 			FOR UPDATE
 		`, input.StudentID, input.OrganizationID).Scan(&studentName, &userID)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && input.Role == "student" && userID != nil) {
-			return models.ErrStudentUnavailable
+			return "", models.ErrStudentUnavailable
 		}
 		if err != nil {
-			return fmt.Errorf("find invited student: %w", err)
+			return "", fmt.Errorf("find invited student: %w", err)
 		}
 		if input.Role == "student" {
 			input.FullName = studentName
 		}
 	} else if input.Role == "student" {
-		return models.ErrStudentUnavailable
+		return "", models.ErrStudentUnavailable
 	}
 
-	_, err = tx.Exec(ctx, `
+	var invitationID string
+	err = tx.QueryRow(ctx, `
 		INSERT INTO invitations (
 			organization_id, "for", student_id, token_hash, expires_at,
 			created_by, email, full_name
 		)
 		VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, $6, $7, $8)
+		RETURNING id::text
 	`, input.OrganizationID, input.Role, input.StudentID, input.TokenHash,
-		input.ExpiresAt, input.CreatedBy, input.Email, input.FullName)
+		input.ExpiresAt, input.CreatedBy, input.Email, input.FullName).Scan(&invitationID)
 	if err != nil {
-		return fmt.Errorf("insert invitation: %w", err)
+		return "", fmt.Errorf("insert invitation: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit invitation creation: %w", err)
+		return "", fmt.Errorf("commit invitation creation: %w", err)
+	}
+	return invitationID, nil
+}
+
+func (p *Postgres) ListTeam(ctx context.Context, organizationID string) ([]models.TeamMember, error) {
+	rows, err := p.pool.Query(ctx, `
+		SELECT u.id::text, u.email, u.full_name, r.role::text,
+		       CASE WHEN u.is_active THEN 'active' ELSE 'inactive' END
+		FROM users AS u
+		JOIN user_roles AS r ON r.user_id = u.id
+		WHERE u.organization_id = $1
+		ORDER BY r.role, u.full_name, u.id
+	`, organizationID)
+	if err != nil {
+		return nil, fmt.Errorf("list organization team: %w", err)
+	}
+	defer rows.Close()
+
+	members := make([]models.TeamMember, 0)
+	for rows.Next() {
+		var member models.TeamMember
+		if err := rows.Scan(&member.ID, &member.Email, &member.FullName, &member.Role, &member.Status); err != nil {
+			return nil, fmt.Errorf("scan organization team member: %w", err)
+		}
+		members = append(members, member)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate organization team: %w", err)
+	}
+	return members, nil
+}
+
+func (p *Postgres) ListInvitations(ctx context.Context, organizationID string) ([]models.InvitationSummary, error) {
+	rows, err := p.pool.Query(ctx, `
+		SELECT i.id::text, COALESCE(i.email, ''), COALESCE(i.full_name, ''),
+		       i."for"::text, i.student_id::text, student.full_name,
+		       CASE
+		         WHEN i.accepted_by IS NOT NULL THEN 'accepted'
+		         WHEN i.expires_at <= now() THEN 'expired'
+		         ELSE 'pending'
+		       END,
+		       i.expires_at
+		FROM invitations AS i
+		LEFT JOIN students AS student ON student.id = i.student_id
+		WHERE i.organization_id = $1
+		  AND i.email IS NOT NULL
+		  AND i.full_name IS NOT NULL
+		ORDER BY i.expires_at DESC, i.id
+	`, organizationID)
+	if err != nil {
+		return nil, fmt.Errorf("list organization invitations: %w", err)
+	}
+	defer rows.Close()
+
+	invitations := make([]models.InvitationSummary, 0)
+	for rows.Next() {
+		var invitation models.InvitationSummary
+		if err := rows.Scan(
+			&invitation.ID,
+			&invitation.Email,
+			&invitation.FullName,
+			&invitation.Role,
+			&invitation.StudentID,
+			&invitation.StudentName,
+			&invitation.Status,
+			&invitation.ExpiresAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan organization invitation: %w", err)
+		}
+		invitations = append(invitations, invitation)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate organization invitations: %w", err)
+	}
+	return invitations, nil
+}
+
+func (p *Postgres) ResendInvitation(ctx context.Context, invitationID, organizationID, tokenHash string, expiresAt time.Time) error {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin invitation resend: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	var accepted bool
+	err = tx.QueryRow(ctx, `
+		SELECT accepted_by IS NOT NULL
+		FROM invitations
+		WHERE id = $1 AND organization_id = $2
+		  AND email IS NOT NULL AND full_name IS NOT NULL
+		FOR UPDATE
+	`, invitationID, organizationID).Scan(&accepted)
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		return models.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("find invitation to resend: %w", err)
+	}
+	if accepted {
+		return models.ErrInvitationNotResendable
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE invitations
+		SET token_hash = $1, expires_at = $2
+		WHERE id = $3 AND organization_id = $4 AND accepted_by IS NULL
+	`, tokenHash, expiresAt, invitationID, organizationID); err != nil {
+		return fmt.Errorf("refresh invitation token: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit invitation resend: %w", err)
 	}
 	return nil
 }
@@ -286,6 +401,131 @@ func (p *Postgres) AcceptInvitation(ctx context.Context, input models.AcceptInvi
 	user.Role = invitation.Role
 	user.IsActive = true
 	return user, nil
+}
+
+func (p *Postgres) CreateStudent(ctx context.Context, input models.NewStudent) (models.StudentProfile, error) {
+	var student models.StudentProfile
+	err := p.pool.QueryRow(ctx, `
+		INSERT INTO students (organization_id, full_name, birth_date)
+		VALUES ($1, $2, $3)
+		RETURNING id::text, full_name, birth_date::text
+	`, input.OrganizationID, input.FullName, input.BirthDate).Scan(
+		&student.ID,
+		&student.FullName,
+		&student.BirthDate,
+	)
+	if err != nil {
+		return models.StudentProfile{}, fmt.Errorf("create student profile: %w", err)
+	}
+	return student, nil
+}
+
+func (p *Postgres) ListStudents(ctx context.Context, user models.User) ([]models.StudentListItem, error) {
+	rows, err := p.pool.Query(ctx, `
+		SELECT s.id::text, s.full_name, s.birth_date::text,
+		       COALESCE(e.subject_id::text, ''), COALESCE(subject.name, ''),
+		       COALESCE(e.teaching_language::text, ''),
+		       CASE
+		         WHEN EXISTS (
+		           SELECT 1 FROM consents c
+		           WHERE c.student_id = s.id AND c.type = 'processing' AND c.revoked_at IS NULL
+		         ) THEN 'given'
+		         WHEN EXISTS (
+		           SELECT 1 FROM consents c
+		           WHERE c.student_id = s.id AND c.type = 'processing'
+		         ) THEN 'revoked'
+		         ELSE 'missing'
+		       END,
+		       CASE
+		         WHEN EXISTS (
+		           SELECT 1 FROM consents c
+		           WHERE c.student_id = s.id AND c.type = 'training' AND c.revoked_at IS NULL
+		         ) THEN 'given'
+		         WHEN EXISTS (
+		           SELECT 1 FROM consents c
+		           WHERE c.student_id = s.id AND c.type = 'training'
+		         ) THEN 'revoked'
+		         ELSE 'missing'
+		       END
+		FROM students AS s
+		LEFT JOIN enrollments AS e
+		  ON e.student_id = s.id AND e.ended_at IS NULL
+		  AND ($2 <> 'teacher' OR e.teacher_id = $3)
+		  AND EXISTS (
+		    SELECT 1 FROM subjects AS enrolled_subject
+		    WHERE enrolled_subject.id = e.subject_id
+		      AND enrolled_subject.organization_id = s.organization_id
+		  )
+		LEFT JOIN subjects AS subject
+		  ON subject.id = e.subject_id AND subject.organization_id = s.organization_id
+		WHERE s.organization_id = $1
+		  AND (
+		    $2 <> 'teacher'
+		    OR EXISTS (
+		      SELECT 1 FROM enrollments AS own
+		      JOIN subjects AS own_subject ON own_subject.id = own.subject_id
+		      WHERE own.student_id = s.id AND own.teacher_id = $3 AND own.ended_at IS NULL
+		        AND own_subject.organization_id = s.organization_id
+		    )
+		  )
+		ORDER BY s.full_name, s.id, subject.name
+	`, user.OrganizationID, user.Role, user.ID)
+	if err != nil {
+		return nil, fmt.Errorf("query authorized student list: %w", err)
+	}
+	defer rows.Close()
+
+	students := make([]models.StudentListItem, 0)
+	studentIndexes := make(map[string]int)
+	subjectsSeen := make(map[string]map[string]struct{})
+	for rows.Next() {
+		var studentID, fullName, birthDate string
+		var subjectID, subjectName, teachingLanguage string
+		var processingConsent, trainingConsent string
+		if err := rows.Scan(
+			&studentID,
+			&fullName,
+			&birthDate,
+			&subjectID,
+			&subjectName,
+			&teachingLanguage,
+			&processingConsent,
+			&trainingConsent,
+		); err != nil {
+			return nil, fmt.Errorf("scan authorized student: %w", err)
+		}
+		index, exists := studentIndexes[studentID]
+		if !exists {
+			index = len(students)
+			studentIndexes[studentID] = index
+			subjectsSeen[studentID] = make(map[string]struct{})
+			students = append(students, models.StudentListItem{
+				ID:        studentID,
+				FullName:  fullName,
+				BirthDate: birthDate,
+				Subjects:  make([]models.StudentSubject, 0),
+				ConsentStatus: models.StudentConsentStatus{
+					Processing: processingConsent,
+					Training:   trainingConsent,
+				},
+			})
+		}
+		if subjectID != "" {
+			key := subjectID + ":" + teachingLanguage
+			if _, seen := subjectsSeen[studentID][key]; !seen {
+				subjectsSeen[studentID][key] = struct{}{}
+				students[index].Subjects = append(students[index].Subjects, models.StudentSubject{
+					ID:               subjectID,
+					Name:             subjectName,
+					TeachingLanguage: teachingLanguage,
+				})
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate authorized student list: %w", err)
+	}
+	return students, nil
 }
 
 func (p *Postgres) StudentForUser(ctx context.Context, studentID string, user models.User) (models.StudentProfile, error) {
