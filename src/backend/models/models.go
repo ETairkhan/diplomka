@@ -12,6 +12,7 @@ var (
 	ErrStudentUnavailable      = errors.New("student is unavailable for invitation")
 	ErrInvitationNotResendable = errors.New("invitation cannot be resent")
 	ErrSubjectAlreadyExists    = errors.New("subject already exists in organization")
+	ErrTopicNotConfirmable     = errors.New("topic cannot be confirmed")
 	ErrConsentRequired         = errors.New("active processing consent is required")
 	ErrConsentNotFound         = errors.New("active consent not found")
 )
@@ -78,6 +79,47 @@ type Enrollment struct {
 	SubjectID        string    `json:"subject_id"`
 	TeachingLanguage string    `json:"teaching_language"`
 	StartedAt        time.Time `json:"started_at"`
+}
+
+type Material struct {
+	ID           string    `json:"id"`
+	SubjectID    string    `json:"subject_id"`
+	UploadedBy   *string   `json:"uploaded_by,omitempty"`
+	FileName     string    `json:"file_name"`
+	ObjectKey    string    `json:"-"`
+	SizeBytes    int64     `json:"size_bytes"`
+	Status       string    `json:"status"`
+	ReplacedByID *string   `json:"replaced_by_id,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+type NewMaterial struct {
+	SubjectID  string
+	UploadedBy string
+	FileName   string
+	ObjectKey  string
+	SizeBytes  int64
+}
+
+type Topic struct {
+	ID               string     `json:"id"`
+	SubjectID        string     `json:"subject_id"`
+	Name             string     `json:"name"`
+	Description      *string    `json:"description,omitempty"`
+	Status           string     `json:"status"`
+	Source           string     `json:"source"`
+	SourceMaterialID *string    `json:"source_material_id,omitempty"`
+	MergedIntoID     *string    `json:"merged_into_id,omitempty"`
+	ConfirmedBy      *string    `json:"confirmed_by,omitempty"`
+	ConfirmedAt      *time.Time `json:"confirmed_at,omitempty"`
+}
+
+type NewTopic struct {
+	SubjectID        string
+	Name             string
+	Description      string
+	SourceMaterialID string
+	CreatedBy        string
 }
 
 type StudentSubject struct {

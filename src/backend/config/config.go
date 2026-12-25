@@ -18,6 +18,12 @@ type Config struct {
 	DBPassword          string
 	DBSSLMode           string
 	RedisURL            string
+	RabbitMQURL         string
+	MinIOEndpoint       string
+	MinIOAccessKey      string
+	MinIOSecretKey      string
+	MinIOBucket         string
+	MinIOUseSSL         bool
 	ConsentTextDir      string
 	ConsentOperator     string
 	ConsentOperatorBIN  string
@@ -37,6 +43,12 @@ func Load() Config {
 		DBPassword:          get("DB_PASSWORD", "change-me"),
 		DBSSLMode:           get("DB_SSLMODE", "disable"),
 		RedisURL:            get("REDIS_URL", "redis://localhost:6379/0"),
+		RabbitMQURL:         get("RABBITMQ_URL", "amqp://knowledge_control:change-me-rabbitmq@localhost:5672/"),
+		MinIOEndpoint:       get("MINIO_ENDPOINT", "localhost:9000"),
+		MinIOAccessKey:      get("MINIO_ACCESS_KEY", "minioadmin"),
+		MinIOSecretKey:      get("MINIO_SECRET_KEY", "change-me-minio"),
+		MinIOBucket:         get("MINIO_BUCKET", "materials"),
+		MinIOUseSSL:         get("MINIO_USE_SSL", "false") == "true",
 		ConsentTextDir:      get("CONSENT_TEXT_DIR", "../../docs/consent/site"),
 		ConsentOperator:     get("CONSENT_OPERATOR_NAME", ""),
 		ConsentOperatorBIN:  get("CONSENT_OPERATOR_BIN", ""),

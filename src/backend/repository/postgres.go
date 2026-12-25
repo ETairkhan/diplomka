@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -501,6 +502,343 @@ func (p *Postgres) CreateEnrollment(ctx context.Context, input models.NewEnrollm
 	return enrollment, nil
 }
 
+func (p *Postgres) SubjectInOrganization(ctx context.Context, subjectID, organizationID string) error {
+	var exists bool
+	err := p.pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM subjects
+			WHERE id = $1 AND organization_id = $2
+		)
+	`, subjectID, organizationID).Scan(&exists)
+	if isInvalidUUID(err) || err == nil && !exists {
+		return models.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("check subject organization: %w", err)
+	}
+	return nil
+}
+
+func (p *Postgres) MaterialByID(ctx context.Context, materialID, organizationID string) (models.Material, error) {
+	material, err := scanMaterial(p.pool.QueryRow(ctx, `
+		SELECT m.id::text, m.subject_id::text, m.uploaded_by::text, m.file_name,
+		       m.object_key, m.size_bytes, m.status::text, m.replaced_by_id::text, m.created_at
+		FROM materials AS m
+		JOIN subjects AS subject ON subject.id = m.subject_id
+		WHERE m.id = $1 AND subject.organization_id = $2
+	`, materialID, organizationID))
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		return models.Material{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.Material{}, fmt.Errorf("find organization material: %w", err)
+	}
+	return material, nil
+}
+
+func (p *Postgres) SaveMaterial(ctx context.Context, input models.NewMaterial, organizationID, replaceID string) (models.Material, error) {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return models.Material{}, fmt.Errorf("begin material save: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	if replaceID != "" {
+		var oldSubjectID string
+		var oldStatus string
+		err := tx.QueryRow(ctx, `
+			SELECT material.subject_id::text, material.status::text
+			FROM materials AS material
+			JOIN subjects AS subject ON subject.id = material.subject_id
+			WHERE material.id = $1 AND subject.organization_id = $2
+			FOR UPDATE OF material
+		`, replaceID, organizationID).Scan(&oldSubjectID, &oldStatus)
+		if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) || err == nil && oldSubjectID != input.SubjectID {
+			return models.Material{}, models.ErrNotFound
+		}
+		if err != nil {
+			return models.Material{}, fmt.Errorf("lock material for replacement: %w", err)
+		}
+		if oldStatus == "replaced" {
+			return models.Material{}, models.ErrNotFound
+		}
+	}
+
+	material, err := scanMaterial(tx.QueryRow(ctx, `
+		INSERT INTO materials (subject_id, uploaded_by, file_name, object_key, size_bytes, status)
+		SELECT subject.id, $3, $4, $5, $6, 'processing'
+		FROM subjects AS subject
+		WHERE subject.id = $1 AND subject.organization_id = $2
+		RETURNING id::text, subject_id::text, uploaded_by::text, file_name,
+		          object_key, size_bytes, status::text, replaced_by_id::text, created_at
+	`, input.SubjectID, organizationID, input.UploadedBy, input.FileName, input.ObjectKey, input.SizeBytes))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+			return models.Material{}, models.ErrNotFound
+		}
+		return models.Material{}, fmt.Errorf("insert material metadata: %w", err)
+	}
+
+	if replaceID != "" {
+		command, err := tx.Exec(ctx, `
+			UPDATE materials
+			SET status = 'replaced', replaced_by_id = $1
+			WHERE id = $2
+		`, material.ID, replaceID)
+		if err != nil {
+			return models.Material{}, fmt.Errorf("mark replaced material: %w", err)
+		}
+		if command.RowsAffected() != 1 {
+			return models.Material{}, models.ErrNotFound
+		}
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO processing_events (material_id, stage, state, message)
+		VALUES ($1, 'material_extraction', 'queued', 'queued for processing')
+	`, material.ID); err != nil {
+		return models.Material{}, fmt.Errorf("record material processing state: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return models.Material{}, fmt.Errorf("commit material metadata: %w", err)
+	}
+	return material, nil
+}
+
+func (p *Postgres) FailMaterial(ctx context.Context, materialID, message string) error {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin material failure update: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+	if _, err := tx.Exec(ctx, `UPDATE materials SET status = 'failed' WHERE id = $1`, materialID); err != nil {
+		return fmt.Errorf("mark material processing failed: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE processing_events
+		SET state = 'failed', message = $2, created_at = now()
+		WHERE material_id = $1 AND stage = 'material_extraction' AND state = 'queued'
+	`, materialID, message); err != nil {
+		return fmt.Errorf("mark material processing event failed: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit material processing failure: %w", err)
+	}
+	return nil
+}
+
+func (p *Postgres) ListMaterials(ctx context.Context, subjectID, organizationID string) ([]models.Material, error) {
+	rows, err := p.pool.Query(ctx, `
+		SELECT m.id::text, m.subject_id::text, m.uploaded_by::text, m.file_name,
+		       m.object_key, m.size_bytes, m.status::text, m.replaced_by_id::text, m.created_at
+		FROM materials AS m
+		JOIN subjects AS subject ON subject.id = m.subject_id
+		WHERE subject.id = $1 AND subject.organization_id = $2
+		ORDER BY m.created_at DESC, m.id
+	`, subjectID, organizationID)
+	if isInvalidUUID(err) {
+		return nil, models.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list subject materials: %w", err)
+	}
+	defer rows.Close()
+	materials := make([]models.Material, 0)
+	for rows.Next() {
+		material, err := scanMaterial(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan subject material: %w", err)
+		}
+		materials = append(materials, material)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate subject materials: %w", err)
+	}
+	if len(materials) == 0 {
+		if err := p.SubjectInOrganization(ctx, subjectID, organizationID); err != nil {
+			return nil, err
+		}
+	}
+	return materials, nil
+}
+
+func (p *Postgres) ListTopics(ctx context.Context, subjectID, organizationID string) ([]models.Topic, error) {
+	rows, err := p.pool.Query(ctx, `
+		SELECT topic.id::text, topic.subject_id::text, topic.name, topic.description,
+		       topic.status::text,
+		       CASE WHEN topic.source_material_id IS NULL THEN 'custom' ELSE 'material' END,
+		       topic.source_material_id::text, topic.merged_into_id::text,
+		       topic.confirmed_by::text, topic.confirmed_at
+		FROM topics AS topic
+		JOIN subjects AS subject ON subject.id = topic.subject_id
+		WHERE subject.id = $1 AND subject.organization_id = $2
+		ORDER BY topic.name, topic.id
+	`, subjectID, organizationID)
+	if isInvalidUUID(err) {
+		return nil, models.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list subject topics: %w", err)
+	}
+	defer rows.Close()
+	topics := make([]models.Topic, 0)
+	for rows.Next() {
+		topic, err := scanTopic(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan subject topic: %w", err)
+		}
+		topics = append(topics, topic)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate subject topics: %w", err)
+	}
+	if len(topics) == 0 {
+		if err := p.SubjectInOrganization(ctx, subjectID, organizationID); err != nil {
+			return nil, err
+		}
+	}
+	return topics, nil
+}
+
+func (p *Postgres) CreateTopic(ctx context.Context, input models.NewTopic, organizationID string) (models.Topic, error) {
+	topic, err := scanTopic(p.pool.QueryRow(ctx, `
+		INSERT INTO topics (
+			subject_id, name, description, status, source_material_id, confirmed_by, confirmed_at
+		)
+		SELECT subject.id, $3, NULLIF($4, ''),
+		       CASE WHEN $5 = '' THEN 'confirmed'::topic_status ELSE 'suggested'::topic_status END,
+		       material.id,
+		       CASE WHEN $5 = '' THEN $6::uuid ELSE NULL END,
+		       CASE WHEN $5 = '' THEN now() ELSE NULL END
+		FROM subjects AS subject
+		LEFT JOIN materials AS material
+		  ON material.id = NULLIF($5, '')::uuid AND material.subject_id = subject.id
+		  AND material.status IN ('processing', 'ready')
+		WHERE subject.id = $1 AND subject.organization_id = $2
+		  AND ($5 = '' OR material.id IS NOT NULL)
+		RETURNING id::text, subject_id::text, name, description, status::text,
+		          CASE WHEN source_material_id IS NULL THEN 'custom' ELSE 'material' END,
+		          source_material_id::text, merged_into_id::text,
+		          confirmed_by::text, confirmed_at
+	`, input.SubjectID, organizationID, input.Name, input.Description, input.SourceMaterialID, input.CreatedBy))
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		return models.Topic{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.Topic{}, fmt.Errorf("create organization topic: %w", err)
+	}
+	return topic, nil
+}
+
+func (p *Postgres) ConfirmTopic(ctx context.Context, topicID, organizationID, userID string) (models.Topic, error) {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return models.Topic{}, fmt.Errorf("begin topic confirmation: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+	var status string
+	err = tx.QueryRow(ctx, `
+		SELECT topic.status::text
+		FROM topics AS topic
+		JOIN subjects AS subject ON subject.id = topic.subject_id
+		WHERE topic.id = $1 AND subject.organization_id = $2
+		FOR UPDATE OF topic
+	`, topicID, organizationID).Scan(&status)
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		return models.Topic{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.Topic{}, fmt.Errorf("lock topic for confirmation: %w", err)
+	}
+	if status != "suggested" {
+		return models.Topic{}, models.ErrTopicNotConfirmable
+	}
+	topic, err := scanTopic(tx.QueryRow(ctx, `
+		UPDATE topics
+		SET status = 'confirmed', confirmed_by = $2, confirmed_at = now()
+		WHERE id = $1
+		RETURNING id::text, subject_id::text, name, description, status::text,
+		          CASE WHEN source_material_id IS NULL THEN 'custom' ELSE 'material' END,
+		          source_material_id::text, merged_into_id::text,
+		          confirmed_by::text, confirmed_at
+	`, topicID, userID))
+	if err != nil {
+		return models.Topic{}, fmt.Errorf("confirm topic: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return models.Topic{}, fmt.Errorf("commit topic confirmation: %w", err)
+	}
+	return topic, nil
+}
+
+func (p *Postgres) RenameTopic(ctx context.Context, topicID, organizationID, name, description string) (models.Topic, error) {
+	topic, err := scanTopic(p.pool.QueryRow(ctx, `
+		UPDATE topics AS topic
+		SET name = $3, description = NULLIF($4, '')
+		FROM subjects AS subject
+		WHERE topic.id = $1 AND topic.subject_id = subject.id
+		  AND subject.organization_id = $2 AND topic.status <> 'merged'
+		RETURNING topic.id::text, topic.subject_id::text, topic.name, topic.description,
+		          topic.status::text,
+		          CASE WHEN topic.source_material_id IS NULL THEN 'custom' ELSE 'material' END,
+		          topic.source_material_id::text, topic.merged_into_id::text,
+		          topic.confirmed_by::text, topic.confirmed_at
+	`, topicID, organizationID, name, description))
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		return models.Topic{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.Topic{}, fmt.Errorf("rename organization topic: %w", err)
+	}
+	return topic, nil
+}
+
+func (p *Postgres) MergeTopic(ctx context.Context, sourceID, targetID, organizationID string) error {
+	var mergedID string
+	err := p.pool.QueryRow(ctx, `
+		UPDATE topics AS source
+		SET status = 'merged', merged_into_id = target.id
+		FROM topics AS target
+		JOIN subjects AS subject ON subject.id = target.subject_id
+		WHERE source.id = $1 AND target.id = $2
+		  AND source.subject_id = target.subject_id
+		  AND subject.organization_id = $3
+		  AND source.status <> 'merged' AND target.status <> 'merged'
+		RETURNING source.id::text
+	`, sourceID, targetID, organizationID).Scan(&mergedID)
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		return models.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("merge organization topics: %w", err)
+	}
+	return nil
+}
+
+func (p *Postgres) DeleteTopic(ctx context.Context, topicID, organizationID string) error {
+	command, err := p.pool.Exec(ctx, `
+		DELETE FROM topics AS topic
+		USING subjects AS subject
+		WHERE topic.id = $1 AND topic.subject_id = subject.id
+		  AND subject.organization_id = $2
+	`, topicID, organizationID)
+	if isInvalidUUID(err) {
+		return models.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("delete organization topic: %w", err)
+	}
+	if command.RowsAffected() == 0 {
+		return models.ErrNotFound
+	}
+	return nil
+}
+
 func (p *Postgres) ListStudents(ctx context.Context, user models.User) ([]models.StudentListItem, error) {
 	rows, err := p.pool.Query(ctx, `
 		SELECT s.id::text, s.full_name, s.birth_date::text,
@@ -912,6 +1250,63 @@ func isUniqueEmailError(err error) bool {
 func isInvalidUUID(err error) bool {
 	var postgresError *pgconn.PgError
 	return errors.As(err, &postgresError) && postgresError.Code == "22P02"
+}
+
+func scanMaterial(row pgx.Row) (models.Material, error) {
+	var material models.Material
+	var uploadedBy, replacedBy pgtype.Text
+	err := row.Scan(
+		&material.ID,
+		&material.SubjectID,
+		&uploadedBy,
+		&material.FileName,
+		&material.ObjectKey,
+		&material.SizeBytes,
+		&material.Status,
+		&replacedBy,
+		&material.CreatedAt,
+	)
+	if uploadedBy.Valid {
+		material.UploadedBy = &uploadedBy.String
+	}
+	if replacedBy.Valid {
+		material.ReplacedByID = &replacedBy.String
+	}
+	return material, err
+}
+
+func scanTopic(row pgx.Row) (models.Topic, error) {
+	var topic models.Topic
+	var description, sourceMaterialID, mergedIntoID, confirmedBy pgtype.Text
+	var confirmedAt pgtype.Timestamptz
+	err := row.Scan(
+		&topic.ID,
+		&topic.SubjectID,
+		&topic.Name,
+		&description,
+		&topic.Status,
+		&topic.Source,
+		&sourceMaterialID,
+		&mergedIntoID,
+		&confirmedBy,
+		&confirmedAt,
+	)
+	if description.Valid {
+		topic.Description = &description.String
+	}
+	if sourceMaterialID.Valid {
+		topic.SourceMaterialID = &sourceMaterialID.String
+	}
+	if mergedIntoID.Valid {
+		topic.MergedIntoID = &mergedIntoID.String
+	}
+	if confirmedBy.Valid {
+		topic.ConfirmedBy = &confirmedBy.String
+	}
+	if confirmedAt.Valid {
+		topic.ConfirmedAt = &confirmedAt.Time
+	}
+	return topic, err
 }
 
 func (p *Postgres) Close() {

@@ -36,6 +36,9 @@ var (
 	ErrInvitationUnavailable   = models.ErrInvitationUnavailable
 	ErrInvitationNotResendable = models.ErrInvitationNotResendable
 	ErrAuthDependency          = errors.New("authentication dependency unavailable")
+	ErrMaterialsDependency     = errors.New("materials and topics dependency unavailable")
+	ErrFileTooLarge            = errors.New("material file exceeds the size limit")
+	ErrUnsupportedFile         = errors.New("unsupported material file")
 )
 
 type RegisterOrgInput struct {

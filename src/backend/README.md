@@ -46,6 +46,26 @@ subject with `POST /api/enrollments`, specifying `teaching_language` as `en` or
 `ru`. All three records must belong to the administrator's organization, and
 the assigned account must have the teacher role.
 
+Teachers and organization administrators can upload PDF, DOCX, PPTX, TXT, and MD
+files up to 20 MiB with `POST /api/subjects/{subject_id}/materials` as
+`multipart/form-data` (`file` and `teaching_language`). Files are stored in the
+MinIO `materials` bucket and an `extract_topics` task is published to RabbitMQ.
+`GET /api/subjects/{subject_id}/materials` lists files and processing statuses;
+`GET /api/materials/{material_id}` returns one file's status. Replacing a file
+with `PUT /api/materials/{material_id}` marks the prior version `replaced` and
+queues the replacement. `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`,
+`MINIO_SECRET_KEY`, `MINIO_BUCKET`, `MINIO_USE_SSL`, and `RABBITMQ_URL` configure
+these dependencies.
+
+Topics are organization-scoped through their subject. `GET` and `POST
+/api/subjects/{subject_id}/topics` list and add topics. A manual topic is
+confirmed immediately; a topic linked to `source_material_id` starts as
+`suggested` and awaits confirmation. Teachers can confirm with
+`POST /api/topics/{topic_id}/confirm`, rename with `PATCH
+/api/topics/{topic_id}`, merge with `POST /api/topics/{topic_id}/merge`, or
+delete with `DELETE /api/topics/{topic_id}`. Topic responses include `status`,
+`source` (`custom` or `material`), and the source material ID when applicable.
+
 `GET /api/students/{student_id}` returns a student profile only when the
 authenticated student owns it, the authenticated parent is linked to that
 student, or the authenticated teacher has an active enrollment for that

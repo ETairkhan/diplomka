@@ -20,6 +20,7 @@ func NewRouter(
 	logger *slog.Logger,
 	corsOrigin string,
 	secureCookies bool,
+	materialsTopics ...MaterialsTopicsService,
 ) http.Handler {
 	router := chi.NewRouter()
 	router.Get("/health", Health(health, logger))
@@ -51,6 +52,19 @@ func NewRouter(
 	router.Delete("/students/{student_id}/consents/{type}", consentHandlers.Revoke)
 	router.Post("/lessons", newLessonHandlers(lessons, logger).Create)
 	router.Get("/consents/text", newConsentTextHandlers(consentTexts, logger).Get)
+	if len(materialsTopics) > 0 && materialsTopics[0] != nil {
+		materialHandlers := newMaterialsTopicsHandlers(materialsTopics[0], logger)
+		router.Get("/subjects/{subject_id}/materials", materialHandlers.ListMaterials)
+		router.Post("/subjects/{subject_id}/materials", materialHandlers.Upload)
+		router.Get("/materials/{material_id}", materialHandlers.GetMaterial)
+		router.Put("/materials/{material_id}", materialHandlers.Replace)
+		router.Get("/subjects/{subject_id}/topics", materialHandlers.ListTopics)
+		router.Post("/subjects/{subject_id}/topics", materialHandlers.CreateTopic)
+		router.Post("/topics/{topic_id}/confirm", materialHandlers.ConfirmTopic)
+		router.Patch("/topics/{topic_id}", materialHandlers.RenameTopic)
+		router.Post("/topics/{topic_id}/merge", materialHandlers.MergeTopic)
+		router.Delete("/topics/{topic_id}", materialHandlers.DeleteTopic)
+	}
 	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, logger, http.StatusNotFound, "not_found", "resource not found")
 	})

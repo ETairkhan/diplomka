@@ -35,6 +35,24 @@ func TestLoadConsentSettingsFromEnv(t *testing.T) {
 	}
 }
 
+func TestLoadMaterialServiceSettingsFromEnv(t *testing.T) {
+	t.Setenv("RABBITMQ_URL", "amqp://test:test@rabbitmq:5672/")
+	t.Setenv("MINIO_ENDPOINT", "minio:9000")
+	t.Setenv("MINIO_ACCESS_KEY", "access")
+	t.Setenv("MINIO_SECRET_KEY", "secret")
+	t.Setenv("MINIO_BUCKET", "materials")
+	t.Setenv("MINIO_USE_SSL", "true")
+	cfg := Load()
+	if cfg.RabbitMQURL != "amqp://test:test@rabbitmq:5672/" ||
+		cfg.MinIOEndpoint != "minio:9000" ||
+		cfg.MinIOAccessKey != "access" ||
+		cfg.MinIOSecretKey != "secret" ||
+		cfg.MinIOBucket != "materials" ||
+		!cfg.MinIOUseSSL {
+		t.Fatalf("material service settings were not loaded from the environment: %+v", cfg)
+	}
+}
+
 func TestDatabaseURLEscapesCredentials(t *testing.T) {
 	cfg := Config{
 		DBHost:     "postgres",

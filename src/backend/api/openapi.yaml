@@ -435,6 +435,378 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
+  /subjects/{subject_id}/materials:
+    get:
+      operationId: listSubjectMaterials
+      summary: List materials for an organization subject
+      description: Requires an organization administrator or teacher token; subjects outside the caller's organization are not revealed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: subject_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Materials and their processing states.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Material"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: uploadSubjectMaterial
+      summary: Upload and queue a subject material for topic extraction
+      description: Requires an organization administrator or teacher token. Only PDF, DOCX, PPTX, TXT, and MD files up to 20 MiB are accepted. The upload is stored in MinIO and queued for processing.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: subject_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadMaterialRequest"
+      responses:
+        "201":
+          description: Material stored and queued for processing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Material"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          description: Material exceeds 20 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "415":
+          description: File type is unsupported or file contents do not match the extension.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /materials/{material_id}:
+    get:
+      operationId: getMaterial
+      summary: Get a material and its processing status
+      description: Returns metadata only for materials belonging to the authenticated user's organization.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: material_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Material metadata and current processing status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Material"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: replaceMaterial
+      summary: Replace a material file
+      description: Requires an organization administrator or teacher token. Stores a new object and queues it for processing; the old material is marked replaced and remains in the history.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: material_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadMaterialRequest"
+      responses:
+        "201":
+          description: Replacement material stored and queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Material"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          description: Material exceeds 20 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "415":
+          description: File type is unsupported or file contents do not match the extension.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /subjects/{subject_id}/topics:
+    get:
+      operationId: listSubjectTopics
+      summary: List suggested and confirmed topics for a subject
+      description: Requires an organization administrator or teacher token and is restricted to the caller's organization.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: subject_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Topics include their status and whether they came from a material or were added manually.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Topic"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createSubjectTopic
+      summary: Add a manual topic or a material-sourced suggestion
+      description: Requires an organization administrator or teacher token. Manual topics are immediately confirmed. Topics associated with a current source material are created as suggested and require teacher confirmation.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: subject_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTopicRequest"
+      responses:
+        "201":
+          description: Topic created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Topic"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /topics/{topic_id}/confirm:
+    post:
+      operationId: confirmTopic
+      summary: Confirm a suggested topic
+      description: Requires an organization administrator or teacher token. The response records the confirmer and confirmation time.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: topic_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Topic confirmed by the current user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Topic"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Only suggested topics can be confirmed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /topics/{topic_id}:
+    patch:
+      operationId: renameTopic
+      summary: Rename a topic and update its description
+      description: Requires an organization administrator or teacher token and is restricted to their organization.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: topic_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameTopicRequest"
+      responses:
+        "200":
+          description: Updated topic.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Topic"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteTopic
+      summary: Delete a topic in the authenticated user's organization
+      description: Requires an organization administrator or teacher token.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: topic_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Topic deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /topics/{topic_id}/merge:
+    post:
+      operationId: mergeTopic
+      summary: Merge a topic into another topic in the same subject
+      description: Requires an organization administrator or teacher token; the source is marked merged and the target remains active.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: topic_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MergeTopicRequest"
+      responses:
+        "204":
+          description: Source topic marked merged into the target.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /students:
     get:
       operationId: listStudents
@@ -922,6 +1294,110 @@ components:
         teaching_language:
           type: string
           enum: [en, ru]
+    UploadMaterialRequest:
+      type: object
+      required: [file, teaching_language]
+      properties:
+        file:
+          type: string
+          format: binary
+        teaching_language:
+          type: string
+          enum: [en, ru]
+    Material:
+      type: object
+      required: [id, subject_id, file_name, size_bytes, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        subject_id:
+          type: string
+          format: uuid
+        uploaded_by:
+          type: [string, "null"]
+          format: uuid
+        file_name:
+          type: string
+        size_bytes:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [uploaded, processing, ready, failed, replaced]
+        replaced_by_id:
+          type: [string, "null"]
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+    CreateTopicRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        source_material_id:
+          type: string
+          format: uuid
+          description: If set, the topic starts as suggested and the material must belong to this subject and organization.
+    RenameTopicRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+          description: Omit or send an empty string to clear the description.
+    MergeTopicRequest:
+      type: object
+      required: [target_topic_id]
+      properties:
+        target_topic_id:
+          type: string
+          format: uuid
+    Topic:
+      type: object
+      required: [id, subject_id, name, status, source]
+      properties:
+        id:
+          type: string
+          format: uuid
+        subject_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        status:
+          type: string
+          description: suggested means new and waiting for confirmation.
+          enum: [suggested, confirmed, rejected, merged]
+        source:
+          type: string
+          enum: [custom, material]
+        source_material_id:
+          type: [string, "null"]
+          format: uuid
+        merged_into_id:
+          type: [string, "null"]
+          format: uuid
+        confirmed_by:
+          type: [string, "null"]
+          format: uuid
+        confirmed_at:
+          type: [string, "null"]
+          format: date-time
     Enrollment:
       type: object
       required: [id, student_id, teacher_id, subject_id, teaching_language, started_at]
