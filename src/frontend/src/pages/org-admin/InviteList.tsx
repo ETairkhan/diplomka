@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { getInvites } from "@/api/team";
+import { ApiError } from "@/api/client";
+import { getInvites, resendInvite } from "@/api/team";
 import type { SentInvite } from "@/api/team";
 import Badge from "@/components/Badge";
 import FormError from "@/components/FormError";
@@ -16,7 +17,6 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { formatDay } from "@/lib/dates";
-import useCreateInvite from "./useCreateInvite";
 import type { CreatedInvite } from "./useCreateInvite";
 
 const colors = { pending: "gray", accepted: "green", expired: "yellow" } as const;
@@ -28,7 +28,13 @@ type Props = {
 function InviteList({ onCreated }: Props) {
     const { t } = useTranslation();
     const invites = useQuery({ queryKey: ["invites"], queryFn: getInvites });
-    const renewal = useCreateInvite(onCreated);
+    const renewal = useMutation({
+        mutationFn: (invite: SentInvite) => resendInvite(invite.id),
+        onSuccess: (link, invite) => onCreated({ ...link, email: invite.email }),
+        onSettled: () => {
+            invites.refetch();
+        },
+    });
 
     if (!invites.data) {
         return <LoadState failed={invites.isError} onRetry={() => invites.refetch()} />;
@@ -38,20 +44,13 @@ function InviteList({ onCreated }: Props) {
         return <p className="p-6 text-sm text-muted-foreground">{t("team.noInvites")}</p>;
     }
 
-    function renew(invite: SentInvite) {
-        renewal.mutate({
-            role: invite.role,
-            email: invite.email,
-            full_name: invite.full_name,
-            student_id: invite.student_id ?? undefined,
-        });
-    }
+    const accepted = renewal.error instanceof ApiError && renewal.error.status === 409;
 
     return (
         <>
             {renewal.isError && (
                 <div className="p-4">
-                    <FormError error="errors.server" />
+                    <FormError error={accepted ? "team.alreadyAccepted" : "errors.server"} />
                 </div>
             )}
             <Table>
@@ -91,7 +90,7 @@ function InviteList({ onCreated }: Props) {
                                             variant="link"
                                             className="h-10 px-0"
                                             disabled={renewal.isPending}
-                                            onClick={() => renew(invite)}
+                                            onClick={() => renewal.mutate(invite)}
                                         >
                                             {t("team.newLink")}
                                         </Button>

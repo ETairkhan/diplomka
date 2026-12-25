@@ -79,14 +79,14 @@ export const handlers = [
 
     http.get(`${API_URL}/invites/:token`, ({ params }) => {
         if (params.token !== "demo") {
-            return errorResponse(404, "invite_not_found");
+            return errorResponse(410, "invitation_unavailable");
         }
         return HttpResponse.json(invite);
     }),
 
     http.post(`${API_URL}/invites/:token/accept`, async ({ params, request }) => {
         if (params.token !== "demo") {
-            return errorResponse(404, "invite_not_found");
+            return errorResponse(410, "invitation_unavailable");
         }
 
         const input = (await request.json()) as AcceptInviteInput;

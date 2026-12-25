@@ -7,14 +7,33 @@ import { renderAt, server, signIn, startServer } from "./helpers";
 startServer();
 beforeEach(() => login("admin@test.kz", "12345678"));
 
-test("the team list shows roles and the number of students", async () => {
+test("the team list shows the admin and teachers, but not students", async () => {
     renderAt("/org/team");
     const row = await screen.findByRole("row", { name: /Ерлан Касымов/ });
-    expect(within(row).getAllByText("Преподаватель")).not.toHaveLength(0);
-    expect(within(row).getByText("4 ученика")).toBeInTheDocument();
+    expect(row).toHaveTextContent("Преподаватель");
+    expect(row).toHaveTextContent("Активен");
     expect(screen.getByRole("row", { name: /Данияр Абенов \(вы\)/ })).toHaveTextContent(
         "Администратор"
     );
+    expect(screen.queryByText("Айгерим Садыкова")).not.toBeInTheDocument();
+});
+
+test("a teacher whose account is off is marked in the list", async () => {
+    server.use(
+        http.get(`${API_URL}/team`, () =>
+            HttpResponse.json([
+                {
+                    id: "7",
+                    full_name: "Ерлан Касымов",
+                    email: "e.kasymov@test.kz",
+                    role: "teacher",
+                    status: "inactive",
+                },
+            ])
+        )
+    );
+    renderAt("/org/team");
+    expect(await screen.findByRole("row", { name: /Ерлан Касымов/ })).toHaveTextContent("Отключён");
 });
 
 test("if the team does not load the admin can try again", async () => {
@@ -142,8 +161,35 @@ test("a student who already has an account is not invited again", async () => {
     expect(await form.findByRole("alert")).toHaveTextContent("уже есть аккаунт");
 });
 
+test("an invitation accepted in the meantime does not get a new link", async () => {
+    renderAt("/org/team");
+    const row = await screen.findByRole("row", { name: /Дана Омарова/ });
+    server.use(
+        http.post(`${API_URL}/invites/:id/resend`, () => new HttpResponse(null, { status: 409 })),
+        http.get(`${API_URL}/invites`, () =>
+            HttpResponse.json([
+                {
+                    id: "1",
+                    full_name: "Дана Омарова",
+                    email: "d.omarova@test.kz",
+                    role: "teacher",
+                    status: "accepted",
+                    expires_at: "2027-01-01T10:00:00Z",
+                },
+            ])
+        )
+    );
+    fireEvent.click(within(row).getByRole("button", { name: "Новая ссылка" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("уже приняли");
+    await waitFor(() =>
+        expect(screen.getByRole("row", { name: /Дана Омарова/ })).toHaveTextContent("Принято")
+    );
+});
+
 test("if a new link is not created the admin sees an error", async () => {
-    server.use(http.post(`${API_URL}/invites`, () => new HttpResponse(null, { status: 503 })));
+    server.use(
+        http.post(`${API_URL}/invites/:id/resend`, () => new HttpResponse(null, { status: 503 }))
+    );
     renderAt("/org/team");
     const row = await screen.findByRole("row", { name: /Дана Омарова/ });
     fireEvent.click(within(row).getByRole("button", { name: "Новая ссылка" }));
