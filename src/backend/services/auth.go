@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math"
 	"net/mail"
 	"net/url"
 	"strings"
@@ -41,9 +42,9 @@ var (
 	ErrUnsupportedFile         = errors.New("unsupported material file")
 	ErrLessonDependency        = errors.New("lesson service dependency unavailable")
 	ErrLessonFileTooLarge      = errors.New("lesson file exceeds the size limit")
-	ErrUnsupportedLessonFile  = errors.New("unsupported lesson file")
-	ErrLessonUploadIncomplete = errors.New("lesson upload is not complete")
-	ErrLessonUploadMismatch   = errors.New("uploaded lesson does not match the declared metadata")
+	ErrUnsupportedLessonFile   = errors.New("unsupported lesson file")
+	ErrLessonUploadIncomplete  = errors.New("lesson upload is not complete")
+	ErrLessonUploadMismatch    = errors.New("uploaded lesson does not match the declared metadata")
 )
 
 type RegisterOrgInput struct {
@@ -66,6 +67,11 @@ type AcceptInvitationInput struct {
 	ReportLanguage string `json:"report_language"`
 }
 
+type UpdateProfileInput struct {
+	FullName       *string `json:"full_name,omitempty"`
+	ReportLanguage *string `json:"report_language,omitempty"`
+}
+
 type InvitationLink struct {
 	ID        string    `json:"id"`
 	InviteURL string    `json:"invite_url"`
@@ -82,6 +88,9 @@ type AuthUserRepository interface {
 	CreateOrganizationUser(context.Context, models.NewOrganizationUser) (models.User, error)
 	UserByEmail(context.Context, string) (models.User, error)
 	UserByID(context.Context, string) (models.User, error)
+	UpdateProfile(context.Context, string, *string, *string) (models.User, error)
+	OrganizationSettings(context.Context, string) (models.OrganizationSettings, error)
+	UpdateOrganizationSettings(context.Context, string, models.OrganizationSettingsPatch) (models.OrganizationSettings, error)
 	CreateInvitation(context.Context, models.NewInvitation) (string, error)
 	ListTeam(context.Context, string) ([]models.TeamMember, error)
 	ListInvitations(context.Context, string) ([]models.InvitationSummary, error)
@@ -273,6 +282,102 @@ func (s *AuthService) Me(ctx context.Context, accessToken string) (models.User, 
 		return models.User{}, fmt.Errorf("%w: load authenticated user: %v", ErrAuthDependency, err)
 	}
 	return user, nil
+}
+
+func (s *AuthService) UpdateProfile(ctx context.Context, accessToken string, input UpdateProfileInput) (models.User, error) {
+	user, err := s.Me(ctx, accessToken)
+	if err != nil {
+		return models.User{}, err
+	}
+	if input.FullName == nil && input.ReportLanguage == nil {
+		return models.User{}, ErrInvalidInput
+	}
+
+	var fullName *string
+	if input.FullName != nil {
+		value := strings.TrimSpace(*input.FullName)
+		if value == "" || len(value) > 200 {
+			return models.User{}, ErrInvalidInput
+		}
+		fullName = &value
+	}
+	var reportLanguage *string
+	if input.ReportLanguage != nil {
+		value := strings.TrimSpace(*input.ReportLanguage)
+		if value != "ru" && value != "en" {
+			return models.User{}, ErrInvalidInput
+		}
+		reportLanguage = &value
+	}
+
+	updated, err := s.users.UpdateProfile(ctx, user.ID, fullName, reportLanguage)
+	if errors.Is(err, models.ErrNotFound) {
+		return models.User{}, ErrUnauthorized
+	}
+	if err != nil {
+		return models.User{}, fmt.Errorf("%w: update user profile: %v", ErrAuthDependency, err)
+	}
+	return updated, nil
+}
+
+func (s *AuthService) GetOrganizationSettings(ctx context.Context, accessToken string) (models.OrganizationSettings, error) {
+	user, err := s.Me(ctx, accessToken)
+	if err != nil {
+		return models.OrganizationSettings{}, err
+	}
+	settings, err := s.users.OrganizationSettings(ctx, user.OrganizationID)
+	if errors.Is(err, models.ErrNotFound) {
+		return models.OrganizationSettings{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.OrganizationSettings{}, fmt.Errorf("%w: read organization settings: %v", ErrAuthDependency, err)
+	}
+	return settings, nil
+}
+
+func (s *AuthService) UpdateOrganizationSettings(
+	ctx context.Context,
+	accessToken string,
+	input models.OrganizationSettingsPatch,
+) (models.OrganizationSettings, error) {
+	admin, err := s.organizationAdmin(ctx, accessToken)
+	if err != nil {
+		return models.OrganizationSettings{}, err
+	}
+	if input.Name == nil && input.Type == nil && input.StudentPauseSeconds == nil {
+		return models.OrganizationSettings{}, ErrInvalidInput
+	}
+	if input.Name != nil {
+		name := strings.TrimSpace(*input.Name)
+		if name == "" || len(name) > 200 {
+			return models.OrganizationSettings{}, ErrInvalidInput
+		}
+		input.Name = &name
+	}
+	if input.Type != nil {
+		orgType := strings.TrimSpace(*input.Type)
+		switch orgType {
+		case "tutoring_center", "language_school", "online_school", "other":
+		default:
+			return models.OrganizationSettings{}, ErrInvalidInput
+		}
+		input.Type = &orgType
+	}
+	if input.StudentPauseSeconds != nil &&
+		(*input.StudentPauseSeconds <= 0 ||
+			math.IsNaN(*input.StudentPauseSeconds) ||
+			math.IsInf(*input.StudentPauseSeconds, 0)) {
+		return models.OrganizationSettings{}, ErrInvalidInput
+	}
+
+	settings, err := s.users.UpdateOrganizationSettings(ctx, admin.OrganizationID, input)
+	if errors.Is(err, models.ErrNotFound) {
+		return models.OrganizationSettings{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.OrganizationSettings{}, fmt.Errorf("%w: update organization settings: %v", ErrAuthDependency, err)
+	}
+	return settings, nil
 }
 
 func (s *AuthService) CreateInvitation(ctx context.Context, accessToken string, input CreateInvitationInput) (InvitationLink, error) {

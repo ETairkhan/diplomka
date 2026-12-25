@@ -26,6 +26,9 @@ type AuthService interface {
 	Refresh(context.Context, string) (services.AuthSession, error)
 	Logout(context.Context, string) error
 	Me(context.Context, string) (models.User, error)
+	UpdateProfile(context.Context, string, services.UpdateProfileInput) (models.User, error)
+	GetOrganizationSettings(context.Context, string) (models.OrganizationSettings, error)
+	UpdateOrganizationSettings(context.Context, string, models.OrganizationSettingsPatch) (models.OrganizationSettings, error)
 	CreateInvitation(context.Context, string, services.CreateInvitationInput) (services.InvitationLink, error)
 	GetInvitation(context.Context, string) (models.InvitationInfo, error)
 	AcceptInvitation(context.Context, string, services.AcceptInvitationInput) (services.AuthSession, error)
@@ -130,6 +133,58 @@ func (h *authHandlers) Me(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, r, h.logger, http.StatusOK, user)
 }
 
+func (h *authHandlers) UpdateProfile(w http.ResponseWriter, r *http.Request) {
+	token, ok := bearerToken(r)
+	if !ok {
+		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid bearer token required")
+		return
+	}
+	var input services.UpdateProfileInput
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_request", "invalid profile request")
+		return
+	}
+	user, err := h.service.UpdateProfile(r.Context(), token, input)
+	if err != nil {
+		h.writeServiceError(w, r, err)
+		return
+	}
+	writeJSON(w, r, h.logger, http.StatusOK, user)
+}
+
+func (h *authHandlers) GetOrganizationSettings(w http.ResponseWriter, r *http.Request) {
+	token, ok := bearerToken(r)
+	if !ok {
+		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid bearer token required")
+		return
+	}
+	settings, err := h.service.GetOrganizationSettings(r.Context(), token)
+	if err != nil {
+		h.writeServiceError(w, r, err)
+		return
+	}
+	writeJSON(w, r, h.logger, http.StatusOK, settings)
+}
+
+func (h *authHandlers) UpdateOrganizationSettings(w http.ResponseWriter, r *http.Request) {
+	token, ok := bearerToken(r)
+	if !ok {
+		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid bearer token required")
+		return
+	}
+	var input models.OrganizationSettingsPatch
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_request", "invalid organization settings request")
+		return
+	}
+	settings, err := h.service.UpdateOrganizationSettings(r.Context(), token, input)
+	if err != nil {
+		h.writeServiceError(w, r, err)
+		return
+	}
+	writeJSON(w, r, h.logger, http.StatusOK, settings)
+}
+
 func (h *authHandlers) CreateInvitation(w http.ResponseWriter, r *http.Request) {
 	token, ok := bearerToken(r)
 	if !ok {
@@ -228,7 +283,7 @@ func (h *authHandlers) writeServiceError(w http.ResponseWriter, r *http.Request,
 	case errors.Is(err, services.ErrInvitationNotResendable):
 		writeError(w, r, h.logger, http.StatusConflict, "invitation_not_resendable", "accepted invitation cannot be resent")
 	case errors.Is(err, models.ErrNotFound):
-		writeError(w, r, h.logger, http.StatusNotFound, "not_found", "invitation not found")
+		writeError(w, r, h.logger, http.StatusNotFound, "not_found", "requested resource not found")
 	case errors.Is(err, services.ErrInvalidCredentials):
 		writeError(w, r, h.logger, http.StatusUnauthorized, "invalid_credentials", "email or password is incorrect")
 	case errors.Is(err, services.ErrLoginLocked):

@@ -116,6 +116,74 @@ func (p *Postgres) UserByID(ctx context.Context, id string) (models.User, error)
 	return user, nil
 }
 
+func (p *Postgres) UpdateProfile(ctx context.Context, userID string, fullName, reportLanguage *string) (models.User, error) {
+	user, err := scanUser(p.pool.QueryRow(ctx, `
+		UPDATE users
+		SET full_name = COALESCE($2, full_name),
+		    report_language = COALESCE($3::lang_code, report_language)
+		WHERE id = $1
+		RETURNING id::text, organization_id::text, email, password_hash,
+		          full_name, report_language::text, is_active,
+		          (SELECT role::text FROM user_roles WHERE user_id = users.id)
+	`, userID, fullName, reportLanguage))
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		return models.User{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.User{}, fmt.Errorf("update user profile: %w", err)
+	}
+	return user, nil
+}
+
+func (p *Postgres) OrganizationSettings(ctx context.Context, organizationID string) (models.OrganizationSettings, error) {
+	var settings models.OrganizationSettings
+	err := p.pool.QueryRow(ctx, `
+		SELECT id::text, name, type::text, student_pause_seconds
+		FROM organizations
+		WHERE id = $1
+	`, organizationID).Scan(
+		&settings.ID,
+		&settings.Name,
+		&settings.Type,
+		&settings.StudentPauseSeconds,
+	)
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		return models.OrganizationSettings{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.OrganizationSettings{}, fmt.Errorf("read organization settings: %w", err)
+	}
+	return settings, nil
+}
+
+func (p *Postgres) UpdateOrganizationSettings(
+	ctx context.Context,
+	organizationID string,
+	patch models.OrganizationSettingsPatch,
+) (models.OrganizationSettings, error) {
+	var settings models.OrganizationSettings
+	err := p.pool.QueryRow(ctx, `
+		UPDATE organizations
+		SET name = COALESCE($2, name),
+		    type = COALESCE($3::org_type, type),
+		    student_pause_seconds = COALESCE($4, student_pause_seconds)
+		WHERE id = $1
+		RETURNING id::text, name, type::text, student_pause_seconds
+	`, organizationID, patch.Name, patch.Type, patch.StudentPauseSeconds).Scan(
+		&settings.ID,
+		&settings.Name,
+		&settings.Type,
+		&settings.StudentPauseSeconds,
+	)
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		return models.OrganizationSettings{}, models.ErrNotFound
+	}
+	if err != nil {
+		return models.OrganizationSettings{}, fmt.Errorf("update organization settings: %w", err)
+	}
+	return settings, nil
+}
+
 func (p *Postgres) CreateInvitation(ctx context.Context, input models.NewInvitation) (string, error) {
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {

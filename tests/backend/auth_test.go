@@ -54,6 +54,29 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 			status: http.StatusOK, openAPIRoute: "  /me:\n    get:",
 		},
 		{
+			method: http.MethodPatch, path: "/me",
+			body:          `{"full_name":"Updated Name","report_language":"en"}`,
+			authorization: "Bearer access-token",
+			status:        http.StatusOK, openAPIRoute: "operationId: updateCurrentUserProfile",
+		},
+		{
+			method: http.MethodPatch, path: "/me",
+			body:          `{"email":"new@example.com"}`,
+			authorization: "Bearer access-token",
+			status:        http.StatusBadRequest, openAPIRoute: "operationId: updateCurrentUserProfile",
+		},
+		{
+			method: http.MethodGet, path: "/organization/settings",
+			authorization: "Bearer access-token",
+			status:        http.StatusOK, openAPIRoute: "  /organization/settings:\n    get:",
+		},
+		{
+			method: http.MethodPatch, path: "/organization/settings",
+			body:          `{"name":"New Name","type":"language_school","student_pause_seconds":4.5}`,
+			authorization: "Bearer access-token",
+			status:        http.StatusOK, openAPIRoute: "operationId: updateOrganizationSettings",
+		},
+		{
 			method: http.MethodPost, path: "/invites",
 			body:          `{"email":"teacher@example.com","full_name":"Teacher","role":"teacher"}`,
 			authorization: "Bearer access-token",
@@ -459,6 +482,33 @@ func (testAuthService) Logout(context.Context, string) error {
 
 func (testAuthService) Me(context.Context, string) (models.User, error) {
 	return testSession().User, nil
+}
+
+func (testAuthService) UpdateProfile(_ context.Context, _ string, input services.UpdateProfileInput) (models.User, error) {
+	user := testSession().User
+	if input.FullName != nil {
+		user.FullName = *input.FullName
+	}
+	if input.ReportLanguage != nil {
+		user.ReportLanguage = *input.ReportLanguage
+	}
+	return user, nil
+}
+
+func (testAuthService) GetOrganizationSettings(context.Context, string) (models.OrganizationSettings, error) {
+	return models.OrganizationSettings{
+		ID: "organization-id", Name: "School", Type: "tutoring_center", StudentPauseSeconds: 5,
+	}, nil
+}
+
+func (testAuthService) UpdateOrganizationSettings(
+	context.Context,
+	string,
+	models.OrganizationSettingsPatch,
+) (models.OrganizationSettings, error) {
+	return models.OrganizationSettings{
+		ID: "organization-id", Name: "New Name", Type: "language_school", StudentPauseSeconds: 4.5,
+	}, nil
 }
 
 func (testAuthService) CreateInvitation(context.Context, string, services.CreateInvitationInput) (services.InvitationLink, error) {

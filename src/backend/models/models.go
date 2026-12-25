@@ -29,6 +29,19 @@ type User struct {
 	IsActive       bool   `json:"-"`
 }
 
+type OrganizationSettings struct {
+	ID                  string  `json:"id"`
+	Name                string  `json:"name"`
+	Type                string  `json:"type"`
+	StudentPauseSeconds float64 `json:"student_pause_seconds"`
+}
+
+type OrganizationSettingsPatch struct {
+	Name                *string  `json:"name,omitempty"`
+	Type                *string  `json:"type,omitempty"`
+	StudentPauseSeconds *float64 `json:"student_pause_seconds,omitempty"`
+}
+
 type NewOrganizationUser struct {
 	OrganizationName string
 	Email            string
@@ -203,25 +216,25 @@ type NewLesson struct {
 }
 
 type Lesson struct {
-	ID                  string     `json:"id"`
-	EnrollmentID        string     `json:"enrollment_id"`
-	StudentID           string     `json:"student_id"`
-	SubjectID           string     `json:"subject_id"`
-	LessonDate          string     `json:"lesson_date"`
-	Language            string     `json:"language"`
-	Status              string     `json:"status"`
-	DenoiseEnabled      bool       `json:"denoise_enabled"`
-	ProcessingStage     *string    `json:"processing_stage,omitempty"`
-	ProcessingState     *string    `json:"processing_state,omitempty"`
-	CreatedAt           time.Time  `json:"created_at"`
+	ID              string    `json:"id"`
+	EnrollmentID    string    `json:"enrollment_id"`
+	StudentID       string    `json:"student_id"`
+	SubjectID       string    `json:"subject_id"`
+	LessonDate      string    `json:"lesson_date"`
+	Language        string    `json:"language"`
+	Status          string    `json:"status"`
+	DenoiseEnabled  bool      `json:"denoise_enabled"`
+	ProcessingStage *string   `json:"processing_stage,omitempty"`
+	ProcessingState *string   `json:"processing_state,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 type LessonUploadResponse struct {
-	Lesson     Lesson            `json:"lesson"`
-	UploadURL  string            `json:"upload_url"`
-	Method     string            `json:"method"`
-	ExpiresAt  time.Time         `json:"expires_at"`
-	Headers    map[string]string `json:"headers"`
+	Lesson    Lesson            `json:"lesson"`
+	UploadURL string            `json:"upload_url"`
+	Method    string            `json:"method"`
+	ExpiresAt time.Time         `json:"expires_at"`
+	Headers   map[string]string `json:"headers"`
 }
 
 type LessonUploadRecord struct {
@@ -238,9 +251,9 @@ type ConfirmedLessonTopic struct {
 }
 
 type LessonProcessingData struct {
-	Lesson        Lesson
-	ObjectKey     string
-	TeacherName   string
-	StudentName   string
+	Lesson          Lesson
+	ObjectKey       string
+	TeacherName     string
+	StudentName     string
 	ConfirmedTopics []ConfirmedLessonTopic
 }

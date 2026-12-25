@@ -19,6 +19,11 @@ refresh token is set as an HttpOnly cookie and rotated by `POST /api/auth/refres
 The frontend must send requests with credentials enabled. Set a random
 `JWT_SECRET` of at least 32 bytes and configure `REDIS_URL` before starting the
 API. Redis stores refresh tokens and the 15-minute login lockout state.
+`PATCH /api/me` updates the authenticated user's name and report language
+(`ru` or `en`); email cannot be changed. `GET /api/organization/settings`
+returns settings for the caller's own organization. Only its administrator can
+`PATCH` the organization's name, type, and positive student pause threshold
+(default 5 seconds).
 
 Organization administrators can create seven-day invitations with
 `POST /api/invites`. The response contains a one-time `/invite/{token}` link;
