@@ -397,7 +397,7 @@ func TestLessonUploadRequiresProcessingConsent(t *testing.T) {
 		false,
 	)
 	request := httptest.NewRequest(http.MethodPost, "/lessons", strings.NewReader(
-		`{"enrollment_id":"enrollment-id","lesson_date":"2026-12-22","language":"en"}`,
+		`{"enrollment_id":"enrollment-id","lesson_date":"2026-12-22","language":"en","file_name":"lesson.mp4","file_size":1024}`,
 	))
 	request.Header.Set("Authorization", "Bearer teacher-token")
 	response := httptest.NewRecorder()
@@ -423,7 +423,7 @@ func TestLessonRouteRegistersLessonMetadata(t *testing.T) {
 		false,
 	)
 	request := httptest.NewRequest(http.MethodPost, "/lessons", strings.NewReader(
-		`{"enrollment_id":"enrollment-id","lesson_date":"2026-12-22","language":"en"}`,
+		`{"enrollment_id":"enrollment-id","lesson_date":"2026-12-22","language":"en","file_name":"lesson.mp4","file_size":1024}`,
 	))
 	request.Header.Set("Authorization", "Bearer teacher-token")
 	response := httptest.NewRecorder()
@@ -562,14 +562,35 @@ type testLessonService struct {
 	err error
 }
 
-func (s testLessonService) Create(_ context.Context, _ string, input services.CreateLessonInput) (models.Lesson, error) {
+func (s testLessonService) Create(_ context.Context, _ string, input services.CreateLessonInput) (models.LessonUploadResponse, error) {
+	if s.err != nil {
+		return models.LessonUploadResponse{}, s.err
+	}
+	return models.LessonUploadResponse{Lesson: models.Lesson{
+		ID: "lesson-id", EnrollmentID: input.EnrollmentID, LessonDate: input.LessonDate,
+		Language: input.Language, Status: "uploaded",
+	}, UploadURL: "https://minio.test/upload", Method: "PUT"}, nil
+}
+
+func (s testLessonService) CompleteUpload(context.Context, string, string) (models.Lesson, error) {
 	if s.err != nil {
 		return models.Lesson{}, s.err
 	}
-	return models.Lesson{
-		ID: "lesson-id", EnrollmentID: input.EnrollmentID, LessonDate: input.LessonDate,
-		Language: input.Language, Status: "uploaded",
-	}, nil
+	return models.Lesson{ID: "lesson-id", Status: "queued"}, nil
+}
+
+func (s testLessonService) List(context.Context, string, string) ([]models.Lesson, error) {
+	if s.err != nil {
+		return nil, s.err
+	}
+	return []models.Lesson{}, nil
+}
+
+func (s testLessonService) Get(context.Context, string, string) (models.Lesson, error) {
+	if s.err != nil {
+		return models.Lesson{}, s.err
+	}
+	return models.Lesson{ID: "lesson-id", Status: "queued"}, nil
 }
 
 func testSession() services.AuthSession {

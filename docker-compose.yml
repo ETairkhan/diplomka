@@ -150,6 +150,8 @@ services:
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-change-me-minio}
       MINIO_BUCKET: materials
+      MINIO_AUDIO_BUCKET: audio
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-localhost:9000}
       MINIO_USE_SSL: "false"
     depends_on:
       postgres:

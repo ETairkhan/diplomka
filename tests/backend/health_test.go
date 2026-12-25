@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"gopkg.in/yaml.v3"
 	"knowledge-control/backend/handlers"
 )
 
@@ -106,11 +107,45 @@ func TestOpenAPIRoutes(t *testing.T) {
 		"/students/{student_id}/consents:",
 		"/students/{student_id}/consents/{type}:",
 		"/lessons:",
+		"/lessons/{lesson_id}:",
+		"/lessons/{lesson_id}/upload-complete:",
 		"/consents/text:",
 	} {
 		if !strings.Contains(rec.Body.String(), route) {
 			t.Errorf("OpenAPI document missing route %s", route)
 		}
+	}
+	for _, operation := range []string{
+		"operationId: listLessons",
+		"operationId: registerLesson",
+		"operationId: getLesson",
+		"operationId: confirmLessonUpload",
+		"LessonUploadResponse:",
+	} {
+		if !strings.Contains(rec.Body.String(), operation) {
+			t.Errorf("OpenAPI document missing lesson API contract %q", operation)
+		}
+	}
+
+	var spec struct {
+		Paths map[string]map[string]struct {
+			OperationID string `yaml:"operationId"`
+		} `yaml:"paths"`
+		Components struct {
+			Schemas map[string]struct{} `yaml:"schemas"`
+		} `yaml:"components"`
+	}
+	if err := yaml.Unmarshal(rec.Body.Bytes(), &spec); err != nil {
+		t.Fatalf("parse OpenAPI YAML: %v", err)
+	}
+	if spec.Paths["/lessons"]["get"].OperationID != "listLessons" ||
+		spec.Paths["/lessons"]["post"].OperationID != "registerLesson" ||
+		spec.Paths["/lessons/{lesson_id}"]["get"].OperationID != "getLesson" ||
+		spec.Paths["/lessons/{lesson_id}/upload-complete"]["post"].OperationID != "confirmLessonUpload" {
+		t.Fatalf("OpenAPI lesson operations are missing or incorrectly mapped")
+	}
+	if _, ok := spec.Components.Schemas["LessonUploadResponse"]; !ok {
+		t.Fatal("OpenAPI is missing LessonUploadResponse schema")
 	}
 }
 

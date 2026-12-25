@@ -23,6 +23,8 @@ type Config struct {
 	MinIOAccessKey      string
 	MinIOSecretKey      string
 	MinIOBucket         string
+	MinIOAudioBucket    string
+	MinIOPublicEndpoint string
 	MinIOUseSSL         bool
 	ConsentTextDir      string
 	ConsentOperator     string
@@ -48,6 +50,8 @@ func Load() Config {
 		MinIOAccessKey:      get("MINIO_ACCESS_KEY", "minioadmin"),
 		MinIOSecretKey:      get("MINIO_SECRET_KEY", "change-me-minio"),
 		MinIOBucket:         get("MINIO_BUCKET", "materials"),
+		MinIOAudioBucket:    get("MINIO_AUDIO_BUCKET", "audio"),
+		MinIOPublicEndpoint: get("MINIO_PUBLIC_ENDPOINT", "localhost:9000"),
 		MinIOUseSSL:         get("MINIO_USE_SSL", "false") == "true",
 		ConsentTextDir:      get("CONSENT_TEXT_DIR", "../../docs/consent/site"),
 		ConsentOperator:     get("CONSENT_OPERATOR_NAME", ""),

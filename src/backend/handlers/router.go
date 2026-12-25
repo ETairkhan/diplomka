@@ -50,7 +50,11 @@ func NewRouter(
 	router.Get("/students/{student_id}/consents", consentHandlers.List)
 	router.Post("/students/{student_id}/consents", consentHandlers.Give)
 	router.Delete("/students/{student_id}/consents/{type}", consentHandlers.Revoke)
-	router.Post("/lessons", newLessonHandlers(lessons, logger).Create)
+	lessonHandlers := newLessonHandlers(lessons, logger)
+	router.Get("/lessons", lessonHandlers.List)
+	router.Post("/lessons", lessonHandlers.Create)
+	router.Get("/lessons/{lesson_id}", lessonHandlers.Get)
+	router.Post("/lessons/{lesson_id}/upload-complete", lessonHandlers.CompleteUpload)
 	router.Get("/consents/text", newConsentTextHandlers(consentTexts, logger).Get)
 	if len(materialsTopics) > 0 && materialsTopics[0] != nil {
 		materialHandlers := newMaterialsTopicsHandlers(materialsTopics[0], logger)

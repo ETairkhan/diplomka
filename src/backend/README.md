@@ -79,10 +79,18 @@ text version, timestamp and granting user; revoked grants remain in the
 history. A new consent grant replaces any active grant of the same type while
 preserving the previous record.
 
-Teachers can register lesson metadata with `POST /api/lessons`. The endpoint
-requires an active enrollment and an active processing consent; it returns
-`403 consent_required` otherwise. Media upload and processing are not part of
-this minimal endpoint yet.
+Teachers create a lesson with `POST /api/lessons`, including its enrollment,
+date, language, file name, and declared file size. The endpoint requires an
+active enrollment and active processing consent, then returns a 15-minute
+signed MinIO `PUT` URL. Upload the file directly to that URL using the returned
+`Content-Type` header, then call
+`POST /api/lessons/{lesson_id}/upload-complete` to verify the object and queue
+processing. Supported formats are MP4, MOV, MKV, WEBM, MP3, WAV, M4A, and OGG,
+up to 2 GiB. `GET /api/lessons?status=queued` lists the authenticated teacher's
+lessons, and `GET /api/lessons/{lesson_id}` returns one lesson with its current
+processing stage. Configure `MINIO_PUBLIC_ENDPOINT` to an address reachable by
+the client; the default in local Compose is `localhost:9000`. The bucket stays
+private, and the API does not expose a download URL.
 
 `GET /api/consents/text?language=ru&role=parent` serves the approved consent
 copy from `docs/consent/site/{ru,kk,en}.json`, selecting role-specific text.

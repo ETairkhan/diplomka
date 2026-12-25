@@ -1007,10 +1007,42 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
   /lessons:
+    get:
+      operationId: listLessons
+      summary: List lessons visible to the authenticated teacher
+      description: Returns lessons from the authenticated teacher's organization enrollments, including the current processing stage.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [uploaded, queued, processing, completed, failed]
+      responses:
+        "200":
+          description: Teacher's lessons, optionally filtered by status.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Lesson"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
     post:
       operationId: registerLesson
-      summary: Register a lesson after checking active processing consent
-      description: This minimal endpoint creates lesson metadata only; media upload and processing are not yet implemented.
+      summary: Create a lesson and get a signed MinIO upload URL
+      description: Requires an active teacher enrollment and processing consent. The upload URL accepts one PUT request and expires in 15 minutes; the file itself is uploaded directly to the private MinIO bucket.
       security:
         - bearerAuth: []
       requestBody:
@@ -1021,11 +1053,11 @@ paths:
               $ref: "#/components/schemas/CreateLessonRequest"
       responses:
         "201":
-          description: Lesson registered.
+          description: Lesson metadata saved and short-lived upload URL issued.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Lesson"
+                $ref: "#/components/schemas/LessonUploadResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1038,6 +1070,101 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          description: Declared audio file size exceeds 2 GiB.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "415":
+          description: File extension is not an accepted audio or video format.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /lessons/{lesson_id}:
+    get:
+      operationId: getLesson
+      summary: Get a lesson and its current processing stage
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Lesson details are visible only to the assigned teacher.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /lessons/{lesson_id}/upload-complete:
+    post:
+      operationId: confirmLessonUpload
+      summary: Confirm the MinIO upload and queue lesson processing
+      description: The API verifies that the private object exists and matches the declared size and content type, rechecks processing consent, then queues the lesson.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Upload confirmed and processing queued. Repeated confirmation is safe.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Teacher role is missing or processing consent is no longer active.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The object has not arrived or the lesson is not awaiting upload confirmation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          description: Uploaded object size or content type does not match the request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Uploaded object exceeds 2 GiB.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
@@ -1521,7 +1648,7 @@ components:
           format: date-time
     CreateLessonRequest:
       type: object
-      required: [enrollment_id, lesson_date, language]
+      required: [enrollment_id, lesson_date, language, file_name, file_size]
       properties:
         enrollment_id:
           type: string
@@ -1532,14 +1659,35 @@ components:
         language:
           type: string
           enum: [en, ru, mixed]
+        denoise_enabled:
+          type: boolean
+          default: true
+          description: Set false to skip denoising for this recording.
+        file_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: File name with one of the accepted MP4, MOV, MKV, WEBM, MP3, WAV, M4A, or OGG extensions.
+        file_size:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 2147483648
+          description: Declared file size in bytes; verified again after upload.
     Lesson:
       type: object
-      required: [id, enrollment_id, lesson_date, language, status]
+      required: [id, enrollment_id, student_id, subject_id, lesson_date, language, status, denoise_enabled, created_at]
       properties:
         id:
           type: string
           format: uuid
         enrollment_id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+        subject_id:
           type: string
           format: uuid
         lesson_date:
@@ -1551,6 +1699,36 @@ components:
         status:
           type: string
           enum: [uploaded, queued, processing, completed, failed]
+        denoise_enabled:
+          type: boolean
+        processing_stage:
+          type: [string, "null"]
+          enum: [audio_preparation, denoise_vad, transcription, diarization, analysis, report_generation, null]
+        processing_state:
+          type: [string, "null"]
+          enum: [queued, processing, completed, failed, retrying, null]
+        created_at:
+          type: string
+          format: date-time
+    LessonUploadResponse:
+      type: object
+      required: [lesson, upload_url, method, expires_at, headers]
+      properties:
+        lesson:
+          $ref: "#/components/schemas/Lesson"
+        upload_url:
+          type: string
+          format: uri
+        method:
+          type: string
+          const: PUT
+        expires_at:
+          type: string
+          format: date-time
+        headers:
+          type: object
+          additionalProperties:
+            type: string
     AuthResponse:
       type: object
       required: [access_token, token_type, expires_in, user]

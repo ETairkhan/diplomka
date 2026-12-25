@@ -39,6 +39,11 @@ var (
 	ErrMaterialsDependency     = errors.New("materials and topics dependency unavailable")
 	ErrFileTooLarge            = errors.New("material file exceeds the size limit")
 	ErrUnsupportedFile         = errors.New("unsupported material file")
+	ErrLessonDependency        = errors.New("lesson service dependency unavailable")
+	ErrLessonFileTooLarge      = errors.New("lesson file exceeds the size limit")
+	ErrUnsupportedLessonFile  = errors.New("unsupported lesson file")
+	ErrLessonUploadIncomplete = errors.New("lesson upload is not complete")
+	ErrLessonUploadMismatch   = errors.New("uploaded lesson does not match the declared metadata")
 )
 
 type RegisterOrgInput struct {

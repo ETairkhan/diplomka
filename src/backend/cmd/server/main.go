@@ -73,10 +73,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("configure consent management: %w", err)
 	}
-	lessons, err := services.NewLessonService(auth, postgres)
-	if err != nil {
-		return fmt.Errorf("configure lesson creation: %w", err)
-	}
+	rabbitMQ := processing.NewRabbitMQ(cfg.RabbitMQURL)
 	materialObjects, err := storage.NewMinIO(
 		cfg.MinIOEndpoint,
 		cfg.MinIOAccessKey,
@@ -91,10 +88,25 @@ func run(logger *slog.Logger) error {
 		auth,
 		postgres,
 		materialObjects,
-		processing.NewRabbitMQ(cfg.RabbitMQURL),
+		rabbitMQ,
 	)
 	if err != nil {
 		return fmt.Errorf("configure material and topic management: %w", err)
+	}
+	audioObjects, err := storage.NewMinIOWithPublicEndpoint(
+		cfg.MinIOEndpoint,
+		cfg.MinIOPublicEndpoint,
+		cfg.MinIOAccessKey,
+		cfg.MinIOSecretKey,
+		cfg.MinIOAudioBucket,
+		cfg.MinIOUseSSL,
+	)
+	if err != nil {
+		return fmt.Errorf("configure MinIO audio storage: %w", err)
+	}
+	lessons, err := services.NewLessonService(auth, postgres, audioObjects, rabbitMQ)
+	if err != nil {
+		return fmt.Errorf("configure lesson upload service: %w", err)
 	}
 	server := &http.Server{
 		Addr: ":" + cfg.Port,

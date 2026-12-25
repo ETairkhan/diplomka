@@ -15,6 +15,7 @@ var (
 	ErrTopicNotConfirmable     = errors.New("topic cannot be confirmed")
 	ErrConsentRequired         = errors.New("active processing consent is required")
 	ErrConsentNotFound         = errors.New("active consent not found")
+	ErrLessonUploadUnavailable = errors.New("lesson upload cannot be completed")
 )
 
 type User struct {
@@ -190,15 +191,56 @@ type Consent struct {
 }
 
 type NewLesson struct {
-	EnrollmentID string
-	LessonDate   time.Time
-	Language     string
+	EnrollmentID   string
+	LessonDate     time.Time
+	Language       string
+	DenoiseEnabled bool
+	UploadedBy     string
+	FileName       string
+	ContentType    string
+	SizeBytes      int64
+	ObjectKey      string
 }
 
 type Lesson struct {
-	ID           string `json:"id"`
-	EnrollmentID string `json:"enrollment_id"`
-	LessonDate   string `json:"lesson_date"`
-	Language     string `json:"language"`
-	Status       string `json:"status"`
+	ID                  string     `json:"id"`
+	EnrollmentID        string     `json:"enrollment_id"`
+	StudentID           string     `json:"student_id"`
+	SubjectID           string     `json:"subject_id"`
+	LessonDate          string     `json:"lesson_date"`
+	Language            string     `json:"language"`
+	Status              string     `json:"status"`
+	DenoiseEnabled      bool       `json:"denoise_enabled"`
+	ProcessingStage     *string    `json:"processing_stage,omitempty"`
+	ProcessingState     *string    `json:"processing_state,omitempty"`
+	CreatedAt           time.Time  `json:"created_at"`
+}
+
+type LessonUploadResponse struct {
+	Lesson     Lesson            `json:"lesson"`
+	UploadURL  string            `json:"upload_url"`
+	Method     string            `json:"method"`
+	ExpiresAt  time.Time         `json:"expires_at"`
+	Headers    map[string]string `json:"headers"`
+}
+
+type LessonUploadRecord struct {
+	Lesson      Lesson
+	ObjectKey   string
+	FileName    string
+	ContentType string
+	SizeBytes   int64
+}
+
+type ConfirmedLessonTopic struct {
+	ID    string
+	Title string
+}
+
+type LessonProcessingData struct {
+	Lesson        Lesson
+	ObjectKey     string
+	TeacherName   string
+	StudentName   string
+	ConfirmedTopics []ConfirmedLessonTopic
 }

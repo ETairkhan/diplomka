@@ -25,6 +25,29 @@ type ExtractTopicsJob struct {
 	TeachingLanguage string    `json:"teaching_language"`
 }
 
+type ConfirmedTopic struct {
+	TopicID string `json:"topic_id"`
+	Title   string `json:"title"`
+}
+
+type Participant struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
+}
+
+type ProcessLessonJob struct {
+	MessageID       string           `json:"message_id"`
+	SchemaVersion   string           `json:"schema_version"`
+	CreatedAt       time.Time        `json:"created_at"`
+	Type            string           `json:"type"`
+	LessonID        string           `json:"lesson_id"`
+	AudioObjectKey  string           `json:"audio_object_key"`
+	Language        string           `json:"language"`
+	ConfirmedTopics []ConfirmedTopic `json:"confirmed_topics"`
+	Participants    []Participant    `json:"participants"`
+	Denoise         bool             `json:"denoise"`
+}
+
 type RabbitMQ struct {
 	url string
 }
@@ -34,9 +57,17 @@ func NewRabbitMQ(url string) *RabbitMQ {
 }
 
 func (q *RabbitMQ) PublishExtractTopics(ctx context.Context, job ExtractTopicsJob) error {
-	body, err := json.Marshal(job)
+	return q.publish(ctx, job.MessageID, job.Type, job.CreatedAt, job)
+}
+
+func (q *RabbitMQ) PublishProcessLesson(ctx context.Context, job ProcessLessonJob) error {
+	return q.publish(ctx, job.MessageID, job.Type, job.CreatedAt, job)
+}
+
+func (q *RabbitMQ) publish(ctx context.Context, messageID, messageType string, createdAt time.Time, payload any) error {
+	body, err := json.Marshal(payload)
 	if err != nil {
-		return fmt.Errorf("encode extract_topics message: %w", err)
+		return fmt.Errorf("encode %s message: %w", messageType, err)
 	}
 	connection, err := amqp.Dial(q.url)
 	if err != nil {
@@ -64,12 +95,12 @@ func (q *RabbitMQ) PublishExtractTopics(ctx context.Context, job ExtractTopicsJo
 	if err := channel.PublishWithContext(ctx, "", materialTasksQueue, true, false, amqp.Publishing{
 		DeliveryMode: amqp.Persistent,
 		ContentType:  "application/json",
-		MessageId:    job.MessageID,
-		Type:         job.Type,
-		Timestamp:    job.CreatedAt,
+		MessageId:    messageID,
+		Type:         messageType,
+		Timestamp:    createdAt,
 		Body:         body,
 	}); err != nil {
-		return fmt.Errorf("publish extract_topics message: %w", err)
+		return fmt.Errorf("publish %s message: %w", messageType, err)
 	}
 	return nil
 }

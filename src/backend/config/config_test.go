@@ -41,6 +41,8 @@ func TestLoadMaterialServiceSettingsFromEnv(t *testing.T) {
 	t.Setenv("MINIO_ACCESS_KEY", "access")
 	t.Setenv("MINIO_SECRET_KEY", "secret")
 	t.Setenv("MINIO_BUCKET", "materials")
+	t.Setenv("MINIO_AUDIO_BUCKET", "audio")
+	t.Setenv("MINIO_PUBLIC_ENDPOINT", "public-minio:9000")
 	t.Setenv("MINIO_USE_SSL", "true")
 	cfg := Load()
 	if cfg.RabbitMQURL != "amqp://test:test@rabbitmq:5672/" ||
@@ -48,6 +50,8 @@ func TestLoadMaterialServiceSettingsFromEnv(t *testing.T) {
 		cfg.MinIOAccessKey != "access" ||
 		cfg.MinIOSecretKey != "secret" ||
 		cfg.MinIOBucket != "materials" ||
+		cfg.MinIOAudioBucket != "audio" ||
+		cfg.MinIOPublicEndpoint != "public-minio:9000" ||
 		!cfg.MinIOUseSSL {
 		t.Fatalf("material service settings were not loaded from the environment: %+v", cfg)
 	}
