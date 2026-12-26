@@ -19,6 +19,10 @@ const studentsResponse = z.array(
             processing: consentStatus,
             training: consentStatus,
         }),
+        // Empty until the student has a lesson with a report.
+        average_index: z.number().nullish(),
+        red_topics: z.number().nullish(),
+        last_lesson_date: z.string().nullish(),
     })
 );
 

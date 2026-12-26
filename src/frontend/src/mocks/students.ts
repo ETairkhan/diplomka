@@ -6,12 +6,57 @@ const english = { id: "1", name: "Английский язык", teaching_langu
 const math = { id: "2", name: "Математика", teaching_language: "ru" };
 
 export const students = [
-    { id: "1", full_name: "Айгерим Садыкова", birth_date: "2012-05-14", subjects: [english] },
-    { id: "2", full_name: "Даурен Ахметов", birth_date: "2010-11-02", subjects: [math] },
-    { id: "3", full_name: "Тимур Садыков", birth_date: "2015-02-20", subjects: [math] },
-    { id: "4", full_name: "Мадина Ержанова", birth_date: "2011-08-30", subjects: [english] },
-    { id: "5", full_name: "Арсен Беков", birth_date: "2009-06-17", subjects: [math, english] },
-    { id: "6", full_name: "Самал Тулегенова", birth_date: "2013-09-12", subjects: [english] },
+    {
+        id: "1",
+        full_name: "Айгерим Садыкова",
+        birth_date: "2012-05-14",
+        subjects: [english],
+        average_index: 67,
+        red_topics: 1,
+        last_lesson_date: "2026-12-14",
+    },
+    {
+        id: "2",
+        full_name: "Даурен Ахметов",
+        birth_date: "2010-11-02",
+        subjects: [english],
+        average_index: 46,
+        red_topics: 3,
+        last_lesson_date: "2026-12-15",
+    },
+    {
+        id: "3",
+        full_name: "Тимур Садыков",
+        birth_date: "2015-02-20",
+        subjects: [math],
+        average_index: 72,
+        red_topics: 1,
+        last_lesson_date: "2026-12-15",
+    },
+    {
+        id: "4",
+        full_name: "Мадина Ержанова",
+        birth_date: "2011-08-30",
+        subjects: [english],
+        average_index: 63,
+        red_topics: 2,
+        last_lesson_date: "2026-12-12",
+    },
+    {
+        id: "5",
+        full_name: "Арсен Беков",
+        birth_date: "2009-06-17",
+        subjects: [math, english],
+        average_index: 88,
+        red_topics: 0,
+        last_lesson_date: "2026-12-12",
+    },
+    {
+        id: "6",
+        full_name: "Самал Тулегенова",
+        birth_date: "2013-09-12",
+        subjects: [english],
+    },
 ];
 
 // By user id. Parents and students get only these records, other roles get everyone.
