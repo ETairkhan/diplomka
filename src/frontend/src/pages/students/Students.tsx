@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { UserPlus, Users } from "lucide-react";
 import { getStudents } from "@/api/students";
 import { useUser } from "@/auth/auth-context";
+import EmptyState from "@/components/EmptyState";
 import LoadState from "@/components/LoadState";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -74,15 +75,11 @@ function Students() {
                 </PageHeader>
             )}
             {isEmpty ? (
-                <section className="flex min-h-80 flex-col items-center justify-center rounded-xl border bg-card p-6 text-center">
-                    <span className="flex size-16 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-                        <Users className="size-8" />
-                    </span>
-                    <h2 className="mt-3 font-semibold">{t("students.empty")}</h2>
-                    <p className="mt-1.5 text-sm text-muted-foreground">
-                        {t(isAdmin ? "students.emptyText" : "students.emptyForTeacher")}
-                    </p>
-                </section>
+                <EmptyState
+                    icon={Users}
+                    title="students.empty"
+                    text={isAdmin ? "students.emptyText" : "students.emptyForTeacher"}
+                />
             ) : (
                 <StudentTable students={students.data} />
             )}

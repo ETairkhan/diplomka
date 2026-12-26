@@ -1,0 +1,99 @@
+import { http, HttpResponse } from "msw";
+import { API_URL } from "@/api/client";
+import type { Material } from "@/api/materials";
+import type { Topic } from "@/api/topics";
+import { subjects } from "./subjects";
+
+type StoredMaterial = Material & { subject_id: string };
+type StoredTopic = Topic & { subject_id: string; source: "custom" | "material" };
+
+const materials: StoredMaterial[] = [
+    createMaterial("1", "1", "Unit 5 — Travel.pdf", 4_404_019, "2026-12-02T09:00:00Z"),
+    createMaterial("2", "1", "Grammar — Past tenses.pptx", 9_332_326, "2026-12-02T09:10:00Z"),
+    createMaterial("3", "1", "Unit 6 — Food.docx", 1_153_434, new Date().toISOString()),
+    createMaterial("4", "2", "Алгебра, 8 класс.pdf", 12_582_912, "2026-12-05T10:00:00Z"),
+    createMaterial("5", "2", "Формулы.md", 18_432, "2026-12-08T10:00:00Z"),
+];
+
+const topics: StoredTopic[] = [
+    ...createTopics("1", "1", "confirmed", [
+        "Vocabulary: Travel",
+        "Irregular verbs",
+        "Booking a hotel",
+        "At the airport",
+        "Asking for directions",
+        "Prepositions of place",
+        "Comparatives",
+        "Superlatives",
+    ]),
+    ...createTopics("1", "2", "confirmed", [
+        "Present Perfect vs Past Simple",
+        "Questions «Have you ever…?»",
+        "Past Simple",
+        "Past Continuous",
+        "Used to",
+        "Time expressions",
+    ]),
+    ...createTopics("1", "3", "suggested", [
+        "Countable and uncountable nouns",
+        "Some / any",
+        "Food vocabulary",
+    ]),
+    ...createTopics("2", "4", "confirmed", [
+        "Квадратные уравнения",
+        "Теорема Виета",
+        "Квадратный корень",
+        "Линейная функция",
+        "Системы уравнений",
+        "Неравенства",
+    ]),
+    ...createTopics("2", "5", "confirmed", [
+        "Формулы сокращённого умножения",
+        "Свойства степеней",
+        "Разложение на множители",
+    ]),
+];
+
+function createMaterial(
+    id: string,
+    subject_id: string,
+    file_name: string,
+    size_bytes: number,
+    created_at: string
+): StoredMaterial {
+    return { id, subject_id, file_name, size_bytes, status: "ready", created_at };
+}
+
+function createTopics(
+    subject_id: string,
+    source_material_id: string,
+    status: Topic["status"],
+    names: string[]
+): StoredTopic[] {
+    return names.map((name, i) => ({
+        id: `${source_material_id}-${i + 1}`,
+        subject_id,
+        name,
+        status,
+        source: "material",
+        source_material_id,
+    }));
+}
+
+function listOf<T extends { subject_id: string }>(items: T[], subjectId: string) {
+    if (!subjects.some((subject) => subject.id === subjectId)) {
+        const error = { code: "not_found", message: "", request_id: "mock" };
+        return HttpResponse.json({ error }, { status: 404 });
+    }
+    return HttpResponse.json(items.filter((item) => item.subject_id === subjectId));
+}
+
+export const materialHandlers = [
+    http.get<{ id: string }>(`${API_URL}/subjects/:id/materials`, ({ params }) =>
+        listOf(materials, params.id)
+    ),
+
+    http.get<{ id: string }>(`${API_URL}/subjects/:id/topics`, ({ params }) =>
+        listOf(topics, params.id)
+    ),
+];

@@ -14,6 +14,7 @@ import ConsentSettings from "@/pages/consent/ConsentSettings";
 import Team from "@/pages/org-admin/Team";
 import Stub from "@/pages/Stub";
 import Students from "@/pages/students/Students";
+import Subjects from "@/pages/subjects/Subjects";
 import Upload from "@/pages/teacher/Upload";
 
 function cabinet(role: Role, pages?: ReactNode) {
@@ -45,6 +46,7 @@ function App() {
                     "org_admin",
                     <>
                         <Route path="students" element={<Students />} />
+                        <Route path="subjects/:subjectId?" element={<Subjects />} />
                         <Route path="team" element={<Team />} />
                     </>
                 )}
@@ -52,6 +54,7 @@ function App() {
                     "teacher",
                     <>
                         <Route path="students" element={<Students />} />
+                        <Route path="subjects/:subjectId?" element={<Subjects />} />
                         <Route path="upload" element={<Upload />} />
                     </>
                 )}
