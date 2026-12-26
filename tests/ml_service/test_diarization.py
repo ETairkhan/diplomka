@@ -8,6 +8,7 @@ from ml.diarization import (
     format_transcript,
     group_segments,
     is_question,
+    mark_replies,
     merge_speakers,
     pause_threshold_ms,
     refine_by_voice,
@@ -157,6 +158,36 @@ def test_smoothing_gives_a_sentence_one_speaker():
     words = sentence_words(["Да,", "куда", "потом", "вода?"])
     words[0]["speaker"] = "SPEAKER_01"                    # one word jumped to the other speaker
     assert {x["speaker"] for x in smooth_by_sentence(words)} == {"SPEAKER_00"}
+
+
+def _speaker_words(replies, step=500):
+    """[("A", "one two"), ...] -> words without punctuation, `step` ms each."""
+    words = []
+    for speaker, text in replies:
+        for x in text.split():
+            words.append({**w(x, len(words) * step, (len(words) + 1) * step), "speaker": speaker})
+    return words
+
+
+def _labels(words):
+    return "".join(x["speaker"] for x in words)
+
+
+def test_long_text_without_punctuation_is_split_by_speaker():
+    """Whisper lost the full stops: short answers must not go to the teacher."""
+    words = _speaker_words([("T", "what is the past form of go"), ("S", "went"), ("T", "correct and the verb eat"),
+                            ("S", "ate"), ("T", "excellent what about the verb buy")])
+    assert words[-1]["end_ms"] == 10000
+    words.append({**w("now", 10000, 10500), "speaker": "T"})
+    assert _labels(smooth_by_sentence(mark_replies(words))) == _labels(words)
+    assert len(split_sentences(mark_replies(words))) == 5
+
+
+def test_short_sentence_is_split_only_between_whole_replies():
+    replies = _speaker_words([("T", "how are you today"), ("S", "i am fine")])
+    assert _labels(smooth_by_sentence(mark_replies(replies))) == "TTTTSSS"
+    jump = _speaker_words([("S", "yes"), ("T", "where does the water go")])
+    assert set(_labels(smooth_by_sentence(mark_replies(jump)))) == {"T"}
 
 
 def _dialogue():
