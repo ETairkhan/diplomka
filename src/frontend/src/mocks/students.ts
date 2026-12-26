@@ -63,16 +63,20 @@ export const students: StoredStudent[] = [
     },
 ];
 
-// By user id. Parents and students get only these records, other roles get everyone.
-export const ownStudents = new Map([
+// By user id. These users see only the listed records, everybody else sees all students.
+export const ownStudents = new Map<string, string[]>([
     ["3", ["1"]],
     ["4", ["1", "3"]],
 ]);
 
+function ownStudentsOf(request: Request) {
+    const userId = request.headers.get("Authorization")?.replace("Bearer mock-", "") ?? "";
+    return ownStudents.get(userId);
+}
+
 export const studentHandlers = [
     http.get(`${API_URL}/students`, ({ request }) => {
-        const userId = request.headers.get("Authorization")?.replace("Bearer mock-", "") ?? "";
-        const own = ownStudents.get(userId);
+        const own = ownStudentsOf(request);
         return HttpResponse.json(
             students
                 .filter((student) => !own || own.includes(student.id))
@@ -85,6 +89,7 @@ export const studentHandlers = [
         async ({ request }) => {
             const profile = { id: crypto.randomUUID(), ...(await request.json()) };
             students.push({ ...profile, subjects: [] });
+            ownStudentsOf(request)?.push(profile.id);
             return HttpResponse.json(profile, { status: 201 });
         }
     ),

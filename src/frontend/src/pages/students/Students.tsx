@@ -8,6 +8,7 @@ import LoadState from "@/components/LoadState";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import FirstSteps from "./FirstSteps";
 import StudentForm from "./StudentForm";
 import StudentReady from "./StudentReady";
 import StudentTable from "./StudentTable";
@@ -26,6 +27,7 @@ function Students() {
     }
 
     const isAdmin = user.role === "org_admin";
+    const isEmpty = students.data.length === 0;
     const names = students.data.flatMap((s) => s.subjects.map((subject) => subject.name));
     const subjects = [...new Set(names)].join(", ");
     const count = t("students.count", { count: students.data.length });
@@ -48,27 +50,37 @@ function Students() {
 
     return (
         <Dialog open={open} onOpenChange={changeOpen}>
-            <PageHeader
-                title={t("menu.students")}
-                subtitle={subjects ? `${count} · ${subjects}` : count}
-            >
-                {isAdmin && (
-                    <DialogTrigger asChild>
-                        <Button variant="outline" className="h-10 gap-2 px-4">
-                            <UserPlus />
-                            {t("students.add")}
-                        </Button>
-                    </DialogTrigger>
-                )}
-            </PageHeader>
-            {students.data.length === 0 ? (
+            {isAdmin && isEmpty ? (
+                <>
+                    <PageHeader
+                        title={t("students.welcome", { name: user.full_name.split(" ")[0] })}
+                        subtitle={t("students.welcomeText")}
+                    />
+                    <FirstSteps />
+                </>
+            ) : (
+                <PageHeader
+                    title={t("menu.students")}
+                    subtitle={subjects ? `${count} · ${subjects}` : count}
+                >
+                    {isAdmin && (
+                        <DialogTrigger asChild>
+                            <Button variant="outline" className="h-10 gap-2 px-4">
+                                <UserPlus />
+                                {t("students.add")}
+                            </Button>
+                        </DialogTrigger>
+                    )}
+                </PageHeader>
+            )}
+            {isEmpty ? (
                 <section className="flex min-h-80 flex-col items-center justify-center rounded-xl border bg-card p-6 text-center">
                     <span className="flex size-16 items-center justify-center rounded-full bg-secondary text-muted-foreground">
                         <Users className="size-8" />
                     </span>
                     <h2 className="mt-3 font-semibold">{t("students.empty")}</h2>
                     <p className="mt-1.5 text-sm text-muted-foreground">
-                        {t("students.emptyForTeacher")}
+                        {t(isAdmin ? "students.emptyText" : "students.emptyForTeacher")}
                     </p>
                 </section>
             ) : (

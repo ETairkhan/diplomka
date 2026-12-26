@@ -77,6 +77,7 @@ export const handlers = [
         const id = String(users.length + 1);
         const user = createUser(id, input.email, input.full_name, "org_admin");
         users.push(user);
+        ownStudents.set(id, []);
         passwords.set(user.email, input.password);
         return startSession(user, 201);
     }),
