@@ -1,33 +1,116 @@
 import { http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
+import type { Enrollment, Student } from "@/api/students";
 import { consentStatus } from "./consents";
+import { subjects } from "./subjects";
 
-const english = { id: "1", name: "Английский язык", teaching_language: "en" };
-const math = { id: "2", name: "Математика", teaching_language: "ru" };
+type StoredStudent = Omit<Student, "consent_status">;
 
-export const students = [
-    { id: "1", full_name: "Айгерим Садыкова", birth_date: "2012-05-14", subjects: [english] },
-    { id: "2", full_name: "Даурен Ахметов", birth_date: "2010-11-02", subjects: [math] },
-    { id: "3", full_name: "Тимур Садыков", birth_date: "2015-02-20", subjects: [math] },
-    { id: "4", full_name: "Мадина Ержанова", birth_date: "2011-08-30", subjects: [english] },
-    { id: "5", full_name: "Арсен Беков", birth_date: "2009-06-17", subjects: [math, english] },
-    { id: "6", full_name: "Самал Тулегенова", birth_date: "2013-09-12", subjects: [english] },
+const english = { id: "1", name: "Английский язык", teaching_language: "en" as const };
+const math = { id: "2", name: "Математика", teaching_language: "ru" as const };
+
+export const students: StoredStudent[] = [
+    {
+        id: "1",
+        full_name: "Айгерим Садыкова",
+        birth_date: "2012-05-14",
+        subjects: [english],
+        average_index: 67,
+        red_topics: 1,
+        last_lesson_date: "2026-12-14",
+    },
+    {
+        id: "2",
+        full_name: "Даурен Ахметов",
+        birth_date: "2010-11-02",
+        subjects: [english],
+        average_index: 46,
+        red_topics: 3,
+        last_lesson_date: "2026-12-15",
+    },
+    {
+        id: "3",
+        full_name: "Тимур Садыков",
+        birth_date: "2015-02-20",
+        subjects: [math],
+        average_index: 72,
+        red_topics: 1,
+        last_lesson_date: "2026-12-15",
+    },
+    {
+        id: "4",
+        full_name: "Мадина Ержанова",
+        birth_date: "2011-08-30",
+        subjects: [english],
+        average_index: 63,
+        red_topics: 2,
+        last_lesson_date: "2026-12-12",
+    },
+    {
+        id: "5",
+        full_name: "Арсен Беков",
+        birth_date: "2009-06-17",
+        subjects: [math, english],
+        average_index: 88,
+        red_topics: 0,
+        last_lesson_date: "2026-12-12",
+    },
+    {
+        id: "6",
+        full_name: "Самал Тулегенова",
+        birth_date: "2013-09-12",
+        subjects: [english],
+    },
 ];
 
-// By user id. Parents and students get only these records, other roles get everyone.
-export const ownStudents = new Map([
+// By user id. These users see only the listed records, everybody else sees all students.
+export const ownStudents = new Map<string, string[]>([
     ["3", ["1"]],
     ["4", ["1", "3"]],
 ]);
 
+function ownStudentsOf(request: Request) {
+    const userId = request.headers.get("Authorization")?.replace("Bearer mock-", "") ?? "";
+    return ownStudents.get(userId);
+}
+
 export const studentHandlers = [
     http.get(`${API_URL}/students`, ({ request }) => {
-        const userId = request.headers.get("Authorization")?.replace("Bearer mock-", "") ?? "";
-        const own = ownStudents.get(userId);
+        const own = ownStudentsOf(request);
         return HttpResponse.json(
             students
                 .filter((student) => !own || own.includes(student.id))
                 .map((student) => ({ ...student, consent_status: consentStatus(student.id) }))
+        );
+    }),
+
+    http.post<never, { full_name: string; birth_date: string }>(
+        `${API_URL}/students`,
+        async ({ request }) => {
+            const profile = { id: crypto.randomUUID(), ...(await request.json()) };
+            students.push({ ...profile, subjects: [] });
+            ownStudentsOf(request)?.push(profile.id);
+            return HttpResponse.json(profile, { status: 201 });
+        }
+    ),
+
+    http.post<never, Enrollment>(`${API_URL}/enrollments`, async ({ request }) => {
+        const enrollment = await request.json();
+        const student = students.find((s) => s.id === enrollment.student_id);
+        const subject = subjects.find((s) => s.id === enrollment.subject_id);
+        if (!student || !subject) {
+            const error = { code: "not_found", message: "", request_id: "mock" };
+            return HttpResponse.json({ error }, { status: 404 });
+        }
+        student.subjects.push({
+            id: subject.id,
+            name: subject.name,
+            teaching_language: enrollment.teaching_language,
+        });
+        const started_at = new Date().toISOString();
+        return HttpResponse.json(
+            { id: crypto.randomUUID(), ...enrollment, started_at },
+            { status: 201 }
         );
     }),
 ];

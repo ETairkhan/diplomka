@@ -3,6 +3,7 @@ import { API_URL } from "@/api/client";
 import type { AcceptInviteInput, AuthSession, RegisterOrganizationInput, User } from "@/api/client";
 import { consentHandlers } from "./consents";
 import { ownStudents, studentHandlers } from "./students";
+import { subjectHandlers } from "./subjects";
 import { teamHandlers } from "./team";
 
 const PASSWORD = "12345678";
@@ -48,6 +49,7 @@ function errorResponse(status: number, code: string) {
 export const handlers = [
     ...consentHandlers,
     ...studentHandlers,
+    ...subjectHandlers,
     ...teamHandlers,
     http.post(`${API_URL}/auth/login`, async ({ request }) => {
         const { email, password } = (await request.json()) as { email: string; password: string };
@@ -75,6 +77,7 @@ export const handlers = [
         const id = String(users.length + 1);
         const user = createUser(id, input.email, input.full_name, "org_admin");
         users.push(user);
+        ownStudents.set(id, []);
         passwords.set(user.email, input.password);
         return startSession(user, 201);
     }),

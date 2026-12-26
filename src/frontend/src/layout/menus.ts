@@ -31,6 +31,7 @@ export const menus: Record<Role, MenuItem[]> = {
     ],
     org_admin: [
         { path: "students", label: "menu.students", short: "menu.students", icon: Users },
+        { path: "subjects", label: "menu.subjects", short: "menu.materials", icon: BookOpen },
         { path: "team", label: "menu.team", short: "menu.team", icon: UserCog },
         {
             path: "settings",

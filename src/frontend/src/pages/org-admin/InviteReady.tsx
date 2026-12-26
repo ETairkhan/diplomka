@@ -1,10 +1,6 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Copy } from "lucide-react";
-import FormError from "@/components/FormError";
-import { Button } from "@/components/ui/button";
+import CopyLink from "@/components/CopyLink";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { formatDay } from "@/lib/dates";
 import type { CreatedInvite } from "./useCreateInvite";
 
@@ -14,19 +10,6 @@ type Props = {
 
 function InviteReady({ invite }: Props) {
     const { t } = useTranslation();
-    const [copied, setCopied] = useState(false);
-    const [error, setError] = useState("");
-    const url = new URL(invite.invite_url, window.location.origin).href;
-
-    async function copy() {
-        try {
-            await navigator.clipboard.writeText(url);
-            setError("");
-            setCopied(true);
-        } catch {
-            setError("team.copyFailed");
-        }
-    }
 
     return (
         <>
@@ -39,19 +22,7 @@ function InviteReady({ invite }: Props) {
                     })}
                 </DialogDescription>
             </DialogHeader>
-            <div className="flex flex-col gap-3 sm:flex-row">
-                <Input
-                    aria-label={t("team.link")}
-                    value={url}
-                    readOnly
-                    onFocus={(e) => e.target.select()}
-                />
-                <Button className="h-11 px-4" onClick={copy}>
-                    {copied ? <Check /> : <Copy />}
-                    {t(copied ? "common.copied" : "common.copy")}
-                </Button>
-            </div>
-            <FormError error={error} />
+            <CopyLink label={t("team.link")} path={invite.invite_url} />
             <p className="text-xs text-muted-foreground">{t("team.linkNote")}</p>
         </>
     );
