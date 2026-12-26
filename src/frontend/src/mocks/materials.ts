@@ -80,10 +80,14 @@ function createTopics(
     }));
 }
 
+function notFound() {
+    const error = { code: "not_found", message: "", request_id: "mock" };
+    return HttpResponse.json({ error }, { status: 404 });
+}
+
 function listOf<T extends { subject_id: string }>(items: T[], subjectId: string) {
     if (!subjects.some((subject) => subject.id === subjectId)) {
-        const error = { code: "not_found", message: "", request_id: "mock" };
-        return HttpResponse.json({ error }, { status: 404 });
+        return notFound();
     }
     return HttpResponse.json(items.filter((item) => item.subject_id === subjectId));
 }
@@ -98,17 +102,31 @@ function finishProcessing(material: StoredMaterial) {
     );
 }
 
+async function saveFile(subjectId: string, request: Request) {
+    const form = await request.formData();
+    const file = form.get("file") as File;
+    const now = new Date().toISOString();
+    const material = createMaterial(crypto.randomUUID(), subjectId, file.name, file.size, now);
+    material.status = "processing";
+    await delay(1500);
+    materials.unshift(material);
+    setTimeout(() => finishProcessing(material), 8000);
+    return HttpResponse.json(material, { status: 201 });
+}
+
 export const materialHandlers = [
-    http.post<{ id: string }>(`${API_URL}/subjects/:id/materials`, async ({ params, request }) => {
-        const form = await request.formData();
-        const file = form.get("file") as File;
-        const now = new Date().toISOString();
-        const material = createMaterial(crypto.randomUUID(), params.id, file.name, file.size, now);
-        material.status = "processing";
-        await delay(1500);
-        materials.unshift(material);
-        setTimeout(() => finishProcessing(material), 8000);
-        return HttpResponse.json(material, { status: 201 });
+    http.post<{ id: string }>(`${API_URL}/subjects/:id/materials`, ({ params, request }) =>
+        saveFile(params.id, request)
+    ),
+
+    http.put<{ id: string }>(`${API_URL}/materials/:id`, async ({ params, request }) => {
+        const old = materials.find(({ id, status }) => id === params.id && status !== "replaced");
+        if (!old) {
+            return notFound();
+        }
+        const response = await saveFile(old.subject_id, request);
+        old.status = "replaced";
+        return response;
     }),
 
     http.get<{ id: string }>(`${API_URL}/subjects/:id/materials`, ({ params }) =>

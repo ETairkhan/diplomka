@@ -8,10 +8,11 @@ type Props = {
     size: number;
     uploaded: string;
     status: ReactNode;
+    action?: ReactNode;
     children?: ReactNode;
 };
 
-function FileRow({ name, size, uploaded, status, children }: Props) {
+function FileRow({ name, size, uploaded, status, action, children }: Props) {
     const details = [fileType(name), formatSize(size), uploaded];
 
     return (
@@ -24,7 +25,7 @@ function FileRow({ name, size, uploaded, status, children }: Props) {
                     <div className="min-w-0 grow">
                         <p className="font-medium wrap-anywhere text-foreground">{name}</p>
                         {children}
-                        <div className="xl:hidden">
+                        <div className="@3xl:hidden">
                             <p className="mt-0.5 mb-1.5 text-xs text-muted-foreground">
                                 {details.join(" · ")}
                             </p>
@@ -34,11 +35,12 @@ function FileRow({ name, size, uploaded, status, children }: Props) {
                 </div>
             </TableCell>
             {details.map((detail, i) => (
-                <TableCell key={i} className="hidden xl:table-cell">
+                <TableCell key={i} className="hidden @3xl:table-cell">
                     {detail}
                 </TableCell>
             ))}
-            <TableCell className="hidden xl:table-cell">{status}</TableCell>
+            <TableCell className="hidden @3xl:table-cell">{status}</TableCell>
+            <TableCell className="pl-0 text-right">{action}</TableCell>
         </TableRow>
     );
 }

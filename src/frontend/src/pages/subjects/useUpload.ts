@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { uploadMaterial } from "@/api/materials";
+import { replaceMaterial, uploadMaterial } from "@/api/materials";
 import type { NewMaterial } from "./schemas";
 
-type Upload = NewMaterial & { subjectId: string };
+export type Upload = NewMaterial & { subjectId: string; replacedId?: string };
 
 function useUpload() {
     const queryClient = useQueryClient();
@@ -14,8 +14,10 @@ function useUpload() {
     const upload = useMutation({
         // By default an upload without a connection waits silently and never fails.
         networkMode: "always",
-        mutationFn: ({ subjectId, file, teaching_language }: Upload) =>
-            uploadMaterial(subjectId, file, teaching_language, setProgress),
+        mutationFn: ({ subjectId, replacedId, file, teaching_language }: Upload) =>
+            replacedId
+                ? replaceMaterial(replacedId, file, teaching_language, setProgress)
+                : uploadMaterial(subjectId, file, teaching_language, setProgress),
         onMutate: () => setProgress(undefined),
         onSuccess: (_data, { subjectId }) => refreshFiles(subjectId),
         onError: (_error, { subjectId }) => {

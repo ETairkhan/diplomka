@@ -17,14 +17,29 @@ export async function getMaterials(subjectId: string): Promise<Material[]> {
     return materialsResponse.parse(await request<unknown>(`/subjects/${subjectId}/materials`));
 }
 
+function createForm(file: File, language: "en" | "ru"): FormData {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("teaching_language", language);
+    return form;
+}
+
 export async function uploadMaterial(
     subjectId: string,
     file: File,
     language: "en" | "ru",
     onProgress: (percent: number) => void
 ): Promise<void> {
-    const body = new FormData();
-    body.append("file", file);
-    body.append("teaching_language", language);
+    const body = createForm(file, language);
     await request(`/subjects/${subjectId}/materials`, { method: "POST", body }, onProgress);
+}
+
+export async function replaceMaterial(
+    materialId: string,
+    file: File,
+    language: "en" | "ru",
+    onProgress: (percent: number) => void
+): Promise<void> {
+    const body = createForm(file, language);
+    await request(`/materials/${materialId}`, { method: "PUT", body }, onProgress);
 }

@@ -50,8 +50,9 @@ function Dropzone({ uploading, error, onUpload }: Props) {
         send(event.dataTransfer.files);
     }
 
+    // Without its own form the languages here and in the replacement window are one radio group.
     return (
-        <div className="flex flex-col gap-4 p-4 md:p-6">
+        <form onSubmit={(event) => event.preventDefault()} className="flex flex-col gap-4">
             <div className="sm:w-64">
                 <RadioTabs
                     label="subjects.language"
@@ -103,7 +104,7 @@ function Dropzone({ uploading, error, onUpload }: Props) {
                 </Button>
             </div>
             <FormError error={errors.file?.message ?? error} />
-        </div>
+        </form>
     );
 }
 
