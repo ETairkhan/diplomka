@@ -17,8 +17,9 @@ Status:
 - Stage 0 (ffmpeg) and stage 2 (faster-whisper large-v3): done, with the language of every segment (`ml/language.py`).
 - Stage 3 (pyannote + voice check, teacher detection, student pauses): done, results below.
 - LLM adapter, anonymiser and JSON check: done (`ml/llm/`), see below. Not yet run with a real key.
-- Topics from materials (`ml/topics.py`) and stage 4, the analysis (`ml/analysis.py`): the code is done and tested with prepared
-  answers. The prompts have not been run on a real model yet, so their quality is unknown.
+- Topics from materials (`ml/topics.py`) and stage 4, the analysis (`ml/analysis.py`): done. Checked on 27.12.2026 with
+  `gemini-4-hydrogen` on three role-played dialogues: every answer had valid JSON on the first attempt, and all 6 mistakes
+  of the CAP dialogue were found. It is a small check with a short material, not the agreement with teachers (NFR-5.5).
 - Stages 1 and 5 and the queue worker: not connected yet.
 
 ## Setup
@@ -104,6 +105,9 @@ All requests go through `LLMAdapter.ask` (`ml/llm/adapter.py`, ADR-002). Setting
 | `LLM_MODEL` | name of the model, for example `claude-opus-5-6` |
 | `LLM_API_KEY` | the key; never commit it |
 | `LLM_BASE_URL` | only for `openai_compatible`, for example `http://localhost:8000/v1` |
+
+Gemini works through `openai_compatible` with `https://generativelanguage.googleapis.com/v1beta/openai`. Texts of its free tier
+are used to improve Google products: send only test dialogues there, never real lessons.
 
 - Names and contacts are replaced with labels inside `ask`, so a stage can not forget it. The table "label - name" is not sent.
   Nicknames that are not in `SHORT_FORMS` and names of other people are not found.

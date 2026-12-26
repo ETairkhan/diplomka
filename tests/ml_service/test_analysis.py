@@ -117,6 +117,22 @@ def test_topic_that_was_not_discussed():
     assert result.data["topics"][1]["status"] == "not_assessed"
 
 
+def test_numbers_of_topics_become_titles():
+    texts = {"summary": "Тема T2 не усвоена, T9 нет.", "recommendations": ["Повторить T2."]}
+    result, _ = run(broken(lambda a: a.update(texts)))
+    assert result.data["summary"] == "Тема «Теорема Виета» не усвоена, T9 нет."
+    assert result.data["recommendations"] == ["Повторить «Теорема Виета»."]
+
+
+def test_nothing_is_outside_when_there_are_no_materials():
+    def change(a):
+        for t in a["topics"]:
+            t["evidence"][0]["material_part"] = None
+
+    result = analyse(TRANSCRIPT, TOPICS, PEOPLE, LLMAdapter(FakeProvider(broken(change))))
+    assert result.data["outside_material"] == []
+
+
 def test_long_materials_keep_the_closest_parts():
     parts = [Part(1, "page", "История древнего мира " * 10), Part(2, "page", "Дискриминанта уравнения " * 10)]
     chosen = choose_parts([("a.pdf", parts)], "T1: Дискриминант уравнений", limit=300)
