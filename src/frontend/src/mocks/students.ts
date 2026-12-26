@@ -1,11 +1,15 @@
 import { http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
+import type { Enrollment, Student } from "@/api/students";
 import { consentStatus } from "./consents";
+import { subjects } from "./subjects";
 
-const english = { id: "1", name: "Английский язык", teaching_language: "en" };
-const math = { id: "2", name: "Математика", teaching_language: "ru" };
+type StoredStudent = Omit<Student, "consent_status">;
 
-export const students = [
+const english = { id: "1", name: "Английский язык", teaching_language: "en" as const };
+const math = { id: "2", name: "Математика", teaching_language: "ru" as const };
+
+export const students: StoredStudent[] = [
     {
         id: "1",
         full_name: "Айгерим Садыкова",
@@ -73,6 +77,35 @@ export const studentHandlers = [
             students
                 .filter((student) => !own || own.includes(student.id))
                 .map((student) => ({ ...student, consent_status: consentStatus(student.id) }))
+        );
+    }),
+
+    http.post<never, { full_name: string; birth_date: string }>(
+        `${API_URL}/students`,
+        async ({ request }) => {
+            const profile = { id: crypto.randomUUID(), ...(await request.json()) };
+            students.push({ ...profile, subjects: [] });
+            return HttpResponse.json(profile, { status: 201 });
+        }
+    ),
+
+    http.post<never, Enrollment>(`${API_URL}/enrollments`, async ({ request }) => {
+        const enrollment = await request.json();
+        const student = students.find((s) => s.id === enrollment.student_id);
+        const subject = subjects.find((s) => s.id === enrollment.subject_id);
+        if (!student || !subject) {
+            const error = { code: "not_found", message: "", request_id: "mock" };
+            return HttpResponse.json({ error }, { status: 404 });
+        }
+        student.subjects.push({
+            id: subject.id,
+            name: subject.name,
+            teaching_language: enrollment.teaching_language,
+        });
+        const started_at = new Date().toISOString();
+        return HttpResponse.json(
+            { id: crypto.randomUUID(), ...enrollment, started_at },
+            { status: 201 }
         );
     }),
 ];

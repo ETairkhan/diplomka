@@ -10,13 +10,14 @@ import { useMe } from "@/auth/auth-context";
 import Field from "@/components/Field";
 import FormError from "@/components/FormError";
 import PasswordInput from "@/components/PasswordInput";
+import RadioTabs from "@/components/RadioTabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import CardLayout from "@/layout/CardLayout";
 import { inviteSchema } from "./schemas";
 import type { InviteForm } from "./schemas";
 
-const languages = ["ru", "en"];
+const languages = { ru: "invite.ru", en: "invite.en" };
 
 function errorKey(error: unknown): string {
     if (error instanceof ApiError && error.status === 409) {
@@ -124,27 +125,11 @@ function Invite() {
                         {...register("password")}
                     />
                 </Field>
-                <fieldset>
-                    <legend className="mb-1.5 text-[13px] leading-4 font-medium">
-                        {t("invite.lang")}
-                    </legend>
-                    <div className="grid grid-cols-2 gap-1 rounded-lg bg-secondary p-1">
-                        {languages.map((lang) => (
-                            <label
-                                key={lang}
-                                className="flex h-8 cursor-pointer items-center justify-center rounded-md text-sm text-muted-foreground hover:text-foreground has-checked:bg-card has-checked:font-medium has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
-                            >
-                                <input
-                                    type="radio"
-                                    value={lang}
-                                    className="sr-only"
-                                    {...register("report_language")}
-                                />
-                                {t("invite." + lang)}
-                            </label>
-                        ))}
-                    </div>
-                </fieldset>
+                <RadioTabs
+                    label="invite.lang"
+                    options={languages}
+                    {...register("report_language")}
+                />
                 <FormError error={error} />
                 <Button
                     type="submit"
