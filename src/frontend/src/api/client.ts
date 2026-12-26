@@ -1,4 +1,5 @@
 import { z } from "zod";
+import upload from "./upload";
 
 export const API_URL = import.meta.env.VITE_API_URL || "/api";
 
@@ -76,25 +77,36 @@ export class ApiError extends Error {
 let accessToken: string | null = null;
 let refreshing: Promise<AuthSession> | null = null;
 
-async function send(path: string, init: RequestInit): Promise<Response> {
+async function send(
+    path: string,
+    init: RequestInit,
+    onProgress?: (percent: number) => void
+): Promise<Response> {
     const headers = new Headers(init.headers);
     headers.set("Accept", "application/json");
-    if (init.body && !headers.has("Content-Type")) {
+    // For a form with a file the browser sets the type itself, together with the boundary.
+    if (typeof init.body === "string") {
         headers.set("Content-Type", "application/json");
     }
     if (accessToken) {
         headers.set("Authorization", `Bearer ${accessToken}`);
     }
-    return fetch(`${API_URL}${path}`, { ...init, credentials: "include", headers });
+    const url = API_URL + path;
+    const options: RequestInit = { ...init, credentials: "include", headers };
+    return onProgress ? upload(url, options, onProgress) : fetch(url, options);
 }
 
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    let response = await send(path, init);
+export async function request<T>(
+    path: string,
+    init: RequestInit = {},
+    onProgress?: (percent: number) => void
+): Promise<T> {
+    let response = await send(path, init, onProgress);
 
     // On /auth/* a 401 means a wrong password or a dead refresh token, not an expired access token.
     if (response.status === 401 && !path.startsWith("/auth/")) {
         await refreshSession();
-        response = await send(path, init);
+        response = await send(path, init, onProgress);
     }
 
     if (!response.ok) {

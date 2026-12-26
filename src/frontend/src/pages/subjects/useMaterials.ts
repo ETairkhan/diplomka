@@ -1,6 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { getMaterials } from "@/api/materials";
+import type { Material } from "@/api/materials";
 import { getTopics } from "@/api/topics";
+
+function isInProgress({ status }: Material) {
+    return status === "uploaded" || status === "processing";
+}
 
 function useMaterials(subjectId: string) {
     return useQuery({
@@ -11,6 +16,7 @@ function useMaterials(subjectId: string) {
             const topics = await getTopics(subjectId);
             return { files: files.filter((file) => file.status !== "replaced"), topics };
         },
+        refetchInterval: ({ state }) => state.data?.files.some(isInProgress) && 5000,
     });
 }
 

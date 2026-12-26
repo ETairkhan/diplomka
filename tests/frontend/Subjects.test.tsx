@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { onlineManager } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { expect, test } from "vitest";
 import { API_URL, login } from "@/api/client";
@@ -147,4 +148,16 @@ test("if a subject is not saved the form stays open", async () => {
     save(form, "Химия");
     expect(await form.findByRole("alert")).toHaveTextContent("Ошибка сервера");
     expect(form.getByLabelText("Название предмета")).toHaveValue("Химия");
+});
+
+test("without a connection the form shows an error", async () => {
+    server.use(http.post(`${API_URL}/subjects`, () => HttpResponse.error()));
+    const form = await openForm();
+    onlineManager.setOnline(false);
+    try {
+        save(form, "Химия");
+        expect(await form.findByRole("alert")).toHaveTextContent("Ошибка сервера");
+    } finally {
+        onlineManager.setOnline(true);
+    }
 });

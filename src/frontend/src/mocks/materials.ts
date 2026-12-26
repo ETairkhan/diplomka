@@ -1,4 +1,4 @@
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
 import type { Material } from "@/api/materials";
 import type { Topic } from "@/api/topics";
@@ -88,7 +88,29 @@ function listOf<T extends { subject_id: string }>(items: T[], subjectId: string)
     return HttpResponse.json(items.filter((item) => item.subject_id === subjectId));
 }
 
+function finishProcessing(material: StoredMaterial) {
+    material.status = "ready";
+    topics.push(
+        ...createTopics(material.subject_id, material.id, "suggested", [
+            "Основные понятия",
+            "Примеры и упражнения",
+        ])
+    );
+}
+
 export const materialHandlers = [
+    http.post<{ id: string }>(`${API_URL}/subjects/:id/materials`, async ({ params, request }) => {
+        const form = await request.formData();
+        const file = form.get("file") as File;
+        const now = new Date().toISOString();
+        const material = createMaterial(crypto.randomUUID(), params.id, file.name, file.size, now);
+        material.status = "processing";
+        await delay(1500);
+        materials.unshift(material);
+        setTimeout(() => finishProcessing(material), 8000);
+        return HttpResponse.json(material, { status: 201 });
+    }),
+
     http.get<{ id: string }>(`${API_URL}/subjects/:id/materials`, ({ params }) =>
         listOf(materials, params.id)
     ),

@@ -27,6 +27,8 @@ function SubjectForm({ onCreated }: Props) {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
     const creation = useMutation({
+        // By default a request made offline waits silently and is sent later, even from a closed window.
+        networkMode: "always",
         mutationFn: createSubject,
         onSuccess: () => queryClient.invalidateQueries({ queryKey: ["subjects"] }),
     });
