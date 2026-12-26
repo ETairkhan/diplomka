@@ -5,3 +5,7 @@ export function initials(name: string): string {
         .map((w) => w[0].toUpperCase())
         .join("");
 }
+
+export function fillNames(text: string, names: Record<string, string>): string {
+    return text.replace(/{{(\w+)}}/g, (mark, key) => names[key] ?? mark);
+}

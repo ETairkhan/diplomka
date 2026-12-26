@@ -1,7 +1,8 @@
 import { http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
 import type { AcceptInviteInput, AuthSession, RegisterOrganizationInput, User } from "@/api/client";
-import { studentHandlers } from "./students";
+import { consentHandlers } from "./consents";
+import { ownStudents, studentHandlers } from "./students";
 import { teamHandlers } from "./team";
 
 const PASSWORD = "12345678";
@@ -21,7 +22,7 @@ const invite = {
     role: "parent",
     org_name: "Bilim",
     inviter_name: "Алия Нурланова",
-    student_name: "Айгерим Садыкова",
+    student_name: "Самал Тулегенова",
 };
 
 const failedLogins = new Map<string, number>();
@@ -45,6 +46,7 @@ function errorResponse(status: number, code: string) {
 }
 
 export const handlers = [
+    ...consentHandlers,
     ...studentHandlers,
     ...teamHandlers,
     http.post(`${API_URL}/auth/login`, async ({ request }) => {
@@ -93,8 +95,9 @@ export const handlers = [
         let user = users.find((u) => u.email === invite.email);
         if (!user) {
             const id = String(users.length + 1);
-            user = createUser(id, invite.email, "Марат Садыков", "parent");
+            user = createUser(id, invite.email, "Динара Тулегенова", "parent");
             users.push(user);
+            ownStudents.set(id, ["6"]);
         }
         user.report_language = input.report_language;
         passwords.set(user.email, input.password);

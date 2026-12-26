@@ -18,3 +18,12 @@ export function useMe(): Auth {
     }
     return auth;
 }
+
+// For pages behind RequireAuth, where somebody is always signed in.
+export function useUser(): User {
+    const { user } = useMe();
+    if (!user) {
+        throw new Error("useUser must be used behind RequireAuth");
+    }
+    return user;
+}
