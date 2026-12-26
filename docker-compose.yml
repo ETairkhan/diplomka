@@ -112,6 +112,12 @@ services:
           --request PUT \
           --data '{"durable":true,"auto_delete":false,"arguments":{}}' \
           http://rabbitmq:15672/api/queues/%2F/ml.events
+        # A long lesson takes more than the default 30 minutes: 4 hours to acknowledge a task
+        curl --fail --silent --show-error --user "$${RABBITMQ_USER}:$${RABBITMQ_PASSWORD}" \
+          --header "content-type: application/json" \
+          --request PUT \
+          --data '{"pattern":"^ml\\.tasks$$","definition":{"consumer-timeout":14400000},"apply-to":"queues"}' \
+          http://rabbitmq:15672/api/policies/%2F/ml-tasks-timeout
     restart: "no"
 
   redis:

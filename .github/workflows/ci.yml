@@ -89,6 +89,18 @@ jobs:
   ml:
     name: ML service
     runs-on: ubuntu-latest
+    services:
+      rabbitmq:
+        image: rabbitmq:3-management
+        ports: ["5672:5672"]
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-timeout 10s --health-retries 20
+      minio:
+        image: bitnamilegacy/minio:2025.7.23-debian-12-r5
+        env:
+          MINIO_ROOT_USER: ci-user
+          MINIO_ROOT_PASSWORD: ci-password
+        ports: ["9000:9000"]
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -121,3 +133,7 @@ jobs:
         run: pytest tests/ml_service
         env:
           ASR_DEVICE: cpu
+          WORKER_TEST_RABBITMQ_URL: amqp://guest:guest@localhost:5672/
+          MINIO_ENDPOINT: localhost:9000
+          MINIO_ACCESS_KEY: ci-user
+          MINIO_SECRET_KEY: ci-password
