@@ -120,6 +120,7 @@ func TestOpenAPIRoutes(t *testing.T) {
 		"operationId: registerLesson",
 		"operationId: getLesson",
 		"operationId: confirmLessonUpload",
+		"operationId: listStudents",
 		"LessonUploadResponse:",
 	} {
 		if !strings.Contains(rec.Body.String(), operation) {
@@ -139,6 +140,7 @@ func TestOpenAPIRoutes(t *testing.T) {
 		t.Fatalf("parse OpenAPI YAML: %v", err)
 	}
 	if spec.Paths["/lessons"]["get"].OperationID != "listLessons" ||
+		spec.Paths["/students"]["get"].OperationID != "listStudents" ||
 		spec.Paths["/lessons"]["post"].OperationID != "registerLesson" ||
 		spec.Paths["/lessons/{lesson_id}"]["get"].OperationID != "getLesson" ||
 		spec.Paths["/lessons/{lesson_id}/upload-complete"]["post"].OperationID != "confirmLessonUpload" {

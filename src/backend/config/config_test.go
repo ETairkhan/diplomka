@@ -7,9 +7,52 @@ import (
 
 func TestLoadDefaultPort(t *testing.T) {
 	t.Setenv("APP_PORT", "")
+	t.Setenv("JWT_SECRET", "")
 	cfg := Load()
 	if cfg.Port != "8080" {
 		t.Errorf("expected port 8080, got %s", cfg.Port)
+	}
+}
+
+func TestValidateRequiresPrivateJWTSecret(t *testing.T) {
+	for _, secret := range []string{
+		"",
+		"short-secret",
+		"replace-with-a-long-random-secret",
+		"change-me-to-a-long-random-string",
+	} {
+		cfg := Config{JWTSecret: secret, Env: "development"}
+		if err := cfg.Validate(); err == nil {
+			t.Errorf("accepted unsafe JWT secret %q", secret)
+		}
+	}
+	if err := (Config{
+		JWTSecret: "0123456789abcdef0123456789abcdef",
+		Env:       "development",
+	}).Validate(); err != nil {
+		t.Fatalf("rejected configured private-length secret: %v", err)
+	}
+}
+
+func TestValidateRequiresConsentContactSettingsInProduction(t *testing.T) {
+	cfg := Config{
+		Env:       "production",
+		JWTSecret: "0123456789abcdef0123456789abcdef",
+	}
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("production accepted missing consent operator details")
+	}
+
+	cfg.ConsentOperator = "Configured Operator"
+	cfg.ConsentOperatorBIN = "123456789012"
+	cfg.ConsentContactEmail = "consent@example.test"
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("rejected configured production consent settings: %v", err)
+	}
+
+	cfg.ConsentContactEmail = "not an email"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("production accepted an invalid consent contact email")
 	}
 }
 

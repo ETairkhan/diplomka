@@ -1,9 +1,12 @@
 package config
 
 import (
+	"errors"
 	"net"
+	"net/mail"
 	"net/url"
 	"os"
+	"strings"
 )
 
 type Config struct {
@@ -58,6 +61,29 @@ func Load() Config {
 		ConsentOperatorBIN:  get("CONSENT_OPERATOR_BIN", ""),
 		ConsentContactEmail: get("CONSENT_CONTACT_EMAIL", ""),
 	}
+}
+
+func (c Config) Validate() error {
+	secret := strings.TrimSpace(c.JWTSecret)
+	if len(secret) < 32 {
+		return errors.New("JWT_SECRET must be configured with at least 32 bytes")
+	}
+	switch strings.ToLower(secret) {
+	case "replace-with-a-long-random-secret", "change-me-to-a-long-random-string":
+		return errors.New("JWT_SECRET must not use a repository example value")
+	}
+	if c.Env == "production" {
+		if strings.TrimSpace(c.ConsentOperator) == "" ||
+			strings.TrimSpace(c.ConsentOperatorBIN) == "" ||
+			strings.TrimSpace(c.ConsentContactEmail) == "" {
+			return errors.New("CONSENT_OPERATOR_NAME, CONSENT_OPERATOR_BIN, and CONSENT_CONTACT_EMAIL are required in production")
+		}
+		address, err := mail.ParseAddress(c.ConsentContactEmail)
+		if err != nil || address.Address != c.ConsentContactEmail {
+			return errors.New("CONSENT_CONTACT_EMAIL must be a valid email address")
+		}
+	}
+	return nil
 }
 
 func (c Config) DatabaseURL() string {

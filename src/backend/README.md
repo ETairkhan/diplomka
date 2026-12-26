@@ -16,9 +16,18 @@ api` to inspect JSON logs and their `request_id` fields.
 Authentication routes are documented in the OpenAPI specification. Organization
 registration and login return a 15-minute bearer access token; the 30-day
 refresh token is set as an HttpOnly cookie and rotated by `POST /api/auth/refresh`.
-The frontend must send requests with credentials enabled. Set a random
-`JWT_SECRET` of at least 32 bytes and configure `REDIS_URL` before starting the
-API. Redis stores refresh tokens and the 15-minute login lockout state.
+The frontend must send requests with credentials enabled. Set a private random
+`JWT_SECRET` of at least 32 bytes in `.env` before starting the API (for example,
+generate one with `openssl rand -hex 32`). The API rejects a missing secret or
+known repository example values before connecting to its dependencies. In
+production also set the legal operator's real `CONSENT_OPERATOR_NAME`,
+`CONSENT_OPERATOR_BIN`, and `CONSENT_CONTACT_EMAIL`; startup rejects empty or
+invalid settings instead of serving consent text that would fail with 503.
+Never commit `.env`.
+Configure `REDIS_URL`; Redis stores refresh tokens and the 15-minute login
+lockout state.
+The Nginx gateway adds a Content Security Policy and `X-Frame-Options: DENY`
+to its responses.
 `PATCH /api/me` updates the authenticated user's name and report language
 (`ru` or `en`); email cannot be changed. `GET /api/organization/settings`
 returns settings for the caller's own organization. Only its administrator can
@@ -42,7 +51,8 @@ Administrators create student profiles with `POST /api/students`. The profile
 can then be referenced by student and parent invitations. `GET /api/students`
 lists students with active subjects, teaching languages, and processing/training
 consent states. Organization administrators see their organization's roster;
-teachers see only students assigned to them through active enrollments.
+teachers see only students assigned to them through active enrollments,
+parents see their linked children, and students see only their own record.
 
 Organization administrators create subjects with `POST /api/subjects`; both
 administrators and teachers can list their organization's subjects with

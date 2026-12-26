@@ -890,8 +890,8 @@ paths:
   /students:
     get:
       operationId: listStudents
-      summary: List students visible to the organization administrator or teacher
-      description: Organization administrators see all students in their organization; teachers see only students with their own active enrollment. Subjects, teaching languages, and current consent statuses are included.
+      summary: List students visible to the authenticated user
+      description: Organization administrators see all students in their organization; teachers see only their actively assigned students; parents see their linked children; students see their own record. Subjects, teaching languages, and current consent statuses are included.
       security:
         - bearerAuth: []
       responses:
@@ -906,7 +906,11 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          description: The authenticated role cannot list students.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
         "500":

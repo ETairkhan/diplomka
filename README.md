@@ -103,6 +103,10 @@ cp .env.example .env
 cp src/frontend/.env.example src/frontend/.env
 ```
 
+Before starting the API, set a private signing key in `.env`, for example with
+`openssl rand -hex 32`. For a production deployment, also enter the real
+operator name, BIN, and contact email in the three `CONSENT_*` settings; the
+API will refuse to start in production until they are set. Do not commit `.env`.
 
 Start PostgreSQL, apply the database migrations, then start the services:
 
