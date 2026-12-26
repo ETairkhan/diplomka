@@ -150,6 +150,12 @@ func TestAuthenticationRoutesAndOpenAPI(t *testing.T) {
 			status:        http.StatusOK,
 			openAPIRoute:  "  /students/{student_id}:\n    get:",
 		},
+		{
+			method: http.MethodGet, path: "/students",
+			authorization: "Bearer parent-token",
+			status:        http.StatusOK,
+			openAPIRoute:  "operationId: listStudents",
+		},
 	}
 
 	for _, test := range cases {

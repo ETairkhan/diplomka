@@ -42,10 +42,14 @@ func TestCreateStudentRequiresOrganizationAdministrator(t *testing.T) {
 	}
 }
 
-func TestListStudentsAllowsOnlyOrganizationAdminAndTeacher(t *testing.T) {
+func TestListStudentsReturnsOnlyStudentsVisibleToRole(t *testing.T) {
 	teacher := models.User{ID: "teacher-id", OrganizationID: "org-id", Role: "teacher"}
 	parent := models.User{ID: "parent-id", OrganizationID: "org-id", Role: "parent"}
-	users := fakeCurrentUsers{byToken: map[string]models.User{"teacher": teacher, "parent": parent}}
+	student := models.User{ID: "student-id", OrganizationID: "org-id", Role: "student"}
+	systemAdmin := models.User{ID: "system-admin-id", OrganizationID: "org-id", Role: "system_admin"}
+	users := fakeCurrentUsers{byToken: map[string]models.User{
+		"teacher": teacher, "parent": parent, "student": student, "system-admin": systemAdmin,
+	}}
 	repository := &fakeStudentAccessRepository{studentList: []models.StudentListItem{
 		{ID: "assigned-student"},
 	}}
@@ -58,10 +62,23 @@ func TestListStudentsAllowsOnlyOrganizationAdminAndTeacher(t *testing.T) {
 	if err != nil || len(students) != 1 || repository.listedUser.ID != teacher.ID {
 		t.Fatalf("teacher student list: students=%+v user=%+v err=%v", students, repository.listedUser, err)
 	}
-	if _, err := service.ListStudents(context.Background(), "parent"); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("parent could list organization students: %v", err)
+
+	for _, test := range []struct {
+		token string
+		user  models.User
+	}{
+		{token: "parent", user: parent},
+		{token: "student", user: student},
+	} {
+		students, err := service.ListStudents(context.Background(), test.token)
+		if err != nil || len(students) != 1 || repository.listedUser.ID != test.user.ID {
+			t.Fatalf("list for role %q: students=%+v user=%+v err=%v", test.user.Role, students, repository.listedUser, err)
+		}
 	}
-	if repository.listedUser.ID != teacher.ID {
-		t.Fatalf("repository called for forbidden role: %+v", repository.listedUser)
+	if _, err := service.ListStudents(context.Background(), "system-admin"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("unsupported role could list students: %v", err)
+	}
+	if repository.listedUser.ID != student.ID {
+		t.Fatalf("repository called for unsupported role: %+v", repository.listedUser)
 	}
 }

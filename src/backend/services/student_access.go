@@ -77,7 +77,7 @@ func (s *StudentService) ListStudents(ctx context.Context, accessToken string) (
 	if err != nil {
 		return nil, err
 	}
-	if user.Role != "org_admin" && user.Role != "teacher" {
+	if user.Role != "org_admin" && user.Role != "teacher" && user.Role != "parent" && user.Role != "student" {
 		return nil, ErrForbidden
 	}
 	students, err := s.students.ListStudents(ctx, user)

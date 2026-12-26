@@ -947,13 +947,26 @@ func (p *Postgres) ListStudents(ctx context.Context, user models.User) ([]models
 		  ON subject.id = e.subject_id AND subject.organization_id = s.organization_id
 		WHERE s.organization_id = $1
 		  AND (
-		    $2 <> 'teacher'
-		    OR EXISTS (
-		      SELECT 1 FROM enrollments AS own
-		      JOIN subjects AS own_subject ON own_subject.id = own.subject_id
-		      WHERE own.student_id = s.id AND own.teacher_id = $3 AND own.ended_at IS NULL
-		        AND own_subject.organization_id = s.organization_id
+		    (
+		      $2 IN ('org_admin', 'teacher')
+		      AND (
+		        $2 <> 'teacher'
+		        OR EXISTS (
+		          SELECT 1 FROM enrollments AS own
+		          JOIN subjects AS own_subject ON own_subject.id = own.subject_id
+		          WHERE own.student_id = s.id AND own.teacher_id = $3 AND own.ended_at IS NULL
+		            AND own_subject.organization_id = s.organization_id
+		        )
+		      )
 		    )
+		    OR (
+		      $2 = 'parent'
+		      AND EXISTS (
+		        SELECT 1 FROM parent_students AS link
+		        WHERE link.parent_id = $3 AND link.student_id = s.id
+		      )
+		    )
+		    OR ($2 = 'student' AND s.user_id = $3)
 		  )
 		ORDER BY s.full_name, s.id, subject.name
 	`, user.OrganizationID, user.Role, user.ID)
