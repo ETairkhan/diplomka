@@ -17,7 +17,10 @@ Status:
 - Stage 0 (ffmpeg) and stage 2 (faster-whisper large-v3): done, with the language of every segment (`ml/language.py`).
 - Stage 3 (pyannote + voice check, teacher detection, student pauses): done, results below.
 - LLM adapter, anonymiser and JSON check: done (`ml/llm/`), see below. Not yet run with a real key.
-- Stages 1, 4 and 5: not connected yet.
+- Topics from materials (`ml/topics.py`) and stage 4, the analysis (`ml/analysis.py`): done. Checked on 27.12.2026 with
+  `gemini-4-hydrogen` on three role-played dialogues: every answer had valid JSON on the first attempt, and all 6 mistakes
+  of the CAP dialogue were found. It is a small check with a short material, not the agreement with teachers (NFR-5.5).
+- Stages 1 and 5 and the queue worker: not connected yet.
 
 ## Setup
 
@@ -116,6 +119,9 @@ All requests go through `LLMAdapter.ask` (`ml/llm/adapter.py`, ADR-002). Setting
 | `LLM_API_KEY` | the key; never commit it |
 | `LLM_BASE_URL` | only for `openai_compatible`, for example `http://localhost:8000/v1` |
 
+Gemini works through `openai_compatible` with `https://generativelanguage.googleapis.com/v1beta/openai`. Texts of its free tier
+are used to improve Google products: send only test dialogues there, never real lessons.
+
 - Names and contacts are replaced with labels inside `ask`, so a stage can not forget it. The table "label - name" is not sent.
   Nicknames that are not in `SHORT_FORMS` and names of other people are not found.
 - An answer that does not fit the schema is asked for again, 3 attempts in total, then `LLMAnswerError`:
@@ -134,3 +140,21 @@ python -m ml.topics lecture.pdf --language ru         # suggested topics, needs 
 PDF, DOCX, PPTX, TXT and MD up to 20 MB. A PDF without a text layer (a scan) and a damaged file give a clear error.
 The place is a page (PDF), a slide (PPTX) or a section (DOCX, TXT, MD: these files do not store page numbers).
 The queue contract has no field for the place, so for now it is the last sentence of the topic description.
+
+## Lesson analysis
+
+```bash
+cd src/ml_service
+python -m ml.transcript lesson.mp4 --language mixed --out transcript.json
+python -m ml.analysis transcript.json --topic "Discriminant" --topic "Vieta's formulas" \
+    --material lecture.pdf --teacher "Aliya Nurlanova" --student "Timur Sadykov"
+```
+
+For every topic: `learned`, `partly_learned`, `not_learned` or `not_assessed` (not discussed, or too little to judge), with
+evidence: time code, exact words of the student, a comment and the place in the material. The index is calculated by the API.
+
+Code rejects an answer and asks again when a topic is missing, a line does not exist, a quote is not in the student's line,
+or a status has no evidence. So a report can not contain words the student did not say. The code can not check whether the
+status itself is fair: that needs the teacher's ratings (NFR-5.5).
+
+Open question for the API: `process_lesson` has the confirmed topics but no materials, and the analysis needs them.
