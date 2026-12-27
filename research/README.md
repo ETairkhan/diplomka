@@ -5,6 +5,9 @@ Experiments that are not part of the running service. Results go to `docs/resear
 | Script | What it does |
 | :-- | :-- |
 | `wer.py` | Word error rate of Whisper models on recordings with a reference text (NFR-5.1) |
+| `evaluate.py` | One table: WER, DER and teacher detection with 95 % intervals and the limits (NFR-5.1, 5.3, 5.4) |
+| `der.py` | Diarization error rate and the reference "who speaks when" |
+| `make_test_dialogue.py` | Synthetic dialogue with exact times, to check DER (macOS only) |
 | `fleurs_manifest.py` | Makes a `wer.py` manifest from the public FLEURS test set |
 | `scenario_manifest.py` | Makes references and a manifest from lesson scripts in `scenarios/` |
 | `scenarios/` | Scripts of test lessons (en, ru, mixed) to read aloud and record |
@@ -38,3 +41,18 @@ A reference text is what was really said, written by hand, without time codes.
    Add `--decode-as auto` (or `mixed`, `en`, `ru`) to recognise every file in one mode and compare the modes.
 
 4. Copy the table into `docs/research/wer-baseline.md`.
+
+## One table for WER, DER and teacher detection
+
+```bash
+python research/evaluate.py research/data/manifest-lessons.json --out research/data/eval.json
+python research/evaluate.py --from research/data/eval.json     # print the table again without the models
+```
+
+Needs the stage 3 packages and `HF_TOKEN`. For DER an item of the manifest also needs one of:
+
+- `rttm`: a file with the exact times of the speakers (best, made by a person, for example in Audacity or ELAN);
+- `dialogue`: the text with `T:` and `S:`; the times are then found from the sound and are approximate.
+  `scenario_manifest.py` adds this field; run it again if your manifest is older. It does not overwrite the references.
+
+Results: [docs/research/eval-wer-der.md](../docs/research/eval-wer-der.md).
