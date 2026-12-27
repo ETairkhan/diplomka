@@ -8,6 +8,18 @@ export const subjects = [
     { id: "2", organization_id: "1", name: "Математика", created_at },
 ];
 
+export function notFound() {
+    const error = { code: "not_found", message: "", request_id: "mock" };
+    return HttpResponse.json({ error }, { status: 404 });
+}
+
+export function listOf<T extends { subject_id: string }>(items: T[], subjectId: string) {
+    if (!subjects.some((subject) => subject.id === subjectId)) {
+        return notFound();
+    }
+    return HttpResponse.json(items.filter((item) => item.subject_id === subjectId));
+}
+
 export const subjectHandlers = [
     http.get(`${API_URL}/subjects`, () =>
         HttpResponse.json([...subjects].sort((a, b) => a.name.localeCompare(b.name)))

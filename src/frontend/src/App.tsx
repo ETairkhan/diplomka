@@ -16,6 +16,7 @@ import Stub from "@/pages/Stub";
 import Students from "@/pages/students/Students";
 import Subjects from "@/pages/subjects/Subjects";
 import Upload from "@/pages/teacher/Upload";
+import Topics from "@/pages/topics/Topics";
 
 function cabinet(role: Role, pages?: ReactNode) {
     return (
@@ -47,6 +48,7 @@ function App() {
                     <>
                         <Route path="students" element={<Students />} />
                         <Route path="subjects/:subjectId?" element={<Subjects />} />
+                        <Route path="subjects/:subjectId/topics" element={<Topics />} />
                         <Route path="team" element={<Team />} />
                     </>
                 )}
@@ -55,6 +57,7 @@ function App() {
                     <>
                         <Route path="students" element={<Students />} />
                         <Route path="subjects/:subjectId?" element={<Subjects />} />
+                        <Route path="subjects/:subjectId/topics" element={<Topics />} />
                         <Route path="upload" element={<Upload />} />
                     </>
                 )}

@@ -6,6 +6,7 @@ import { materialHandlers } from "./materials";
 import { ownStudents, studentHandlers } from "./students";
 import { subjectHandlers } from "./subjects";
 import { teamHandlers } from "./team";
+import { topicHandlers } from "./topics";
 
 const PASSWORD = "12345678";
 const MAX_FAILED_LOGINS = 5;
@@ -53,6 +54,7 @@ export const handlers = [
     ...studentHandlers,
     ...subjectHandlers,
     ...teamHandlers,
+    ...topicHandlers,
     http.post(`${API_URL}/auth/login`, async ({ request }) => {
         const { email, password } = (await request.json()) as { email: string; password: string };
         const failed = failedLogins.get(email) ?? 0;

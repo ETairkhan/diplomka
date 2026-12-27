@@ -61,7 +61,7 @@ function Subjects() {
                             ))}
                         </ul>
                     </section>
-                    <Materials subject={opened} />
+                    <Materials subject={opened} topicsPath={page + opened.id + "/topics"} />
                 </div>
             ) : (
                 <EmptyState
