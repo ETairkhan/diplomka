@@ -6,3 +6,4 @@ faster-whisper==1.2.1
 requests>=2.31
 scikit-learn>=1.5,<2        # voice clustering in stage 3
 numpy>=1.26
+anthropic==2.25.0          # LLM adapter, provider "anthropic"

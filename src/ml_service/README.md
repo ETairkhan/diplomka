@@ -16,6 +16,7 @@ Status:
 - Queue messages: done (`ml/contracts.py`, schemas in `docs/contracts/`).
 - Stage 0 (ffmpeg) and stage 2 (faster-whisper large-v3): done, with the language of every segment (`ml/language.py`).
 - Stage 3 (pyannote + voice check, teacher detection, student pauses): done, results below.
+- LLM adapter, anonymiser and JSON check: done (`ml/llm/`), see below. Not yet run with a real key.
 - Stages 1, 4 and 5: not connected yet.
 
 ## Setup
@@ -103,3 +104,21 @@ speaker time borders and must be repeated on real lessons.
 
 Known limits: one word at the border of two replies can still go to the neighbour when Whisper lost the full stops; replies shorter than 0.6 s ("Да.", "Thank you.") are too short for a voice check and join the
 neighbouring sentence; Whisper may put a teacher's "Отлично." at the end of the student's sentence.
+
+## Language model
+
+All requests go through `LLMAdapter.ask` (`ml/llm/adapter.py`, ADR-002). Settings in `.env`:
+
+| Variable | Value |
+| :-- | :-- |
+| `LLM_PROVIDER` | `anthropic`, or `openai_compatible` (OpenAI, vLLM and other servers with the same API) |
+| `LLM_MODEL` | name of the model, for example `claude-opus-5-6` |
+| `LLM_API_KEY` | the key; never commit it |
+| `LLM_BASE_URL` | only for `openai_compatible`, for example `http://localhost:8000/v1` |
+
+- Names and contacts are replaced with labels inside `ask`, so a stage can not forget it. The table "label - name" is not sent.
+  Nicknames that are not in `SHORT_FORMS` and names of other people are not found.
+- An answer that does not fit the schema is asked for again, 3 attempts in total, then `LLMAnswerError`:
+  the queue worker must send the status `failed`. `LLMUnavailable` means that the task can be repeated later.
+- When a safety filter of a new Claude model declines a request, the API passes it to another Claude model (`fallbacks`).
+  The name of the model that really answered is in `Answer.model`.
