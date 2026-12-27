@@ -122,3 +122,15 @@ All requests go through `LLMAdapter.ask` (`ml/llm/adapter.py`, ADR-002). Setting
   the queue worker must send the status `failed`. `LLMUnavailable` means that the task can be repeated later.
 - When a safety filter of a new Claude model declines a request, the API passes it to another Claude model (`fallbacks`).
   The name of the model that really answered is in `Answer.model`.
+
+## Topics from a material
+
+```bash
+cd src/ml_service
+python -m ml.topics lecture.pdf --text                # only the text with page numbers, no language model
+python -m ml.topics lecture.pdf --language ru         # suggested topics, needs the LLM_* settings
+```
+
+PDF, DOCX, PPTX, TXT and MD up to 20 MB. A PDF without a text layer (a scan) and a damaged file give a clear error.
+The place is a page (PDF), a slide (PPTX) or a section (DOCX, TXT, MD: these files do not store page numbers).
+The queue contract has no field for the place, so for now it is the last sentence of the topic description.
