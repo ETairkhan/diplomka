@@ -4,6 +4,7 @@ import type { Topic } from "@/api/topics";
 import { listOf, notFound } from "./subjects";
 
 type StoredTopic = Topic & { subject_id: string; source: "custom" | "material" };
+type TopicInput = { name: string; description?: string };
 type TopicText = [name: string, description?: string, location?: string];
 
 export const topics: StoredTopic[] = [
@@ -75,6 +76,42 @@ export const topicHandlers = [
     http.get<{ id: string }>(`${API_URL}/subjects/:id/topics`, ({ params }) =>
         listOf(topics, params.id)
     ),
+
+    http.post<{ id: string }, TopicInput>(
+        `${API_URL}/subjects/:id/topics`,
+        async ({ params, request }) => {
+            const { name, description } = await request.json();
+            const topic: StoredTopic = {
+                id: crypto.randomUUID(),
+                subject_id: params.id,
+                name,
+                description: description || null,
+                status: "confirmed",
+                source: "custom",
+            };
+            topics.push(topic);
+            return HttpResponse.json(topic, { status: 201 });
+        }
+    ),
+
+    http.patch<{ id: string }, TopicInput>(`${API_URL}/topics/:id`, async ({ params, request }) => {
+        const { name, description } = await request.json();
+        const topic = topics.find(({ id }) => id === params.id);
+        if (!topic) {
+            return notFound();
+        }
+        Object.assign(topic, { name, description: description || null });
+        return HttpResponse.json(topic);
+    }),
+
+    http.delete<{ id: string }>(`${API_URL}/topics/:id`, ({ params }) => {
+        const index = topics.findIndex(({ id }) => id === params.id);
+        if (index < 0) {
+            return notFound();
+        }
+        topics.splice(index, 1);
+        return new HttpResponse(null, { status: 204 });
+    }),
 
     http.post<{ id: string }>(`${API_URL}/topics/:id/confirm`, ({ params }) => {
         const topic = topics.find(({ id }) => id === params.id);

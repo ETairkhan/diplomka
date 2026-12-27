@@ -1,18 +1,22 @@
 import { useTranslation } from "react-i18next";
-import { FileText, PenLine } from "lucide-react";
+import { FileText, Pencil, PenLine } from "lucide-react";
+import { updateTopic } from "@/api/topics";
 import type { Topic } from "@/api/topics";
 import Badge from "@/components/Badge";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
+import DeleteTopic from "./DeleteTopic";
+import TopicDialog from "./TopicDialog";
 
 type Props = {
     topic: Topic;
     fileName?: string;
     disabled: boolean;
     onConfirm: () => void;
+    focusList: () => void;
 };
 
-function TopicRow({ topic, fileName, disabled, onConfirm }: Props) {
+function TopicRow({ topic, fileName, disabled, onConfirm, focusList }: Props) {
     const { t } = useTranslation();
     const { name, description, location } = topic;
     const origin = topic.source_material_id ? "topics.replacedFile" : "topics.custom";
@@ -58,6 +62,21 @@ function TopicRow({ topic, fileName, disabled, onConfirm }: Props) {
                             </Button>
                         </>
                     )}
+                    <div className="-ml-3 flex @3xl:-mr-3 @3xl:ml-auto">
+                        <TopicDialog
+                            topic={topic}
+                            onSave={(values) => updateTopic(topic.id, values)}
+                        >
+                            <Button
+                                variant="ghost"
+                                aria-label={t("topics.editNamed", { name })}
+                                className="size-10 text-slate-600"
+                            >
+                                <Pencil />
+                            </Button>
+                        </TopicDialog>
+                        <DeleteTopic topic={topic} onClose={focusList} />
+                    </div>
                 </div>
             </TableCell>
         </TableRow>

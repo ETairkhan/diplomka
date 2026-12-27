@@ -2,8 +2,9 @@ import { useRef } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Check, CircleAlert, ListChecks } from "lucide-react";
+import { Check, CircleAlert, ListChecks, Plus } from "lucide-react";
 import { getSubjects } from "@/api/subjects";
+import { confirmTopics, createTopic } from "@/api/topics";
 import type { Topic } from "@/api/topics";
 import { useUser } from "@/auth/auth-context";
 import EmptyState from "@/components/EmptyState";
@@ -14,17 +15,18 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { homeFor } from "@/lib/roles";
 import useMaterials from "@/pages/subjects/useMaterials";
+import TopicDialog from "./TopicDialog";
 import TopicTable from "./TopicTable";
-import useConfirmation from "./useConfirmation";
+import useTopicMutation from "./useTopicMutation";
 
 function Topics() {
     const user = useUser();
     const { subjectId = "" } = useParams();
     const { t } = useTranslation();
-    const lists = useRef<HTMLDivElement>(null);
+    const list = useRef<HTMLDivElement>(null);
     const subjects = useQuery({ queryKey: ["subjects"], queryFn: getSubjects });
     const { data, isError, refetch } = useMaterials(subjectId);
-    const confirmation = useConfirmation(subjectId);
+    const confirmation = useTopicMutation(confirmTopics);
 
     const page = homeFor(user.role) + "/subjects";
     const subject = subjects.data?.find((s) => s.id === subjectId);
@@ -54,11 +56,13 @@ function Topics() {
         }))
         .filter(({ count }) => count > 0);
 
+    // The pressed button can disappear with its topic, then the keyboard goes on from the list.
+    function focusList() {
+        list.current?.focus({ preventScroll: true });
+    }
+
     function confirm(topics: Topic[]) {
-        confirmation.mutate(topics, {
-            // The pressed button is gone by now, the keyboard goes on from the list.
-            onSuccess: () => lists.current?.focus({ preventScroll: true }),
-        });
+        confirmation.mutate(topics, { onSuccess: focusList, onError: () => refetch() });
     }
 
     return (
@@ -77,16 +81,24 @@ function Topics() {
                 title={t("topics.title", { name: subject.name })}
                 subtitle={t("topics.subtitle")}
             >
-                {fresh.length > 0 && (
-                    <Button
-                        className="h-10 gap-2 px-4"
-                        disabled={confirmation.isPending}
-                        onClick={() => confirm(fresh)}
-                    >
-                        <Check />
-                        {t("topics.confirmNew")}
-                    </Button>
-                )}
+                <div className="flex flex-wrap gap-3">
+                    <TopicDialog onSave={(values) => createTopic(subjectId, values)}>
+                        <Button variant="outline" className="h-10 gap-2 px-4">
+                            <Plus />
+                            {t("topics.add")}
+                        </Button>
+                    </TopicDialog>
+                    {fresh.length > 0 && (
+                        <Button
+                            className="h-10 gap-2 px-4"
+                            disabled={confirmation.isPending}
+                            onClick={() => confirm(fresh)}
+                        >
+                            <Check />
+                            {t("topics.confirmNew")}
+                        </Button>
+                    )}
+                </div>
             </PageHeader>
             {confirmation.isError && (
                 <div className="mb-4">
@@ -100,21 +112,21 @@ function Topics() {
                     {t("topics.check")}
                 </p>
             )}
-            {tabs.all.length === 0 ? (
-                <EmptyState icon={ListChecks} title="topics.empty" text="topics.emptyText" />
-            ) : (
-                <Tabs defaultValue="all">
-                    <TabsList>
-                        {Object.entries(tabs).map(([tab, topics]) => (
-                            <TabsTrigger key={tab} value={tab}>
-                                {t("topics.tab_" + tab)}{" "}
-                                <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium">
-                                    {topics.length}
-                                </span>
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                    <div ref={lists} tabIndex={-1} className="outline-none">
+            <div ref={list} tabIndex={-1} className="outline-none">
+                {tabs.all.length === 0 ? (
+                    <EmptyState icon={ListChecks} title="topics.empty" text="topics.emptyText" />
+                ) : (
+                    <Tabs defaultValue="all">
+                        <TabsList>
+                            {Object.entries(tabs).map(([tab, topics]) => (
+                                <TabsTrigger key={tab} value={tab}>
+                                    {t("topics.tab_" + tab)}{" "}
+                                    <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium">
+                                        {topics.length}
+                                    </span>
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
                         {Object.entries(tabs).map(([tab, topics]) => (
                             <TabsContent key={tab} value={tab}>
                                 <TopicTable
@@ -122,12 +134,13 @@ function Topics() {
                                     files={data.files}
                                     disabled={confirmation.isPending}
                                     onConfirm={(topic) => confirm([topic])}
+                                    focusList={focusList}
                                 />
                             </TabsContent>
                         ))}
-                    </div>
-                </Tabs>
-            )}
+                    </Tabs>
+                )}
+            </div>
         </>
     );
 }

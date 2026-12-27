@@ -9,9 +9,10 @@ type Props = {
     files: Material[];
     disabled: boolean;
     onConfirm: (topic: Topic) => void;
+    focusList: () => void;
 };
 
-function TopicTable({ topics, files, disabled, onConfirm }: Props) {
+function TopicTable({ topics, files, disabled, onConfirm, focusList }: Props) {
     const { t } = useTranslation();
 
     if (topics.length === 0) {
@@ -31,7 +32,7 @@ function TopicTable({ topics, files, disabled, onConfirm }: Props) {
                         <TableHead className="hidden w-55 @3xl:table-cell">
                             {t("topics.source")}
                         </TableHead>
-                        <TableHead className="w-36 @3xl:w-73">{t("topics.status")}</TableHead>
+                        <TableHead className="w-36 @3xl:w-75">{t("topics.status")}</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -45,6 +46,7 @@ function TopicTable({ topics, files, disabled, onConfirm }: Props) {
                             }
                             disabled={disabled}
                             onConfirm={() => onConfirm(topic)}
+                            focusList={focusList}
                         />
                     ))}
                 </TableBody>
