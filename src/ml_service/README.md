@@ -88,5 +88,18 @@ Run on 14-21 December 2026, large-v3 on CPU, language `auto` or `en`. All record
 On the role-played mixed lesson (two people, 3 min, SR-39) the voice check put one unusual sentence into a cluster of its own
 and gave the rest to one speaker. A cluster with under 10 % of the sentences is now ignored and the pyannote labels stay.
 
-Known limits: replies shorter than 0.6 s ("Да.", "Thank you.") are too short for a voice check and join the
+Share of words with the right speaker on the three role-played lessons (two people, 3 min each, 26 December 2026,
+large-v3; the reference is the script in `research/scenarios/`, only words found in both texts are counted):
+
+| Lesson | Before | After splitting text without full stops | Student's words before | After |
+| :-- | --: | --: | --: | --: |
+| en-1 | 74.3 % | 96.6 % | 32.4 % | 94.9 % |
+| ru-1 | 90.4 % | 97.4 % | 100 % | 100 % |
+| mixed-1 | 98.0 % | 99.3 % | 95.1 % | 98.4 % |
+
+Whisper wrote up to two minutes of the dialogue without a full stop, and the whole piece went to one speaker.
+Now a change of speaker inside such text starts a new reply (`mark_replies`). This is not DER: it has no
+speaker time borders and must be repeated on real lessons.
+
+Known limits: one word at the border of two replies can still go to the neighbour when Whisper lost the full stops; replies shorter than 0.6 s ("Да.", "Thank you.") are too short for a voice check and join the
 neighbouring sentence; Whisper may put a teacher's "Отлично." at the end of the student's sentence.
