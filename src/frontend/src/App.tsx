@@ -11,6 +11,7 @@ import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
 import Consent from "@/pages/consent/Consent";
 import ConsentSettings from "@/pages/consent/ConsentSettings";
+import Lessons from "@/pages/lessons/Lessons";
 import Team from "@/pages/org-admin/Team";
 import Stub from "@/pages/Stub";
 import Students from "@/pages/students/Students";
@@ -58,6 +59,7 @@ function App() {
                         <Route path="students" element={<Students />} />
                         <Route path="subjects/:subjectId?" element={<Subjects />} />
                         <Route path="subjects/:subjectId/topics" element={<Topics />} />
+                        <Route path="lessons" element={<Lessons />} />
                         <Route path="upload" element={<Upload />} />
                     </>
                 )}
