@@ -663,3 +663,23 @@ func testSession() services.AuthSession {
 		},
 	}
 }
+
+func (testLessonService) Transcript(context.Context, string, string) (models.LessonTranscript, error) {
+	return models.LessonTranscript{}, nil
+}
+
+func (testLessonService) Analysis(context.Context, string, string) (models.LessonAnalysis, error) {
+	return models.LessonAnalysis{}, nil
+}
+
+func (testLessonService) UpdateTopicAssessment(context.Context, string, string, string, string) (models.LessonAnalysis, error) {
+	return models.LessonAnalysis{}, nil
+}
+
+func (testLessonService) AudioURL(context.Context, string, string) (services.LessonAudioResponse, error) {
+	return services.LessonAudioResponse{}, nil
+}
+
+func (testLessonService) Retry(context.Context, string, string) (models.Lesson, error) {
+	return models.Lesson{}, nil
+}

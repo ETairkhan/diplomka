@@ -25,7 +25,8 @@ def test_topics_have_a_source_and_fit_the_contract():
     result = suggest_topics(PARTS, LLMAdapter(provider), "ru")
     assert [t.parts for t in result.topics] == [[1], [1, 3]]
     payload = result.payload()
-    assert payload.topics[1].description == "Что надо знать. Страницы: 1, 3."
+    assert payload.topics[1].description == "Что надо знать."
+    assert payload.topics[1].location == "Страницы: 1, 3"
     system, text = provider.requests[0]
     assert "[part 3]" in text and "teacher@mail.kz" not in text
     assert "in Russian" in system and "{language}" not in system

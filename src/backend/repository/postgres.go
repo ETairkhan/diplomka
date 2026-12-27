@@ -590,9 +590,18 @@ func (p *Postgres) SubjectInOrganization(ctx context.Context, subjectID, organiz
 func (p *Postgres) MaterialByID(ctx context.Context, materialID, organizationID string) (models.Material, error) {
 	material, err := scanMaterial(p.pool.QueryRow(ctx, `
 		SELECT m.id::text, m.subject_id::text, m.uploaded_by::text, m.file_name,
-		       m.object_key, m.size_bytes, m.status::text, m.replaced_by_id::text, m.created_at
+		       m.object_key, m.size_bytes, m.status::text, m.replaced_by_id::text, m.created_at,
+		       latest.stage, latest.state, latest.message
 		FROM materials AS m
 		JOIN subjects AS subject ON subject.id = m.subject_id
+		LEFT JOIN LATERAL (
+			SELECT event.stage::text AS stage, event.state::text AS state,
+			       CASE WHEN event.state = 'failed' THEN event.message END AS message
+			FROM processing_events AS event
+			WHERE event.material_id = m.id
+			ORDER BY event.created_at DESC, event.id DESC
+			LIMIT 1
+		) AS latest ON true
 		WHERE m.id = $1 AND subject.organization_id = $2
 	`, materialID, organizationID))
 	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
@@ -640,7 +649,8 @@ func (p *Postgres) SaveMaterial(ctx context.Context, input models.NewMaterial, o
 		FROM subjects AS subject
 		WHERE subject.id = $1 AND subject.organization_id = $2
 		RETURNING id::text, subject_id::text, uploaded_by::text, file_name,
-		          object_key, size_bytes, status::text, replaced_by_id::text, created_at
+		          object_key, size_bytes, status::text, replaced_by_id::text, created_at,
+		          'material_extraction'::text, 'queued'::text, NULL::text
 	`, input.SubjectID, organizationID, input.UploadedBy, input.FileName, input.ObjectKey, input.SizeBytes))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
@@ -671,6 +681,9 @@ func (p *Postgres) SaveMaterial(ctx context.Context, input models.NewMaterial, o
 	if err := tx.Commit(ctx); err != nil {
 		return models.Material{}, fmt.Errorf("commit material metadata: %w", err)
 	}
+	stage, state := "material_extraction", "queued"
+	material.ProcessingStage = &stage
+	material.ProcessingState = &state
 	return material, nil
 }
 
@@ -701,9 +714,18 @@ func (p *Postgres) FailMaterial(ctx context.Context, materialID, message string)
 func (p *Postgres) ListMaterials(ctx context.Context, subjectID, organizationID string) ([]models.Material, error) {
 	rows, err := p.pool.Query(ctx, `
 		SELECT m.id::text, m.subject_id::text, m.uploaded_by::text, m.file_name,
-		       m.object_key, m.size_bytes, m.status::text, m.replaced_by_id::text, m.created_at
+		       m.object_key, m.size_bytes, m.status::text, m.replaced_by_id::text, m.created_at,
+		       latest.stage, latest.state, latest.message
 		FROM materials AS m
 		JOIN subjects AS subject ON subject.id = m.subject_id
+		LEFT JOIN LATERAL (
+			SELECT event.stage::text AS stage, event.state::text AS state,
+			       CASE WHEN event.state = 'failed' THEN event.message END AS message
+			FROM processing_events AS event
+			WHERE event.material_id = m.id
+			ORDER BY event.created_at DESC, event.id DESC
+			LIMIT 1
+		) AS latest ON true
 		WHERE subject.id = $1 AND subject.organization_id = $2
 		ORDER BY m.created_at DESC, m.id
 	`, subjectID, organizationID)
@@ -736,6 +758,7 @@ func (p *Postgres) ListMaterials(ctx context.Context, subjectID, organizationID 
 func (p *Postgres) ListTopics(ctx context.Context, subjectID, organizationID string) ([]models.Topic, error) {
 	rows, err := p.pool.Query(ctx, `
 		SELECT topic.id::text, topic.subject_id::text, topic.name, topic.description,
+		       topic.location,
 		       topic.status::text,
 		       CASE WHEN topic.source_material_id IS NULL THEN 'custom' ELSE 'material' END,
 		       topic.source_material_id::text, topic.merged_into_id::text,
@@ -774,24 +797,24 @@ func (p *Postgres) ListTopics(ctx context.Context, subjectID, organizationID str
 func (p *Postgres) CreateTopic(ctx context.Context, input models.NewTopic, organizationID string) (models.Topic, error) {
 	topic, err := scanTopic(p.pool.QueryRow(ctx, `
 		INSERT INTO topics (
-			subject_id, name, description, status, source_material_id, confirmed_by, confirmed_at
+			subject_id, name, description, location, status, source_material_id, confirmed_by, confirmed_at
 		)
-		SELECT subject.id, $3, NULLIF($4, ''),
-		       CASE WHEN $5 = '' THEN 'confirmed'::topic_status ELSE 'suggested'::topic_status END,
+		SELECT subject.id, $3, NULLIF($4, ''), NULLIF($5, ''),
+		       CASE WHEN $6 = '' THEN 'confirmed'::topic_status ELSE 'suggested'::topic_status END,
 		       material.id,
-		       CASE WHEN $5 = '' THEN $6::uuid ELSE NULL END,
-		       CASE WHEN $5 = '' THEN now() ELSE NULL END
+		       CASE WHEN $6 = '' THEN $7::uuid ELSE NULL END,
+		       CASE WHEN $6 = '' THEN now() ELSE NULL END
 		FROM subjects AS subject
 		LEFT JOIN materials AS material
-		  ON material.id = NULLIF($5, '')::uuid AND material.subject_id = subject.id
+		  ON material.id = NULLIF($6, '')::uuid AND material.subject_id = subject.id
 		  AND material.status IN ('processing', 'ready')
 		WHERE subject.id = $1 AND subject.organization_id = $2
-		  AND ($5 = '' OR material.id IS NOT NULL)
-		RETURNING id::text, subject_id::text, name, description, status::text,
+		  AND ($6 = '' OR material.id IS NOT NULL)
+		RETURNING id::text, subject_id::text, name, description, location, status::text,
 		          CASE WHEN source_material_id IS NULL THEN 'custom' ELSE 'material' END,
 		          source_material_id::text, merged_into_id::text,
 		          confirmed_by::text, confirmed_at
-	`, input.SubjectID, organizationID, input.Name, input.Description, input.SourceMaterialID, input.CreatedBy))
+	`, input.SubjectID, organizationID, input.Name, input.Description, input.Location, input.SourceMaterialID, input.CreatedBy))
 	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
 		return models.Topic{}, models.ErrNotFound
 	}
@@ -830,7 +853,7 @@ func (p *Postgres) ConfirmTopic(ctx context.Context, topicID, organizationID, us
 		UPDATE topics
 		SET status = 'confirmed', confirmed_by = $2, confirmed_at = now()
 		WHERE id = $1
-		RETURNING id::text, subject_id::text, name, description, status::text,
+		RETURNING id::text, subject_id::text, name, description, location, status::text,
 		          CASE WHEN source_material_id IS NULL THEN 'custom' ELSE 'material' END,
 		          source_material_id::text, merged_into_id::text,
 		          confirmed_by::text, confirmed_at
@@ -851,7 +874,7 @@ func (p *Postgres) RenameTopic(ctx context.Context, topicID, organizationID, nam
 		FROM subjects AS subject
 		WHERE topic.id = $1 AND topic.subject_id = subject.id
 		  AND subject.organization_id = $2 AND topic.status <> 'merged'
-		RETURNING topic.id::text, topic.subject_id::text, topic.name, topic.description,
+		RETURNING topic.id::text, topic.subject_id::text, topic.name, topic.description, topic.location,
 		          topic.status::text,
 		          CASE WHEN topic.source_material_id IS NULL THEN 'custom' ELSE 'material' END,
 		          topic.source_material_id::text, topic.merged_into_id::text,
@@ -889,20 +912,80 @@ func (p *Postgres) MergeTopic(ctx context.Context, sourceID, targetID, organizat
 }
 
 func (p *Postgres) DeleteTopic(ctx context.Context, topicID, organizationID string) error {
-	command, err := p.pool.Exec(ctx, `
-		DELETE FROM topics AS topic
-		USING subjects AS subject
-		WHERE topic.id = $1 AND topic.subject_id = subject.id
-		  AND subject.organization_id = $2
-	`, topicID, organizationID)
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin organization topic deletion: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+	var linkedTopicID string
+	err = tx.QueryRow(ctx, `
+		SELECT topic.id::text
+		FROM topics AS topic
+		JOIN subjects AS subject ON subject.id = topic.subject_id
+		WHERE topic.id = $1 AND subject.organization_id = $2
+		FOR UPDATE OF topic
+	`, topicID, organizationID).Scan(&linkedTopicID)
 	if isInvalidUUID(err) {
 		return models.ErrNotFound
 	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.ErrNotFound
+	}
 	if err != nil {
+		return fmt.Errorf("find organization topic for deletion: %w", err)
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT lesson_id::text FROM lesson_topic_analyses WHERE topic_id = $1
+	`, linkedTopicID)
+	if err != nil {
+		return fmt.Errorf("find lesson assessments for deleted topic: %w", err)
+	}
+	lessonIDs := make([]string, 0)
+	for rows.Next() {
+		var lessonID string
+		if err := rows.Scan(&lessonID); err != nil {
+			rows.Close()
+			return fmt.Errorf("scan lesson assessment for deleted topic: %w", err)
+		}
+		lessonIDs = append(lessonIDs, lessonID)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return fmt.Errorf("iterate lesson assessments for deleted topic: %w", err)
+	}
+	rows.Close()
+	if _, err := tx.Exec(ctx, `DELETE FROM topics WHERE id = $1`, linkedTopicID); err != nil {
 		return fmt.Errorf("delete organization topic: %w", err)
 	}
-	if command.RowsAffected() == 0 {
-		return models.ErrNotFound
+	for _, lessonID := range lessonIDs {
+		var count int64
+		var average pgtype.Float8
+		if err := tx.QueryRow(ctx, `
+			SELECT count(score), avg(score)
+			FROM lesson_topic_analyses WHERE lesson_id = $1
+		`, lessonID).Scan(&count, &average); err != nil {
+			return fmt.Errorf("recalculate lesson assessment after topic deletion: %w", err)
+		}
+		var index *float64
+		var colour *string
+		if count > 0 && average.Valid {
+			value := average.Float64
+			valueColour := models.AssessmentColour(value)
+			index = &value
+			colour = &valueColour
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE lesson_analyses
+			SET lesson_index = $2, colour = $3, updated_at = now()
+			WHERE lesson_id = $1
+		`, lessonID, index, colour); err != nil {
+			return fmt.Errorf("update lesson index after topic deletion: %w", err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit organization topic deletion: %w", err)
 	}
 	return nil
 }
@@ -1189,10 +1272,12 @@ func (p *Postgres) ListConsents(ctx context.Context, studentID string, actor mod
 	return consents, nil
 }
 
-func (p *Postgres) RevokeConsent(ctx context.Context, studentID string, actor models.User, consentType string) error {
+func (p *Postgres) RevokeConsent(
+	ctx context.Context, studentID string, actor models.User, consentType string,
+) ([]models.ProcessingMediaCleanup, error) {
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("begin consent revocation: %w", err)
+		return nil, fmt.Errorf("begin consent revocation: %w", err)
 	}
 	defer func() {
 		_ = tx.Rollback(ctx)
@@ -1212,10 +1297,10 @@ func (p *Postgres) RevokeConsent(ctx context.Context, studentID string, actor mo
 		FOR UPDATE OF s
 	`, studentID, actor.OrganizationID, actor.Role, actor.ID).Scan(&linkedStudentID)
 	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
-		return models.ErrNotFound
+		return nil, models.ErrNotFound
 	}
 	if err != nil {
-		return fmt.Errorf("verify consent signer access: %w", err)
+		return nil, fmt.Errorf("verify consent signer access: %w", err)
 	}
 
 	result, err := tx.Exec(ctx, `
@@ -1224,13 +1309,66 @@ func (p *Postgres) RevokeConsent(ctx context.Context, studentID string, actor mo
 		WHERE student_id = $1 AND type = $2 AND revoked_at IS NULL
 	`, studentID, consentType)
 	if err != nil {
-		return fmt.Errorf("revoke consent: %w", err)
+		return nil, fmt.Errorf("revoke consent: %w", err)
 	}
-	if result.RowsAffected() == 0 {
-		return models.ErrConsentNotFound
+	cleanups := make([]models.ProcessingMediaCleanup, 0)
+	if consentType == "processing" {
+		rows, err := tx.Query(ctx, `
+			SELECT lesson.id::text, audio.object_key
+			FROM lessons AS lesson
+			JOIN enrollments AS enrollment ON enrollment.id = lesson.enrollment_id
+			JOIN audio_files AS audio ON audio.lesson_id = lesson.id
+			WHERE enrollment.student_id = $1 AND audio.deleted_at IS NULL
+			ORDER BY lesson.id, audio.id
+		`, studentID)
+		if err != nil {
+			return nil, fmt.Errorf("list processing media for consent revocation: %w", err)
+		}
+		for rows.Next() {
+			var cleanup models.ProcessingMediaCleanup
+			if err := rows.Scan(&cleanup.LessonID, &cleanup.ObjectKey); err != nil {
+				rows.Close()
+				return nil, fmt.Errorf("scan processing media for consent revocation: %w", err)
+			}
+			cleanups = append(cleanups, cleanup)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("iterate processing media for consent revocation: %w", err)
+		}
+		rows.Close()
+	}
+	if result.RowsAffected() == 0 && len(cleanups) == 0 {
+		return nil, models.ErrConsentNotFound
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit consent revocation: %w", err)
+		return nil, fmt.Errorf("commit consent revocation: %w", err)
+	}
+	return cleanups, nil
+}
+
+func (p *Postgres) CompleteProcessingMediaDeletion(ctx context.Context, studentID string, lessonIDs []string) error {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin processing media deletion completion: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+	for _, lessonID := range lessonIDs {
+		if _, err := tx.Exec(ctx, `
+			UPDATE audio_files AS audio
+			SET deleted_at = COALESCE(audio.deleted_at, now())
+			FROM lessons AS lesson
+			JOIN enrollments AS enrollment ON enrollment.id = lesson.enrollment_id
+			WHERE audio.lesson_id = lesson.id AND lesson.id = $1
+			  AND enrollment.student_id = $2
+		`, lessonID, studentID); err != nil {
+			return fmt.Errorf("mark processing audio deleted: %w", err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit processing media deletion completion: %w", err)
 	}
 	return nil
 }
@@ -1358,7 +1496,7 @@ func (p *Postgres) CompleteLessonUpload(ctx context.Context, lessonID string, te
 
 	data := models.LessonProcessingData{}
 	var status string
-	var processingStage, processingState pgtype.Text
+	var processingStage, processingState, errorMessage pgtype.Text
 	err = tx.QueryRow(ctx, lessonSelect+`
 		JOIN users AS teacher_user ON teacher_user.id = enrollment.teacher_id
 		WHERE lesson.id = $1 AND enrollment.teacher_id = $2 AND student.organization_id = $3
@@ -1375,6 +1513,7 @@ func (p *Postgres) CompleteLessonUpload(ctx context.Context, lessonID string, te
 		&data.Lesson.DenoiseEnabled,
 		&processingStage,
 		&processingState,
+		&errorMessage,
 		&data.Lesson.CreatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
@@ -1388,6 +1527,9 @@ func (p *Postgres) CompleteLessonUpload(ctx context.Context, lessonID string, te
 	}
 	if processingState.Valid {
 		data.Lesson.ProcessingState = &processingState.String
+	}
+	if errorMessage.Valid {
+		data.Lesson.ErrorMessage = &errorMessage.String
 	}
 
 	var audioObjectKey string
@@ -1467,6 +1609,30 @@ func (p *Postgres) CompleteLessonUpload(ctx context.Context, lessonID string, te
 	}
 	rows.Close()
 
+	materialRows, err := tx.Query(ctx, `
+		SELECT file_name, object_key
+		FROM materials
+		WHERE subject_id = $1 AND status IN ('processing', 'ready')
+		ORDER BY file_name, id
+	`, subjectID)
+	if err != nil {
+		return models.LessonProcessingData{}, false, fmt.Errorf("list lesson subject materials: %w", err)
+	}
+	data.Materials = make([]models.LessonMaterial, 0)
+	for materialRows.Next() {
+		var material models.LessonMaterial
+		if err := materialRows.Scan(&material.FileName, &material.ObjectKey); err != nil {
+			materialRows.Close()
+			return models.LessonProcessingData{}, false, fmt.Errorf("scan lesson subject material: %w", err)
+		}
+		data.Materials = append(data.Materials, material)
+	}
+	if err := materialRows.Err(); err != nil {
+		materialRows.Close()
+		return models.LessonProcessingData{}, false, fmt.Errorf("iterate lesson subject materials: %w", err)
+	}
+	materialRows.Close()
+
 	if _, err := tx.Exec(ctx, `UPDATE lessons SET status = 'queued' WHERE id = $1`, data.Lesson.ID); err != nil {
 		return models.LessonProcessingData{}, false, fmt.Errorf("queue lesson status: %w", err)
 	}
@@ -1494,7 +1660,9 @@ func (p *Postgres) FailLesson(ctx context.Context, lessonID, message string) err
 	defer func() {
 		_ = tx.Rollback(ctx)
 	}()
-	if _, err := tx.Exec(ctx, `UPDATE lessons SET status = 'failed' WHERE id = $1`, lessonID); err != nil {
+	if _, err := tx.Exec(ctx, `
+		UPDATE lessons SET status = 'failed', error_message = $2 WHERE id = $1
+	`, lessonID, message); err != nil {
 		return fmt.Errorf("mark lesson processing failed: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
@@ -1555,7 +1723,7 @@ func (p *Postgres) GetLesson(ctx context.Context, lessonID string, teacher model
 const lessonSelect = `
 	SELECT lesson.id::text, lesson.enrollment_id::text, student.id::text, enrollment.subject_id::text,
 	       lesson.lesson_date::text, lesson.language::text, lesson.status::text,
-	       lesson.denoise_enabled, latest.stage, latest.state, lesson.created_at
+	       lesson.denoise_enabled, latest.stage, latest.state, lesson.error_message, lesson.created_at
 	FROM lessons AS lesson
 	JOIN enrollments AS enrollment ON enrollment.id = lesson.enrollment_id
 	JOIN students AS student ON student.id = enrollment.student_id
@@ -1572,7 +1740,7 @@ const lessonSelect = `
 
 func scanLesson(row pgx.Row) (models.Lesson, error) {
 	var lesson models.Lesson
-	var stage, state pgtype.Text
+	var stage, state, errorMessage pgtype.Text
 	err := row.Scan(
 		&lesson.ID,
 		&lesson.EnrollmentID,
@@ -1584,6 +1752,7 @@ func scanLesson(row pgx.Row) (models.Lesson, error) {
 		&lesson.DenoiseEnabled,
 		&stage,
 		&state,
+		&errorMessage,
 		&lesson.CreatedAt,
 	)
 	if stage.Valid {
@@ -1591,6 +1760,9 @@ func scanLesson(row pgx.Row) (models.Lesson, error) {
 	}
 	if state.Valid {
 		lesson.ProcessingState = &state.String
+	}
+	if errorMessage.Valid {
+		lesson.ErrorMessage = &errorMessage.String
 	}
 	return lesson, err
 }
@@ -1631,7 +1803,7 @@ func isInvalidUUID(err error) bool {
 
 func scanMaterial(row pgx.Row) (models.Material, error) {
 	var material models.Material
-	var uploadedBy, replacedBy pgtype.Text
+	var uploadedBy, replacedBy, stage, state, errorMessage pgtype.Text
 	err := row.Scan(
 		&material.ID,
 		&material.SubjectID,
@@ -1642,6 +1814,9 @@ func scanMaterial(row pgx.Row) (models.Material, error) {
 		&material.Status,
 		&replacedBy,
 		&material.CreatedAt,
+		&stage,
+		&state,
+		&errorMessage,
 	)
 	if uploadedBy.Valid {
 		material.UploadedBy = &uploadedBy.String
@@ -1649,18 +1824,28 @@ func scanMaterial(row pgx.Row) (models.Material, error) {
 	if replacedBy.Valid {
 		material.ReplacedByID = &replacedBy.String
 	}
+	if stage.Valid {
+		material.ProcessingStage = &stage.String
+	}
+	if state.Valid {
+		material.ProcessingState = &state.String
+	}
+	if errorMessage.Valid {
+		material.ErrorMessage = &errorMessage.String
+	}
 	return material, err
 }
 
 func scanTopic(row pgx.Row) (models.Topic, error) {
 	var topic models.Topic
-	var description, sourceMaterialID, mergedIntoID, confirmedBy pgtype.Text
+	var description, location, sourceMaterialID, mergedIntoID, confirmedBy pgtype.Text
 	var confirmedAt pgtype.Timestamptz
 	err := row.Scan(
 		&topic.ID,
 		&topic.SubjectID,
 		&topic.Name,
 		&description,
+		&location,
 		&topic.Status,
 		&topic.Source,
 		&sourceMaterialID,
@@ -1670,6 +1855,9 @@ func scanTopic(row pgx.Row) (models.Topic, error) {
 	)
 	if description.Valid {
 		topic.Description = &description.String
+	}
+	if location.Valid {
+		topic.Location = &location.String
 	}
 	if sourceMaterialID.Valid {
 		topic.SourceMaterialID = &sourceMaterialID.String

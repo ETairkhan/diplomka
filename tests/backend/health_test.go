@@ -200,4 +200,7 @@ func TestCORSPreflight(t *testing.T) {
 	if rec.Header().Get("Access-Control-Allow-Credentials") != "true" {
 		t.Errorf("expected credentials to be allowed, got %q", rec.Header().Get("Access-Control-Allow-Credentials"))
 	}
+	if methods := rec.Header().Get("Access-Control-Allow-Methods"); !strings.Contains(methods, "PATCH") {
+		t.Errorf("expected PATCH to be allowed, got %q", methods)
+	}
 }

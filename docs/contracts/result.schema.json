@@ -205,10 +205,17 @@
           "default": "",
           "title": "Description",
           "type": "string"
+        },
+        "location": {
+          "description": "Page, slide, or section in the source material.",
+          "minLength": 1,
+          "title": "Location",
+          "type": "string"
         }
       },
       "required": [
-        "title"
+        "title",
+        "location"
       ],
       "title": "SuggestedTopic",
       "type": "object"
@@ -329,8 +336,8 @@
       "type": "string"
     },
     "schema_version": {
-      "const": "1.1",
-      "default": "1.1",
+      "const": "1.2",
+      "default": "1.2",
       "title": "Schema Version",
       "type": "string"
     },

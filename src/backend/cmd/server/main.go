@@ -72,10 +72,6 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("configure consent texts: %w", err)
 	}
-	consents, err := services.NewConsentService(auth, postgres, consentTexts)
-	if err != nil {
-		return fmt.Errorf("configure consent management: %w", err)
-	}
 	rabbitMQ := processing.NewRabbitMQ(cfg.RabbitMQURL)
 	materialObjects, err := storage.NewMinIO(
 		cfg.MinIOEndpoint,
@@ -107,10 +103,25 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("configure MinIO audio storage: %w", err)
 	}
+	consents, err := services.NewConsentService(auth, postgres, consentTexts, audioObjects)
+	if err != nil {
+		return fmt.Errorf("configure consent management: %w", err)
+	}
 	lessons, err := services.NewLessonService(auth, postgres, audioObjects, rabbitMQ)
 	if err != nil {
 		return fmt.Errorf("configure lesson upload service: %w", err)
 	}
+	mlEvents, err := services.NewMLEventService(postgres, audioObjects)
+	if err != nil {
+		return fmt.Errorf("configure ML event processing: %w", err)
+	}
+	consumerCtx, stopConsumer := context.WithCancel(context.Background())
+	defer stopConsumer()
+	go func() {
+		if err := rabbitMQ.RunEventConsumer(consumerCtx, mlEvents, logger); err != nil {
+			logger.Error("ML event consumer stopped", "error", err)
+		}
+	}()
 	server := &http.Server{
 		Addr: ":" + cfg.Port,
 		Handler: handlers.NewRouter(

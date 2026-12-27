@@ -139,7 +139,7 @@ python -m ml.topics lecture.pdf --language ru         # suggested topics, needs 
 
 PDF, DOCX, PPTX, TXT and MD up to 20 MB. A PDF without a text layer (a scan) and a damaged file give a clear error.
 The place is a page (PDF), a slide (PPTX) or a section (DOCX, TXT, MD: these files do not store page numbers).
-The queue contract has no field for the place, so for now it is the last sentence of the topic description.
+Each suggested topic includes its page, slide or section in the separate `location` field.
 
 ## Lesson analysis
 
@@ -157,4 +157,4 @@ Code rejects an answer and asks again when a topic is missing, a line does not e
 or a status has no evidence. So a report can not contain words the student did not say. The code can not check whether the
 status itself is fair: that needs the teacher's ratings (NFR-5.5).
 
-Open question for the API: `process_lesson` has the confirmed topics but no materials, and the analysis needs them.
+`process_lesson` includes the current materials for the lesson's subject. Each entry provides the MinIO object key and original file name so analysis can load the study material.

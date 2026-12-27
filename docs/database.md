@@ -2,8 +2,9 @@
 
 The MVP database is PostgreSQL 16 with the `pgvector` extension. Its first
 `golang-migrate` migration creates the 17 core tables from the ER diagram.
-Analysis, report, knowledge-map, training and stage-2 tables are intentionally
-left for later sprints (5–6); they are not part of this migration.
+Migration `000007` adds the transcript and lesson/topic analysis data needed by
+the ML event consumer. Report publishing, knowledge-map, training and stage-2
+tables remain out of scope for this migration set.
 
 ## Running migrations
 
@@ -74,7 +75,7 @@ deletion by default; the cascades and `SET NULL` cases below are explicit.
 | `enrollments` | `id uuid PK`, `student_id uuid FK → students`, `teacher_id uuid FK → users`, `subject_id uuid FK → subjects`, `teaching_language lang_code`, `started_at timestamptz`, `ended_at timestamptz NULL`; deleting a student cascades |
 | `materials` | `id uuid PK`, `subject_id uuid FK → subjects`, `uploaded_by uuid FK → users NULL`, `file_name text`, `object_key text`, `size_bytes bigint`, `status material_status`, `extracted_text text NULL`, `replaced_by_id uuid FK → materials NULL`, `created_at timestamptz` |
 | `material_chunks` | `id uuid PK`, `material_id uuid FK → materials`, `chunk_no integer`, `location text NULL`, `content text`, `embedding vector(1024) NULL`; `(material_id, chunk_no)` is unique; deleting a material cascades |
-| `topics` | `id uuid PK`, `subject_id uuid FK → subjects`, `name text`, `description text NULL`, `status topic_status`, `source_material_id uuid FK → materials NULL`, `merged_into_id uuid FK → topics NULL`, `embedding vector(1024) NULL`, `confirmed_by uuid FK → users NULL`, `confirmed_at timestamptz NULL`; deleting a subject cascades |
+| `topics` | `id uuid PK`, `subject_id uuid FK → subjects`, `name text`, `description text NULL`, `location text NULL` (page, slide, or section in the source material), `status topic_status`, `source_material_id uuid FK → materials NULL`, `merged_into_id uuid FK → topics NULL`, `embedding vector(1024) NULL`, `confirmed_by uuid FK → users NULL`, `confirmed_at timestamptz NULL`; deleting a subject cascades |
 
 ### Lessons and processing
 
@@ -83,14 +84,21 @@ deletion by default; the cascades and `SET NULL` cases below are explicit.
 | `lessons` | `id uuid PK`, `enrollment_id uuid FK → enrollments`, `lesson_date date`, `language lesson_lang`, `status lesson_status`, `denoise_enabled boolean DEFAULT true`, `error_message text NULL`, `uploaded_by uuid FK → users NULL`, `created_at timestamptz`; deleting an enrollment cascades |
 | `audio_files` | `id uuid PK`, `lesson_id uuid FK → lessons`, `kind audio_kind`, `object_key text`, `file_name text`, `content_type text`, `size_bytes bigint`, `duration_sec integer`, `deleted_at timestamptz NULL`; `size_bytes` is limited to 2 GiB; deleting a lesson cascades |
 | `speakers` | `id uuid PK`, `lesson_id uuid FK → lessons`, `label text`, `role speaker_role`, `is_corrected boolean DEFAULT false`; `(lesson_id, label)` is unique; deleting a lesson cascades |
-| `transcript_segments` | `id uuid PK`, `lesson_id uuid FK → lessons`, `speaker_id uuid FK → speakers`, `start_ms integer`, `end_ms integer`, `text text`, `words jsonb NULL`; deleting a lesson or speaker cascades |
+| `transcript_segments` | `id uuid PK`, `lesson_id uuid FK → lessons`, `speaker_id uuid FK → speakers`, `segment_no integer` (index in the ML result; analysis evidence and pauses refer to it), `start_ms integer`, `end_ms integer`, `language lang_code NULL`, `text text`, `words jsonb NULL`; deleting a lesson or speaker cascades |
+| `lesson_transcripts` | `lesson_id uuid PK/FK → lessons`, `language lesson_lang`, `duration_ms bigint`, `pauses jsonb`, `model_version text`, `prompt_version text NULL`, `created_at timestamptz`; deleting a lesson cascades |
+| `lesson_analyses` | `lesson_id uuid PK/FK → lessons`, `summary text`, `outside_material jsonb`, `recommendations jsonb`, `lesson_index double precision NULL`, `colour text NULL`, `model_version text`, `prompt_version text NULL`, `created_at timestamptz`, `updated_at timestamptz`; deleting a lesson cascades |
+| `lesson_topic_analyses` | `lesson_id uuid FK → lessons`, `topic_id uuid FK → topics`, `title text`, `status text` (`learned`, `partly_learned`, `not_learned`, `not_assessed`), `model_status text` (what the model proposed), `confirmed_by uuid FK → users NULL`, `confirmed_at timestamptz NULL` (set when the teacher confirms or changes the status), `discussed boolean`, `reason text`, `repeated_explanations integer`, `fragments jsonb`, `evidence jsonb`, `score double precision NULL`, `colour text NULL`, `updated_at timestamptz`; `(lesson_id, topic_id)` is the primary key; deleting either parent cascades |
 | `processing_events` | `id uuid PK`, `lesson_id uuid FK → lessons NULL`, `material_id uuid FK → materials NULL`, `stage pipeline_stage`, `state stage_state`, `attempt smallint DEFAULT 1`, `message text NULL`, `created_at timestamptz`; at least one of `lesson_id` and `material_id` is required |
+| `ml_event_receipts` | `message_id uuid PK`, `schema_version text` (`1.1` or `1.2`), `event_type text` (`status` or `result`), `created_at timestamptz`, `received_at timestamptz`; deduplicates acknowledged ML events |
 
 Migration `000004` adds the original-upload metadata and the 2 GiB size limit
 to `audio_files`; its down migration removes only those added columns and
 constraint.
 Migration `000005` adds the organization-specific student pause threshold,
 defaulting existing and new organizations to 5 seconds.
+Migration `000006` adds source page/slide location to topics. Migration `000007`
+adds ML event receipts, transcript language, transcript metadata, and per-lesson
+and per-topic analysis results.
 
 The `embedding` columns use 1024-dimensional vectors as shown in the ER
 diagram. The extension is enabled by the initial migration; no vector index is

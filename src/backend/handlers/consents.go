@@ -104,7 +104,7 @@ func (h *consentHandlers) writeError(w http.ResponseWriter, r *http.Request, err
 		writeError(w, r, h.logger, http.StatusNotFound, "not_found", "student not found")
 	case errors.Is(err, models.ErrConsentNotFound):
 		writeError(w, r, h.logger, http.StatusNotFound, "consent_not_found", "active consent not found")
-	case errors.Is(err, services.ErrAuthDependency):
+	case errors.Is(err, services.ErrAuthDependency) || errors.Is(err, services.ErrConsentDependency):
 		writeError(w, r, h.logger, http.StatusServiceUnavailable, "service_unavailable", "consent service unavailable")
 	default:
 		h.logger.ErrorContext(r.Context(), "consent request failed",
