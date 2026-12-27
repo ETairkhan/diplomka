@@ -12,8 +12,9 @@ const steps = {
     report_generation: 6,
 };
 
+// "uploaded" is not here: the file may never arrive if the teacher cancels the upload.
 export function isInProgress({ status }: Lesson): boolean {
-    return status !== "completed" && status !== "failed";
+    return status === "queued" || status === "processing";
 }
 
 export function stepOf({ processing_stage, processing_state }: Lesson): number {

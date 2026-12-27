@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { beforeEach, expect, test, vi } from "vitest";
 import { API_URL, login } from "@/api/client";
 import { renderAt, server, startServer } from "./helpers";
@@ -69,7 +69,6 @@ test("a lesson shows the student, the date, the language and the status", async 
 });
 
 test.each([
-    ["uploaded", {}, "Ожидает файл · этап 1 из 7"],
     ["queued", inStage("audio_preparation", "queued"), "Загружено · этап 1 из 7"],
     ["processing", inStage("audio_preparation"), "Очистка звука · этап 2 из 7"],
     ["processing", inStage("denoise_vad"), "Очистка звука · этап 2 из 7"],
@@ -82,6 +81,14 @@ test.each([
     await screen.findByRole("heading", { name: "Уроки" });
     expect(lessonOf("Айгерим Садыкова")).toHaveTextContent(text);
     expect(screen.getByRole("tab", { name: /В обработке/ })).toHaveTextContent("1");
+});
+
+test("a lesson whose file has not arrived is not in progress", async () => {
+    lessons = [createLesson("6", "1", "uploaded")];
+    await openPage();
+    await screen.findByRole("heading", { name: "Уроки" });
+    expect(lessonOf("Айгерим Садыкова")).toHaveTextContent("Ожидает файл · этап 1 из 7");
+    expect(screen.getByRole("tab", { name: /В обработке/ })).toHaveTextContent("0");
 });
 
 test("an error without a reason still names the stage", async () => {
@@ -166,3 +173,102 @@ test.each(["lessons", "students"])(
         expect(await screen.findByText("Даурен Ахметов")).toBeInTheDocument();
     }
 );
+
+function restart(result: () => Response | Promise<Response>) {
+    const sent: string[] = [];
+    server.use(
+        http.post<{ id: string }>(`${API_URL}/lessons/:id/retry`, ({ params }) => {
+            sent.push(params.id);
+            return result();
+        })
+    );
+    return sent;
+}
+
+function queueAgain() {
+    lessons = lessons.map((lesson) =>
+        lesson.status === "failed"
+            ? { ...lesson, status: "queued", ...inStage("audio_preparation", "queued") }
+            : lesson
+    );
+}
+
+const retryName = "Перезапустить: Даурен Ахметов, 15 декабря";
+
+test("only a failed lesson can be restarted", async () => {
+    const sent = restart(async () => {
+        queueAgain();
+        await delay(50);
+        return HttpResponse.json({}, { status: 202 });
+    });
+    await openPage();
+    const button = await screen.findByRole("button", { name: retryName });
+    expect(screen.getAllByRole("button", { name: /Перезапустить/ })).toEqual([button]);
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeDisabled());
+    expect(await screen.findByText(/этап 1 из 7/)).toBeInTheDocument();
+    expect(sent).toEqual(["5"]);
+    expect(screen.queryByRole("button", { name: /Перезапустить/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Ошибка/ })).toHaveTextContent("0");
+});
+
+test("the keyboard stays in the list when the restarted lesson leaves it", async () => {
+    restart(() => {
+        queueAgain();
+        return HttpResponse.json({}, { status: 202 });
+    });
+    await openPage();
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: /Ошибка/ }));
+    const button = screen.getByRole("button", { name: retryName });
+    button.focus();
+    fireEvent.click(button);
+    const empty = await screen.findByText("Здесь пока нет уроков");
+    expect(screen.getByRole("tabpanel")).toContainElement(empty);
+    expect(screen.getByRole("tabpanel")).toContainElement(document.activeElement as HTMLElement);
+});
+
+test.each([
+    [403, "Нет согласия на обработку записей. Перезапустить можно, когда его дадут"],
+    [404, "Запись уже удалена с сервера. Загрузите её заново"],
+    [503, "Ошибка сервера. Попробуйте ещё раз"],
+])("the answer %d to a restart is explained", async (status, text) => {
+    restart(() => new HttpResponse(null, { status }));
+    await openPage();
+    const button = await screen.findByRole("button", { name: retryName });
+    fireEvent.click(button);
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+    expect(lessonOf("Даурен Ахметов")).toContainElement(screen.getByRole("alert"));
+    expect(button).toBeEnabled();
+});
+
+test("a lesson that is already restarted in another tab is not an error", async () => {
+    restart(() => {
+        queueAgain();
+        return new HttpResponse(null, { status: 409 });
+    });
+    await openPage();
+    fireEvent.click(await screen.findByRole("button", { name: retryName }));
+    expect(await screen.findByText(/этап 1 из 7/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("after a failed restart the lesson shows the new reason", async () => {
+    restart(() => {
+        lessons = lessons.map((lesson) =>
+            lesson.status === "failed"
+                ? {
+                      ...lesson,
+                      ...inStage("audio_preparation", "failed"),
+                      error_message: "очередь недоступна",
+                  }
+                : lesson
+        );
+        return new HttpResponse(null, { status: 503 });
+    });
+    await openPage();
+    fireEvent.click(await screen.findByRole("button", { name: retryName }));
+    expect(
+        await screen.findByText("Ошибка на этапе «Очистка звука»: очередь недоступна")
+    ).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ошибка сервера");
+});

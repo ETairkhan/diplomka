@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { request } from "./client";
+import { ApiError, request } from "./client";
 
 const lessonsResponse = z.array(
     z.object({
@@ -30,4 +30,15 @@ export type Lesson = z.infer<typeof lessonsResponse>[number];
 
 export async function getLessons(): Promise<Lesson[]> {
     return lessonsResponse.parse(await request<unknown>("/lessons"));
+}
+
+export async function retryLesson(id: string): Promise<void> {
+    try {
+        await request(`/lessons/${id}/retry`, { method: "POST" });
+    } catch (error) {
+        // 409: the lesson has already been restarted, for example in another tab.
+        if (!(error instanceof ApiError && error.status === 409)) {
+            throw error;
+        }
+    }
 }

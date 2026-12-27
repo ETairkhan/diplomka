@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { expect, test } from "vitest";
 import { API_URL, login } from "@/api/client";
@@ -78,4 +78,70 @@ test("if the students do not load the teacher can try again", async () => {
     await openAsTeacher();
     fireEvent.click(await screen.findByRole("button", { name: "Повторить" }));
     expect(await screen.findByRole("row", { name: /Айгерим Садыкова/ })).toBeInTheDocument();
+});
+
+function createLesson(id: string, status: string, processing_stage?: string) {
+    const lesson = { id, student_id: id, subject_id: "1", lesson_date: "2026-12-16", status };
+    return { ...lesson, language: "mixed", processing_stage, processing_state: "processing" };
+}
+
+function serveLessons(...lessons: object[]) {
+    server.use(http.get(`${API_URL}/lessons`, () => HttpResponse.json(lessons)));
+}
+
+test("the teacher sees which lesson is being processed", async () => {
+    serveLessons(createLesson("1", "processing", "analysis"), createLesson("2", "completed"));
+    await openAsTeacher();
+    expect(
+        await screen.findByText(
+            "Обрабатывается урок от 16 декабря (Айгерим Садыкова): этап «Анализ», 5 из 7"
+        )
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "Все уроки" }));
+    expect(await screen.findByRole("heading", { name: "Уроки" })).toBeInTheDocument();
+});
+
+test("several lessons in progress are counted", async () => {
+    serveLessons(createLesson("1", "processing", "analysis"), createLesson("2", "queued"));
+    await openAsTeacher();
+    expect(await screen.findByText("Обрабатываются 2 урока")).toBeInTheDocument();
+});
+
+test("without lessons in progress only the students are shown", async () => {
+    let requests = 0;
+    server.use(
+        http.get(`${API_URL}/lessons`, () => {
+            requests += 1;
+            return HttpResponse.json([
+                createLesson("1", "completed"),
+                createLesson("2", "failed", "analysis"),
+                createLesson("3", "uploaded"),
+            ]);
+        })
+    );
+    await openAsTeacher();
+    await screen.findByRole("table");
+    await waitFor(() => expect(requests).toBe(1));
+    expect(screen.queryByText(/Обрабатыва/)).not.toBeInTheDocument();
+});
+
+test("if the lessons do not load the students are still shown", async () => {
+    server.use(http.get(`${API_URL}/lessons`, () => new HttpResponse(null, { status: 503 })));
+    await openAsTeacher();
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("the administrator does not ask for lessons", async () => {
+    let requests = 0;
+    server.use(
+        http.get(`${API_URL}/lessons`, () => {
+            requests += 1;
+            return new HttpResponse(null, { status: 403 });
+        })
+    );
+    await login("admin@test.kz", "12345678");
+    renderAt("/org/students");
+    await screen.findByRole("table");
+    expect(requests).toBe(0);
 });

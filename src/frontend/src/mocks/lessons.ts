@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
 import type { Lesson } from "@/api/lessons";
+import { notFound } from "./subjects";
 
 const stages = [
     "audio_preparation",
@@ -51,7 +52,15 @@ function createLesson(
     };
 }
 
-function finishStage(lesson: Lesson) {
+function moveOn(lesson: Lesson) {
+    if (lesson.status === "queued") {
+        lesson.status = "processing";
+        lesson.processing_state = "processing";
+        return;
+    }
+    if (lesson.status !== "processing") {
+        return;
+    }
     const next = stages[stages.indexOf(lesson.processing_stage!) + 1];
     if (next) {
         lesson.processing_stage = next;
@@ -62,10 +71,26 @@ function finishStage(lesson: Lesson) {
 }
 
 export const lessonHandlers = [
-    // Every request finds the lesson one stage further, so the page can be seen updating.
+    // Every request finds the lessons one stage further, so the page can be seen updating.
     http.get(`${API_URL}/lessons`, () => {
         const response = HttpResponse.json(lessons);
-        lessons.filter(({ status }) => status === "processing").forEach(finishStage);
+        lessons.forEach(moveOn);
         return response;
+    }),
+
+    http.post<{ id: string }>(`${API_URL}/lessons/:id/retry`, ({ params }) => {
+        const lesson = lessons.find(({ id }) => id === params.id);
+        if (!lesson) {
+            return notFound();
+        }
+        if (lesson.status !== "failed") {
+            const error = { code: "lesson_not_retryable", message: "", request_id: "mock" };
+            return HttpResponse.json({ error }, { status: 409 });
+        }
+        lesson.status = "queued";
+        lesson.processing_stage = "audio_preparation";
+        lesson.processing_state = "queued";
+        lesson.error_message = null;
+        return HttpResponse.json(lesson, { status: 202 });
     }),
 ];

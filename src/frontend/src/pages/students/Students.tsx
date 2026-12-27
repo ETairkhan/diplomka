@@ -9,6 +9,7 @@ import LoadState from "@/components/LoadState";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import ProcessingBanner from "@/pages/lessons/ProcessingBanner";
 import FirstSteps from "./FirstSteps";
 import StudentForm from "./StudentForm";
 import StudentReady from "./StudentReady";
@@ -74,6 +75,7 @@ function Students() {
                     )}
                 </PageHeader>
             )}
+            {user.role === "teacher" && <ProcessingBanner students={students.data} />}
             {isEmpty ? (
                 <EmptyState
                     icon={Users}
