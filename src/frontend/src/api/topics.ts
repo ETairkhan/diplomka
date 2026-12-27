@@ -5,6 +5,7 @@ const topicsResponse = z.array(
     z.object({
         id: z.string(),
         name: z.string(),
+        location: z.string().nullish(),
         status: z.enum(["suggested", "confirmed", "rejected", "merged"]),
         source_material_id: z.string().nullish(),
     })

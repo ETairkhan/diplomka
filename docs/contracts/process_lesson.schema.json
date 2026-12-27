@@ -33,6 +33,29 @@
       "title": "LessonLanguage",
       "type": "string"
     },
+    "LessonMaterial": {
+      "additionalProperties": false,
+      "properties": {
+        "object_key": {
+          "description": "Path of the subject material in MinIO.",
+          "minLength": 1,
+          "title": "Object Key",
+          "type": "string"
+        },
+        "file_name": {
+          "description": "Original name of the subject material.",
+          "minLength": 1,
+          "title": "File Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "object_key",
+        "file_name"
+      ],
+      "title": "LessonMaterial",
+      "type": "object"
+    },
     "Participant": {
       "additionalProperties": false,
       "description": "A real name and the neutral label that replaces it before any LLM call (FR-7.6).",
@@ -70,8 +93,8 @@
       "type": "string"
     },
     "schema_version": {
-      "const": "1.1",
-      "default": "1.1",
+      "const": "1.2",
+      "default": "1.2",
       "title": "Schema Version",
       "type": "string"
     },
@@ -101,6 +124,13 @@
     "language": {
       "$ref": "#/$defs/LessonLanguage"
     },
+    "materials": {
+      "items": {
+        "$ref": "#/$defs/LessonMaterial"
+      },
+      "title": "Materials",
+      "type": "array"
+    },
     "confirmed_topics": {
       "items": {
         "$ref": "#/$defs/ConfirmedTopic"
@@ -128,6 +158,7 @@
     "lesson_id",
     "audio_object_key",
     "language",
+    "materials",
     "confirmed_topics",
     "participants",
     "denoise"

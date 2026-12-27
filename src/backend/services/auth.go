@@ -45,6 +45,8 @@ var (
 	ErrUnsupportedLessonFile   = errors.New("unsupported lesson file")
 	ErrLessonUploadIncomplete  = errors.New("lesson upload is not complete")
 	ErrLessonUploadMismatch    = errors.New("uploaded lesson does not match the declared metadata")
+	ErrInvalidAssessmentStatus = errors.New("invalid topic assessment status")
+	ErrLessonNotRetryable      = errors.New("lesson is not failed and cannot be retried")
 )
 
 type RegisterOrgInput struct {

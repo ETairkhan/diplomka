@@ -3,15 +3,24 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"knowledge-control/backend/models"
 )
 
+var ErrConsentDependency = errors.New("consent service dependency unavailable")
+
 type ConsentRepository interface {
 	CreateConsent(context.Context, string, models.User, string, string) (models.Consent, error)
 	ListConsents(context.Context, string, models.User) ([]models.Consent, error)
-	RevokeConsent(context.Context, string, models.User, string) error
+	RevokeConsent(context.Context, string, models.User, string) ([]models.ProcessingMediaCleanup, error)
+	CompleteProcessingMediaDeletion(context.Context, string, []string) error
+}
+
+type ConsentMediaCleaner interface {
+	Remove(context.Context, string) error
+	RemovePrefix(context.Context, string) error
 }
 
 type ConsentVersionProvider interface {
@@ -22,13 +31,26 @@ type ConsentService struct {
 	users    CurrentUserProvider
 	consents ConsentRepository
 	versions ConsentVersionProvider
+	media    ConsentMediaCleaner
 }
 
-func NewConsentService(users CurrentUserProvider, consents ConsentRepository, versions ConsentVersionProvider) (*ConsentService, error) {
+func NewConsentService(
+	users CurrentUserProvider,
+	consents ConsentRepository,
+	versions ConsentVersionProvider,
+	media ...ConsentMediaCleaner,
+) (*ConsentService, error) {
 	if users == nil || consents == nil || versions == nil {
 		return nil, errors.New("consent dependencies are required")
 	}
-	return &ConsentService{users: users, consents: consents, versions: versions}, nil
+	if len(media) > 1 {
+		return nil, errors.New("at most one consent media cleaner may be configured")
+	}
+	service := &ConsentService{users: users, consents: consents, versions: versions}
+	if len(media) == 1 {
+		service.media = media[0]
+	}
+	return service, nil
 }
 
 func (s *ConsentService) List(ctx context.Context, accessToken, studentID string) ([]models.Consent, error) {
@@ -83,12 +105,40 @@ func (s *ConsentService) Revoke(ctx context.Context, accessToken, studentID, con
 	if consentType != "processing" && consentType != "training" {
 		return ErrInvalidInput
 	}
-	err = s.consents.RevokeConsent(ctx, studentID, actor, consentType)
+	cleanups, err := s.consents.RevokeConsent(ctx, studentID, actor, consentType)
 	if errors.Is(err, models.ErrNotFound) || errors.Is(err, models.ErrConsentNotFound) {
 		return err
 	}
 	if err != nil {
-		return errors.Join(ErrAuthDependency, err)
+		return errors.Join(ErrConsentDependency, err)
+	}
+	if consentType == "processing" && len(cleanups) > 0 {
+		if s.media == nil {
+			return fmt.Errorf("%w: processing media storage is not configured", ErrConsentDependency)
+		}
+		lessonIDs := make(map[string]struct{})
+		var cleanupErr error
+		for _, cleanup := range cleanups {
+			lessonIDs[cleanup.LessonID] = struct{}{}
+			if err := s.media.Remove(ctx, cleanup.ObjectKey); err != nil {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("remove lesson audio %s: %w", cleanup.LessonID, err))
+			}
+		}
+		for lessonID := range lessonIDs {
+			if err := s.media.RemovePrefix(ctx, "checkpoints/"+lessonID+"/"); err != nil {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("remove lesson checkpoints %s: %w", lessonID, err))
+			}
+		}
+		if cleanupErr != nil {
+			return errors.Join(ErrConsentDependency, cleanupErr)
+		}
+		ids := make([]string, 0, len(lessonIDs))
+		for lessonID := range lessonIDs {
+			ids = append(ids, lessonID)
+		}
+		if err := s.consents.CompleteProcessingMediaDeletion(ctx, studentID, ids); err != nil {
+			return errors.Join(ErrConsentDependency, err)
+		}
 	}
 	return nil
 }
@@ -97,6 +147,7 @@ func (s *ConsentService) authorizeConsentGiver(ctx context.Context, accessToken 
 	if accessToken == "" {
 		return models.User{}, ErrUnauthorized
 	}
+
 	user, err := s.users.Me(ctx, accessToken)
 	if err != nil {
 		return models.User{}, err

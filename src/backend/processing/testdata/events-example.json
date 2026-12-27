@@ -1,0 +1,3079 @@
+[
+  {
+    "message_id": "6bb5b1d4-6e8c-5dee-a253-9ac2f47d5924",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:09:10.539881Z",
+    "type": "status",
+    "lesson_id": "9c0e0126-55c1-4478-9403-000ed8e4c6a0",
+    "material_id": null,
+    "stage": "audio_preparation",
+    "state": "processing",
+    "attempt": 1,
+    "error": null
+  },
+  {
+    "message_id": "cd5a2cc5-82a9-56cf-8a3e-71f0888a6bb6",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:09:14.875830Z",
+    "type": "status",
+    "lesson_id": "9c0e0126-55c1-4478-9403-000ed8e4c6a0",
+    "material_id": null,
+    "stage": "audio_preparation",
+    "state": "completed",
+    "attempt": 1,
+    "error": null
+  },
+  {
+    "message_id": "047a49bb-7ca0-520a-acc6-8a48513a7da0",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:09:14.875999Z",
+    "type": "status",
+    "lesson_id": "9c0e0126-55c1-4478-9403-000ed8e4c6a0",
+    "material_id": null,
+    "stage": "transcription",
+    "state": "processing",
+    "attempt": 1,
+    "error": null
+  },
+  {
+    "message_id": "86076fa4-32a6-5aad-8931-89956bffc5af",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:09:45.785475Z",
+    "type": "status",
+    "lesson_id": "9c0e0126-55c1-4478-9403-000ed8e4c6a0",
+    "material_id": null,
+    "stage": "transcription",
+    "state": "completed",
+    "attempt": 1,
+    "error": null
+  },
+  {
+    "message_id": "3ace11f2-41c3-574b-9637-4d4bded07648",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:09:45.785674Z",
+    "type": "status",
+    "lesson_id": "9c0e0126-55c1-4478-9403-000ed8e4c6a0",
+    "material_id": null,
+    "stage": "diarization",
+    "state": "processing",
+    "attempt": 1,
+    "error": null
+  },
+  {
+    "message_id": "aa4c5bac-0403-56a6-af49-2983cbdee46d",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:11:21.460137Z",
+    "type": "status",
+    "lesson_id": "9c0e0126-55c1-4478-9403-000ed8e4c6a0",
+    "material_id": null,
+    "stage": "diarization",
+    "state": "completed",
+    "attempt": 1,
+    "error": null
+  },
+  {
+    "message_id": "b19d0d3e-7214-5841-92bb-aedf0c0f0d89",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:11:21.460886Z",
+    "type": "result",
+    "lesson_id": "9c0e0126-55c1-4478-9403-000ed8e4c6a0",
+    "material_id": null,
+    "payload": {
+      "kind": "transcript",
+      "language": "en",
+      "duration_ms": 173181,
+      "speakers": [
+        {
+          "label": "SPEAKER_00",
+          "role": "teacher"
+        },
+        {
+          "label": "SPEAKER_01",
+          "role": "student"
+        }
+      ],
+      "segments": [
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 1300,
+          "end_ms": 9200,
+          "language": "en",
+          "text": "Hello, today's topic is Past Simple and today is our English lesson. Good afternoon, Sam. How are you today?",
+          "words": [
+            {
+              "text": "Hello,",
+              "start_ms": 1300,
+              "end_ms": 1760,
+              "probability": 0.7998
+            },
+            {
+              "text": "today's",
+              "start_ms": 1860,
+              "end_ms": 2320,
+              "probability": 0.9741
+            },
+            {
+              "text": "topic",
+              "start_ms": 2320,
+              "end_ms": 2540,
+              "probability": 0.9976
+            },
+            {
+              "text": "is",
+              "start_ms": 2540,
+              "end_ms": 2840,
+              "probability": 0.9971
+            },
+            {
+              "text": "Past",
+              "start_ms": 2840,
+              "end_ms": 3140,
+              "probability": 0.3142
+            },
+            {
+              "text": "Simple",
+              "start_ms": 3140,
+              "end_ms": 3420,
+              "probability": 0.9775
+            },
+            {
+              "text": "and",
+              "start_ms": 3420,
+              "end_ms": 3980,
+              "probability": 0.7324
+            },
+            {
+              "text": "today",
+              "start_ms": 3980,
+              "end_ms": 4420,
+              "probability": 0.9771
+            },
+            {
+              "text": "is",
+              "start_ms": 4420,
+              "end_ms": 4580,
+              "probability": 0.6045
+            },
+            {
+              "text": "our",
+              "start_ms": 4580,
+              "end_ms": 4940,
+              "probability": 0.9731
+            },
+            {
+              "text": "English",
+              "start_ms": 4940,
+              "end_ms": 5580,
+              "probability": 0.9834
+            },
+            {
+              "text": "lesson.",
+              "start_ms": 5580,
+              "end_ms": 6320,
+              "probability": 0.7334
+            },
+            {
+              "text": "Good",
+              "start_ms": 6920,
+              "end_ms": 7480,
+              "probability": 0.9727
+            },
+            {
+              "text": "afternoon,",
+              "start_ms": 7480,
+              "end_ms": 7800,
+              "probability": 0.9854
+            },
+            {
+              "text": "Sam.",
+              "start_ms": 7840,
+              "end_ms": 8000,
+              "probability": 0.9932
+            },
+            {
+              "text": "How",
+              "start_ms": 8280,
+              "end_ms": 8840,
+              "probability": 0.9966
+            },
+            {
+              "text": "are",
+              "start_ms": 8840,
+              "end_ms": 8960,
+              "probability": 0.9717
+            },
+            {
+              "text": "you",
+              "start_ms": 8960,
+              "end_ms": 9020,
+              "probability": 0.9819
+            },
+            {
+              "text": "today?",
+              "start_ms": 9020,
+              "end_ms": 9200,
+              "probability": 0.9966
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_01",
+          "start_ms": 10380,
+          "end_ms": 13200,
+          "language": "en",
+          "text": "Hi, I'm fine, thank you. A little tired after school.",
+          "words": [
+            {
+              "text": "Hi,",
+              "start_ms": 10380,
+              "end_ms": 10820,
+              "probability": 0.5947
+            },
+            {
+              "text": "I'm",
+              "start_ms": 10820,
+              "end_ms": 11120,
+              "probability": 0.9495
+            },
+            {
+              "text": "fine,",
+              "start_ms": 11120,
+              "end_ms": 11380,
+              "probability": 0.9995
+            },
+            {
+              "text": "thank",
+              "start_ms": 11480,
+              "end_ms": 11700,
+              "probability": 0.9976
+            },
+            {
+              "text": "you.",
+              "start_ms": 11700,
+              "end_ms": 11960,
+              "probability": 1.0
+            },
+            {
+              "text": "A",
+              "start_ms": 12020,
+              "end_ms": 12340,
+              "probability": 0.9653
+            },
+            {
+              "text": "little",
+              "start_ms": 12340,
+              "end_ms": 12460,
+              "probability": 0.9976
+            },
+            {
+              "text": "tired",
+              "start_ms": 12460,
+              "end_ms": 12740,
+              "probability": 0.999
+            },
+            {
+              "text": "after",
+              "start_ms": 12740,
+              "end_ms": 12940,
+              "probability": 0.9976
+            },
+            {
+              "text": "school.",
+              "start_ms": 12940,
+              "end_ms": 13200,
+              "probability": 0.9995
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 13880,
+          "end_ms": 21020,
+          "language": "en",
+          "text": "Okay, that's okay. Today we are going to practice the Past Simple tense. Do you remember when we used it?",
+          "words": [
+            {
+              "text": "Okay,",
+              "start_ms": 13880,
+              "end_ms": 14440,
+              "probability": 0.6846
+            },
+            {
+              "text": "that's",
+              "start_ms": 14480,
+              "end_ms": 14740,
+              "probability": 0.9995
+            },
+            {
+              "text": "okay.",
+              "start_ms": 14740,
+              "end_ms": 14940,
+              "probability": 0.9966
+            },
+            {
+              "text": "Today",
+              "start_ms": 15120,
+              "end_ms": 15680,
+              "probability": 0.9985
+            },
+            {
+              "text": "we",
+              "start_ms": 15680,
+              "end_ms": 15900,
+              "probability": 0.9937
+            },
+            {
+              "text": "are",
+              "start_ms": 15900,
+              "end_ms": 16000,
+              "probability": 0.9878
+            },
+            {
+              "text": "going",
+              "start_ms": 16000,
+              "end_ms": 16200,
+              "probability": 1.0
+            },
+            {
+              "text": "to",
+              "start_ms": 16200,
+              "end_ms": 16440,
+              "probability": 1.0
+            },
+            {
+              "text": "practice",
+              "start_ms": 16440,
+              "end_ms": 16860,
+              "probability": 0.999
+            },
+            {
+              "text": "the",
+              "start_ms": 16860,
+              "end_ms": 17380,
+              "probability": 0.9985
+            },
+            {
+              "text": "Past",
+              "start_ms": 17380,
+              "end_ms": 17720,
+              "probability": 0.9692
+            },
+            {
+              "text": "Simple",
+              "start_ms": 17720,
+              "end_ms": 18420,
+              "probability": 0.9995
+            },
+            {
+              "text": "tense.",
+              "start_ms": 18420,
+              "end_ms": 18780,
+              "probability": 0.9033
+            },
+            {
+              "text": "Do",
+              "start_ms": 19000,
+              "end_ms": 19480,
+              "probability": 0.999
+            },
+            {
+              "text": "you",
+              "start_ms": 19480,
+              "end_ms": 19580,
+              "probability": 1.0
+            },
+            {
+              "text": "remember",
+              "start_ms": 19580,
+              "end_ms": 19900,
+              "probability": 1.0
+            },
+            {
+              "text": "when",
+              "start_ms": 19900,
+              "end_ms": 20540,
+              "probability": 0.9966
+            },
+            {
+              "text": "we",
+              "start_ms": 20540,
+              "end_ms": 20660,
+              "probability": 0.9985
+            },
+            {
+              "text": "used",
+              "start_ms": 20660,
+              "end_ms": 20840,
+              "probability": 0.6958
+            },
+            {
+              "text": "it?",
+              "start_ms": 20840,
+              "end_ms": 21020,
+              "probability": 1.0
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_01",
+          "start_ms": 21980,
+          "end_ms": 24820,
+          "language": "en",
+          "text": "We used it for actions that finished in the past.",
+          "words": [
+            {
+              "text": "We",
+              "start_ms": 21980,
+              "end_ms": 22540,
+              "probability": 0.9976
+            },
+            {
+              "text": "used",
+              "start_ms": 22540,
+              "end_ms": 22800,
+              "probability": 0.9478
+            },
+            {
+              "text": "it",
+              "start_ms": 22800,
+              "end_ms": 22960,
+              "probability": 0.9995
+            },
+            {
+              "text": "for",
+              "start_ms": 22960,
+              "end_ms": 23100,
+              "probability": 0.9995
+            },
+            {
+              "text": "actions",
+              "start_ms": 23100,
+              "end_ms": 23520,
+              "probability": 0.9985
+            },
+            {
+              "text": "that",
+              "start_ms": 23520,
+              "end_ms": 23900,
+              "probability": 0.999
+            },
+            {
+              "text": "finished",
+              "start_ms": 23900,
+              "end_ms": 24220,
+              "probability": 0.9941
+            },
+            {
+              "text": "in",
+              "start_ms": 24220,
+              "end_ms": 24460,
+              "probability": 0.9995
+            },
+            {
+              "text": "the",
+              "start_ms": 24460,
+              "end_ms": 24560,
+              "probability": 0.9995
+            },
+            {
+              "text": "past.",
+              "start_ms": 24560,
+              "end_ms": 24820,
+              "probability": 0.998
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 26060,
+          "end_ms": 34000,
+          "language": "en",
+          "text": "Exactly. For example, I visited my grandmother yesterday. What is the ending of the verb visit in the past?",
+          "words": [
+            {
+              "text": "Exactly.",
+              "start_ms": 26060,
+              "end_ms": 26620,
+              "probability": 0.9941
+            },
+            {
+              "text": "For",
+              "start_ms": 26800,
+              "end_ms": 27360,
+              "probability": 0.9976
+            },
+            {
+              "text": "example,",
+              "start_ms": 27360,
+              "end_ms": 27700,
+              "probability": 1.0
+            },
+            {
+              "text": "I",
+              "start_ms": 27760,
+              "end_ms": 27960,
+              "probability": 0.9995
+            },
+            {
+              "text": "visited",
+              "start_ms": 27960,
+              "end_ms": 28240,
+              "probability": 0.9995
+            },
+            {
+              "text": "my",
+              "start_ms": 28240,
+              "end_ms": 28540,
+              "probability": 1.0
+            },
+            {
+              "text": "grandmother",
+              "start_ms": 28540,
+              "end_ms": 28960,
+              "probability": 0.999
+            },
+            {
+              "text": "yesterday.",
+              "start_ms": 28960,
+              "end_ms": 29660,
+              "probability": 0.999
+            },
+            {
+              "text": "What",
+              "start_ms": 31300,
+              "end_ms": 31440,
+              "probability": 0.8804
+            },
+            {
+              "text": "is",
+              "start_ms": 31440,
+              "end_ms": 31680,
+              "probability": 0.9702
+            },
+            {
+              "text": "the",
+              "start_ms": 31680,
+              "end_ms": 31780,
+              "probability": 0.9121
+            },
+            {
+              "text": "ending",
+              "start_ms": 31780,
+              "end_ms": 32080,
+              "probability": 0.9956
+            },
+            {
+              "text": "of",
+              "start_ms": 32080,
+              "end_ms": 32320,
+              "probability": 0.9937
+            },
+            {
+              "text": "the",
+              "start_ms": 32320,
+              "end_ms": 32480,
+              "probability": 0.9478
+            },
+            {
+              "text": "verb",
+              "start_ms": 32480,
+              "end_ms": 32780,
+              "probability": 0.9946
+            },
+            {
+              "text": "visit",
+              "start_ms": 32780,
+              "end_ms": 33460,
+              "probability": 0.2874
+            },
+            {
+              "text": "in",
+              "start_ms": 33460,
+              "end_ms": 33660,
+              "probability": 0.9814
+            },
+            {
+              "text": "the",
+              "start_ms": 33660,
+              "end_ms": 33740,
+              "probability": 0.9976
+            },
+            {
+              "text": "past?",
+              "start_ms": 33740,
+              "end_ms": 34000,
+              "probability": 0.9814
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_01",
+          "start_ms": 35120,
+          "end_ms": 38200,
+          "language": "en",
+          "text": "It is ED visited.",
+          "words": [
+            {
+              "text": "It",
+              "start_ms": 35120,
+              "end_ms": 35580,
+              "probability": 0.8403
+            },
+            {
+              "text": "is",
+              "start_ms": 35580,
+              "end_ms": 35800,
+              "probability": 0.7349
+            },
+            {
+              "text": "ED",
+              "start_ms": 35800,
+              "end_ms": 37400,
+              "probability": 0.1924
+            },
+            {
+              "text": "visited.",
+              "start_ms": 37400,
+              "end_ms": 38200,
+              "probability": 0.7734
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 38880,
+          "end_ms": 42060,
+          "language": "en",
+          "text": "Perfect. Now tell me what did you do last weekend?",
+          "words": [
+            {
+              "text": "Perfect.",
+              "start_ms": 38880,
+              "end_ms": 39440,
+              "probability": 0.978
+            },
+            {
+              "text": "Now",
+              "start_ms": 39740,
+              "end_ms": 40040,
+              "probability": 0.9941
+            },
+            {
+              "text": "tell",
+              "start_ms": 40040,
+              "end_ms": 40300,
+              "probability": 0.9209
+            },
+            {
+              "text": "me",
+              "start_ms": 40300,
+              "end_ms": 40520,
+              "probability": 0.999
+            },
+            {
+              "text": "what",
+              "start_ms": 40520,
+              "end_ms": 40800,
+              "probability": 0.8516
+            },
+            {
+              "text": "did",
+              "start_ms": 40800,
+              "end_ms": 40960,
+              "probability": 0.9873
+            },
+            {
+              "text": "you",
+              "start_ms": 40960,
+              "end_ms": 41140,
+              "probability": 0.9995
+            },
+            {
+              "text": "do",
+              "start_ms": 41140,
+              "end_ms": 41340,
+              "probability": 0.9985
+            },
+            {
+              "text": "last",
+              "start_ms": 41340,
+              "end_ms": 41700,
+              "probability": 0.9966
+            },
+            {
+              "text": "weekend?",
+              "start_ms": 41700,
+              "end_ms": 42060,
+              "probability": 0.9961
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_01",
+          "start_ms": 43020,
+          "end_ms": 48080,
+          "language": "en",
+          "text": "On Saturday I played football with my friends and on Sunday I stayed at home.",
+          "words": [
+            {
+              "text": "On",
+              "start_ms": 43020,
+              "end_ms": 43580,
+              "probability": 0.9902
+            },
+            {
+              "text": "Saturday",
+              "start_ms": 43580,
+              "end_ms": 44120,
+              "probability": 0.9868
+            },
+            {
+              "text": "I",
+              "start_ms": 44120,
+              "end_ms": 44320,
+              "probability": 0.9409
+            },
+            {
+              "text": "played",
+              "start_ms": 44320,
+              "end_ms": 44620,
+              "probability": 0.9976
+            },
+            {
+              "text": "football",
+              "start_ms": 44620,
+              "end_ms": 45080,
+              "probability": 0.9976
+            },
+            {
+              "text": "with",
+              "start_ms": 45080,
+              "end_ms": 45380,
+              "probability": 0.999
+            },
+            {
+              "text": "my",
+              "start_ms": 45380,
+              "end_ms": 45540,
+              "probability": 0.998
+            },
+            {
+              "text": "friends",
+              "start_ms": 45540,
+              "end_ms": 45940,
+              "probability": 0.999
+            },
+            {
+              "text": "and",
+              "start_ms": 45940,
+              "end_ms": 46420,
+              "probability": 0.8589
+            },
+            {
+              "text": "on",
+              "start_ms": 46420,
+              "end_ms": 46660,
+              "probability": 0.998
+            },
+            {
+              "text": "Sunday",
+              "start_ms": 46660,
+              "end_ms": 47120,
+              "probability": 0.999
+            },
+            {
+              "text": "I",
+              "start_ms": 47120,
+              "end_ms": 47300,
+              "probability": 0.998
+            },
+            {
+              "text": "stayed",
+              "start_ms": 47300,
+              "end_ms": 47560,
+              "probability": 0.9937
+            },
+            {
+              "text": "at",
+              "start_ms": 47560,
+              "end_ms": 47780,
+              "probability": 0.998
+            },
+            {
+              "text": "home.",
+              "start_ms": 47780,
+              "end_ms": 48080,
+              "probability": 1.0
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 48340,
+          "end_ms": 50500,
+          "language": "en",
+          "text": "Very good. Did you watch any films?",
+          "words": [
+            {
+              "text": "Very",
+              "start_ms": 48340,
+              "end_ms": 48680,
+              "probability": 0.9961
+            },
+            {
+              "text": "good.",
+              "start_ms": 48680,
+              "end_ms": 48960,
+              "probability": 0.9995
+            },
+            {
+              "text": "Did",
+              "start_ms": 49260,
+              "end_ms": 49620,
+              "probability": 0.8916
+            },
+            {
+              "text": "you",
+              "start_ms": 49620,
+              "end_ms": 49740,
+              "probability": 1.0
+            },
+            {
+              "text": "watch",
+              "start_ms": 49740,
+              "end_ms": 49980,
+              "probability": 0.9995
+            },
+            {
+              "text": "any",
+              "start_ms": 49980,
+              "end_ms": 50160,
+              "probability": 0.9985
+            },
+            {
+              "text": "films?",
+              "start_ms": 50160,
+              "end_ms": 50500,
+              "probability": 0.9966
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_01",
+          "start_ms": 51880,
+          "end_ms": 54880,
+          "language": "en",
+          "text": "Yes, I watched a comedy in the evening.",
+          "words": [
+            {
+              "text": "Yes,",
+              "start_ms": 51880,
+              "end_ms": 52440,
+              "probability": 0.9937
+            },
+            {
+              "text": "I",
+              "start_ms": 52480,
+              "end_ms": 52680,
+              "probability": 0.9995
+            },
+            {
+              "text": "watched",
+              "start_ms": 52680,
+              "end_ms": 53200,
+              "probability": 0.9985
+            },
+            {
+              "text": "a",
+              "start_ms": 53200,
+              "end_ms": 53380,
+              "probability": 0.9937
+            },
+            {
+              "text": "comedy",
+              "start_ms": 53380,
+              "end_ms": 53900,
+              "probability": 0.999
+            },
+            {
+              "text": "in",
+              "start_ms": 53900,
+              "end_ms": 54240,
+              "probability": 0.9995
+            },
+            {
+              "text": "the",
+              "start_ms": 54240,
+              "end_ms": 54500,
+              "probability": 0.9995
+            },
+            {
+              "text": "evening.",
+              "start_ms": 54500,
+              "end_ms": 54880,
+              "probability": 0.9995
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 55320,
+          "end_ms": 62980,
+          "language": "en",
+          "text": "Great. Now let us talk about the irregular verbs. what is the past form of the verb go",
+          "words": [
+            {
+              "text": "Great.",
+              "start_ms": 55320,
+              "end_ms": 55880,
+              "probability": 0.9985
+            },
+            {
+              "text": "Now",
+              "start_ms": 56100,
+              "end_ms": 56660,
+              "probability": 0.9995
+            },
+            {
+              "text": "let",
+              "start_ms": 56660,
+              "end_ms": 56840,
+              "probability": 0.9956
+            },
+            {
+              "text": "us",
+              "start_ms": 56840,
+              "end_ms": 57060,
+              "probability": 0.8818
+            },
+            {
+              "text": "talk",
+              "start_ms": 57060,
+              "end_ms": 57280,
+              "probability": 0.9995
+            },
+            {
+              "text": "about",
+              "start_ms": 57280,
+              "end_ms": 57560,
+              "probability": 1.0
+            },
+            {
+              "text": "the",
+              "start_ms": 57560,
+              "end_ms": 57840,
+              "probability": 0.9722
+            },
+            {
+              "text": "irregular",
+              "start_ms": 57840,
+              "end_ms": 58620,
+              "probability": 0.9985
+            },
+            {
+              "text": "verbs.",
+              "start_ms": 58620,
+              "end_ms": 59360,
+              "probability": 0.999
+            },
+            {
+              "text": "what",
+              "start_ms": 59360,
+              "end_ms": 60200,
+              "probability": 0.4146
+            },
+            {
+              "text": "is",
+              "start_ms": 60200,
+              "end_ms": 60400,
+              "probability": 0.9976
+            },
+            {
+              "text": "the",
+              "start_ms": 60400,
+              "end_ms": 60500,
+              "probability": 0.4878
+            },
+            {
+              "text": "past",
+              "start_ms": 60500,
+              "end_ms": 60800,
+              "probability": 0.9707
+            },
+            {
+              "text": "form",
+              "start_ms": 60800,
+              "end_ms": 61160,
+              "probability": 0.9956
+            },
+            {
+              "text": "of",
+              "start_ms": 61160,
+              "end_ms": 61760,
+              "probability": 0.999
+            },
+            {
+              "text": "the",
+              "start_ms": 61760,
+              "end_ms": 62020,
+              "probability": 0.9819
+            },
+            {
+              "text": "verb",
+              "start_ms": 62020,
+              "end_ms": 62700,
+              "probability": 0.9858
+            },
+            {
+              "text": "go",
+              "start_ms": 62700,
+              "end_ms": 62980,
+              "probability": 0.8535
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_01",
+          "start_ms": 62980,
+          "end_ms": 66140,
+          "language": "en",
+          "text": "went I went to the park",
+          "words": [
+            {
+              "text": "went",
+              "start_ms": 62980,
+              "end_ms": 64560,
+              "probability": 0.3301
+            },
+            {
+              "text": "I",
+              "start_ms": 64560,
+              "end_ms": 65060,
+              "probability": 0.9614
+            },
+            {
+              "text": "went",
+              "start_ms": 65060,
+              "end_ms": 65460,
+              "probability": 0.9976
+            },
+            {
+              "text": "to",
+              "start_ms": 65460,
+              "end_ms": 65720,
+              "probability": 0.9976
+            },
+            {
+              "text": "the",
+              "start_ms": 65720,
+              "end_ms": 65860,
+              "probability": 0.9995
+            },
+            {
+              "text": "park",
+              "start_ms": 65860,
+              "end_ms": 66140,
+              "probability": 0.9951
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 66140,
+          "end_ms": 72500,
+          "language": "en",
+          "text": "correct and the past form of the verb I eat eat ate",
+          "words": [
+            {
+              "text": "correct",
+              "start_ms": 66140,
+              "end_ms": 67240,
+              "probability": 0.9541
+            },
+            {
+              "text": "and",
+              "start_ms": 67240,
+              "end_ms": 68140,
+              "probability": 0.8506
+            },
+            {
+              "text": "the",
+              "start_ms": 68140,
+              "end_ms": 68300,
+              "probability": 0.999
+            },
+            {
+              "text": "past",
+              "start_ms": 68300,
+              "end_ms": 68540,
+              "probability": 0.9526
+            },
+            {
+              "text": "form",
+              "start_ms": 68540,
+              "end_ms": 68980,
+              "probability": 0.9937
+            },
+            {
+              "text": "of",
+              "start_ms": 68980,
+              "end_ms": 69380,
+              "probability": 0.9985
+            },
+            {
+              "text": "the",
+              "start_ms": 69380,
+              "end_ms": 69500,
+              "probability": 0.999
+            },
+            {
+              "text": "verb",
+              "start_ms": 69500,
+              "end_ms": 69740,
+              "probability": 0.4578
+            },
+            {
+              "text": "I",
+              "start_ms": 69740,
+              "end_ms": 69940,
+              "probability": 0.5503
+            },
+            {
+              "text": "eat",
+              "start_ms": 69940,
+              "end_ms": 70320,
+              "probability": 0.8569
+            },
+            {
+              "text": "eat",
+              "start_ms": 70320,
+              "end_ms": 70820,
+              "probability": 0.4214
+            },
+            {
+              "text": "ate",
+              "start_ms": 70820,
+              "end_ms": 72500,
+              "probability": 0.812
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_01",
+          "start_ms": 72500,
+          "end_ms": 75480,
+          "language": "en",
+          "text": "I ate pizza on Saturday excellent",
+          "words": [
+            {
+              "text": "I",
+              "start_ms": 72500,
+              "end_ms": 73200,
+              "probability": 0.9448
+            },
+            {
+              "text": "ate",
+              "start_ms": 73200,
+              "end_ms": 73460,
+              "probability": 0.9756
+            },
+            {
+              "text": "pizza",
+              "start_ms": 73460,
+              "end_ms": 73880,
+              "probability": 0.9907
+            },
+            {
+              "text": "on",
+              "start_ms": 73880,
+              "end_ms": 74100,
+              "probability": 0.9829
+            },
+            {
+              "text": "Saturday",
+              "start_ms": 74100,
+              "end_ms": 74340,
+              "probability": 0.8574
+            },
+            {
+              "text": "excellent",
+              "start_ms": 74340,
+              "end_ms": 75480,
+              "probability": 0.9805
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 75480,
+          "end_ms": 78140,
+          "language": "en",
+          "text": "what about the verb buy",
+          "words": [
+            {
+              "text": "what",
+              "start_ms": 75480,
+              "end_ms": 76580,
+              "probability": 0.894
+            },
+            {
+              "text": "about",
+              "start_ms": 76580,
+              "end_ms": 76780,
+              "probability": 0.7891
+            },
+            {
+              "text": "the",
+              "start_ms": 76780,
+              "end_ms": 77240,
+              "probability": 0.9453
+            },
+            {
+              "text": "verb",
+              "start_ms": 77240,
+              "end_ms": 77720,
+              "probability": 0.8145
+            },
+            {
+              "text": "buy",
+              "start_ms": 77720,
+              "end_ms": 78140,
+              "probability": 0.6079
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_01",
+          "start_ms": 78140,
+          "end_ms": 83300,
+          "language": "en",
+          "text": "bought my mother bought a new bag good",
+          "words": [
+            {
+              "text": "bought",
+              "start_ms": 78140,
+              "end_ms": 80040,
+              "probability": 0.5811
+            },
+            {
+              "text": "my",
+              "start_ms": 80040,
+              "end_ms": 80820,
+              "probability": 0.9482
+            },
+            {
+              "text": "mother",
+              "start_ms": 80820,
+              "end_ms": 81300,
+              "probability": 0.9751
+            },
+            {
+              "text": "bought",
+              "start_ms": 81300,
+              "end_ms": 81560,
+              "probability": 0.9893
+            },
+            {
+              "text": "a",
+              "start_ms": 81560,
+              "end_ms": 81800,
+              "probability": 0.981
+            },
+            {
+              "text": "new",
+              "start_ms": 81800,
+              "end_ms": 81960,
+              "probability": 0.9985
+            },
+            {
+              "text": "bag",
+              "start_ms": 81960,
+              "end_ms": 82220,
+              "probability": 0.9419
+            },
+            {
+              "text": "good",
+              "start_ms": 82220,
+              "end_ms": 83300,
+              "probability": 0.9775
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 83300,
+          "end_ms": 88800,
+          "language": "en",
+          "text": "now I will ask you a few questions did you wake up early on sunday no",
+          "words": [
+            {
+              "text": "now",
+              "start_ms": 83300,
+              "end_ms": 84340,
+              "probability": 0.9902
+            },
+            {
+              "text": "I",
+              "start_ms": 84340,
+              "end_ms": 84620,
+              "probability": 0.9907
+            },
+            {
+              "text": "will",
+              "start_ms": 84620,
+              "end_ms": 84800,
+              "probability": 0.9985
+            },
+            {
+              "text": "ask",
+              "start_ms": 84800,
+              "end_ms": 85080,
+              "probability": 0.9995
+            },
+            {
+              "text": "you",
+              "start_ms": 85080,
+              "end_ms": 85200,
+              "probability": 0.998
+            },
+            {
+              "text": "a",
+              "start_ms": 85200,
+              "end_ms": 85300,
+              "probability": 0.9995
+            },
+            {
+              "text": "few",
+              "start_ms": 85300,
+              "end_ms": 85420,
+              "probability": 0.9995
+            },
+            {
+              "text": "questions",
+              "start_ms": 85420,
+              "end_ms": 85700,
+              "probability": 0.145
+            },
+            {
+              "text": "did",
+              "start_ms": 85700,
+              "end_ms": 86120,
+              "probability": 0.2798
+            },
+            {
+              "text": "you",
+              "start_ms": 86120,
+              "end_ms": 86300,
+              "probability": 0.998
+            },
+            {
+              "text": "wake",
+              "start_ms": 86300,
+              "end_ms": 86560,
+              "probability": 0.9956
+            },
+            {
+              "text": "up",
+              "start_ms": 86560,
+              "end_ms": 86800,
+              "probability": 0.999
+            },
+            {
+              "text": "early",
+              "start_ms": 86800,
+              "end_ms": 87040,
+              "probability": 0.998
+            },
+            {
+              "text": "on",
+              "start_ms": 87040,
+              "end_ms": 87420,
+              "probability": 0.9966
+            },
+            {
+              "text": "sunday",
+              "start_ms": 87420,
+              "end_ms": 87780,
+              "probability": 0.7076
+            },
+            {
+              "text": "no",
+              "start_ms": 87780,
+              "end_ms": 88800,
+              "probability": 0.8037
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_01",
+          "start_ms": 90240,
+          "end_ms": 92780,
+          "language": "en",
+          "text": "i did not i woke up at 10 o 'clock",
+          "words": [
+            {
+              "text": "i",
+              "start_ms": 90240,
+              "end_ms": 90480,
+              "probability": 0.9766
+            },
+            {
+              "text": "did",
+              "start_ms": 90480,
+              "end_ms": 90680,
+              "probability": 0.9976
+            },
+            {
+              "text": "not",
+              "start_ms": 90680,
+              "end_ms": 90900,
+              "probability": 0.9995
+            },
+            {
+              "text": "i",
+              "start_ms": 90900,
+              "end_ms": 91380,
+              "probability": 0.9951
+            },
+            {
+              "text": "woke",
+              "start_ms": 91380,
+              "end_ms": 91600,
+              "probability": 0.9995
+            },
+            {
+              "text": "up",
+              "start_ms": 91600,
+              "end_ms": 91880,
+              "probability": 1.0
+            },
+            {
+              "text": "at",
+              "start_ms": 91880,
+              "end_ms": 92160,
+              "probability": 0.9995
+            },
+            {
+              "text": "10",
+              "start_ms": 92160,
+              "end_ms": 92420,
+              "probability": 0.937
+            },
+            {
+              "text": "o",
+              "start_ms": 92420,
+              "end_ms": 92560,
+              "probability": 0.9976
+            },
+            {
+              "text": "'clock",
+              "start_ms": 92560,
+              "end_ms": 92780,
+              "probability": 0.9973
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 92780,
+          "end_ms": 105660,
+          "language": "en",
+          "text": "notice that after we did we use the first form of the word we do not say did walk we say did wake can you repeat the question for me did",
+          "words": [
+            {
+              "text": "notice",
+              "start_ms": 92780,
+              "end_ms": 93960,
+              "probability": 0.9766
+            },
+            {
+              "text": "that",
+              "start_ms": 93960,
+              "end_ms": 94220,
+              "probability": 0.999
+            },
+            {
+              "text": "after",
+              "start_ms": 94220,
+              "end_ms": 94560,
+              "probability": 0.999
+            },
+            {
+              "text": "we",
+              "start_ms": 94560,
+              "end_ms": 94740,
+              "probability": 0.957
+            },
+            {
+              "text": "did",
+              "start_ms": 94740,
+              "end_ms": 94980,
+              "probability": 0.9897
+            },
+            {
+              "text": "we",
+              "start_ms": 94980,
+              "end_ms": 95820,
+              "probability": 0.9971
+            },
+            {
+              "text": "use",
+              "start_ms": 95820,
+              "end_ms": 96080,
+              "probability": 0.9204
+            },
+            {
+              "text": "the",
+              "start_ms": 96080,
+              "end_ms": 96280,
+              "probability": 1.0
+            },
+            {
+              "text": "first",
+              "start_ms": 96280,
+              "end_ms": 96860,
+              "probability": 0.9995
+            },
+            {
+              "text": "form",
+              "start_ms": 96860,
+              "end_ms": 97300,
+              "probability": 0.9995
+            },
+            {
+              "text": "of",
+              "start_ms": 97300,
+              "end_ms": 97600,
+              "probability": 1.0
+            },
+            {
+              "text": "the",
+              "start_ms": 97600,
+              "end_ms": 97760,
+              "probability": 1.0
+            },
+            {
+              "text": "word",
+              "start_ms": 97760,
+              "end_ms": 98040,
+              "probability": 0.6201
+            },
+            {
+              "text": "we",
+              "start_ms": 98040,
+              "end_ms": 98820,
+              "probability": 0.998
+            },
+            {
+              "text": "do",
+              "start_ms": 98820,
+              "end_ms": 99000,
+              "probability": 1.0
+            },
+            {
+              "text": "not",
+              "start_ms": 99000,
+              "end_ms": 99420,
+              "probability": 1.0
+            },
+            {
+              "text": "say",
+              "start_ms": 99420,
+              "end_ms": 99660,
+              "probability": 1.0
+            },
+            {
+              "text": "did",
+              "start_ms": 99660,
+              "end_ms": 99880,
+              "probability": 0.9019
+            },
+            {
+              "text": "walk",
+              "start_ms": 99880,
+              "end_ms": 100180,
+              "probability": 0.8003
+            },
+            {
+              "text": "we",
+              "start_ms": 100180,
+              "end_ms": 100900,
+              "probability": 0.9868
+            },
+            {
+              "text": "say",
+              "start_ms": 100900,
+              "end_ms": 101220,
+              "probability": 0.998
+            },
+            {
+              "text": "did",
+              "start_ms": 101220,
+              "end_ms": 101600,
+              "probability": 0.9585
+            },
+            {
+              "text": "wake",
+              "start_ms": 101600,
+              "end_ms": 101940,
+              "probability": 0.9639
+            },
+            {
+              "text": "can",
+              "start_ms": 101940,
+              "end_ms": 102680,
+              "probability": 0.9966
+            },
+            {
+              "text": "you",
+              "start_ms": 102680,
+              "end_ms": 102840,
+              "probability": 1.0
+            },
+            {
+              "text": "repeat",
+              "start_ms": 102840,
+              "end_ms": 103160,
+              "probability": 1.0
+            },
+            {
+              "text": "the",
+              "start_ms": 103160,
+              "end_ms": 103420,
+              "probability": 1.0
+            },
+            {
+              "text": "question",
+              "start_ms": 103420,
+              "end_ms": 103660,
+              "probability": 0.9995
+            },
+            {
+              "text": "for",
+              "start_ms": 103660,
+              "end_ms": 103900,
+              "probability": 1.0
+            },
+            {
+              "text": "me",
+              "start_ms": 103900,
+              "end_ms": 104100,
+              "probability": 1.0
+            },
+            {
+              "text": "did",
+              "start_ms": 104100,
+              "end_ms": 105660,
+              "probability": 0.4678
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_01",
+          "start_ms": 105660,
+          "end_ms": 107360,
+          "language": "en",
+          "text": "you wake up early on sunday",
+          "words": [
+            {
+              "text": "you",
+              "start_ms": 105660,
+              "end_ms": 105860,
+              "probability": 0.9995
+            },
+            {
+              "text": "wake",
+              "start_ms": 105860,
+              "end_ms": 106100,
+              "probability": 0.9995
+            },
+            {
+              "text": "up",
+              "start_ms": 106100,
+              "end_ms": 106380,
+              "probability": 1.0
+            },
+            {
+              "text": "early",
+              "start_ms": 106380,
+              "end_ms": 106680,
+              "probability": 0.9863
+            },
+            {
+              "text": "on",
+              "start_ms": 106680,
+              "end_ms": 106940,
+              "probability": 0.9995
+            },
+            {
+              "text": "sunday",
+              "start_ms": 106940,
+              "end_ms": 107360,
+              "probability": 0.9951
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 107360,
+          "end_ms": 114260,
+          "language": "en",
+          "text": "perfect now make a question with the verb see ask me about the cinema did",
+          "words": [
+            {
+              "text": "perfect",
+              "start_ms": 107360,
+              "end_ms": 108540,
+              "probability": 0.9941
+            },
+            {
+              "text": "now",
+              "start_ms": 108540,
+              "end_ms": 109320,
+              "probability": 0.998
+            },
+            {
+              "text": "make",
+              "start_ms": 109320,
+              "end_ms": 109560,
+              "probability": 0.9995
+            },
+            {
+              "text": "a",
+              "start_ms": 109560,
+              "end_ms": 109700,
+              "probability": 0.9995
+            },
+            {
+              "text": "question",
+              "start_ms": 109700,
+              "end_ms": 110020,
+              "probability": 0.9995
+            },
+            {
+              "text": "with",
+              "start_ms": 110020,
+              "end_ms": 110220,
+              "probability": 0.9995
+            },
+            {
+              "text": "the",
+              "start_ms": 110220,
+              "end_ms": 110360,
+              "probability": 0.9971
+            },
+            {
+              "text": "verb",
+              "start_ms": 110360,
+              "end_ms": 110560,
+              "probability": 0.8984
+            },
+            {
+              "text": "see",
+              "start_ms": 110560,
+              "end_ms": 110840,
+              "probability": 0.6299
+            },
+            {
+              "text": "ask",
+              "start_ms": 110840,
+              "end_ms": 111540,
+              "probability": 0.044
+            },
+            {
+              "text": "me",
+              "start_ms": 111540,
+              "end_ms": 111820,
+              "probability": 0.9922
+            },
+            {
+              "text": "about",
+              "start_ms": 111820,
+              "end_ms": 111980,
+              "probability": 0.9932
+            },
+            {
+              "text": "the",
+              "start_ms": 111980,
+              "end_ms": 112120,
+              "probability": 0.98
+            },
+            {
+              "text": "cinema",
+              "start_ms": 112120,
+              "end_ms": 112380,
+              "probability": 0.98
+            },
+            {
+              "text": "did",
+              "start_ms": 112380,
+              "end_ms": 114260,
+              "probability": 0.3823
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_01",
+          "start_ms": 114260,
+          "end_ms": 117880,
+          "language": "en",
+          "text": "you see this new cinema at the cinema yes",
+          "words": [
+            {
+              "text": "you",
+              "start_ms": 114260,
+              "end_ms": 114500,
+              "probability": 0.9971
+            },
+            {
+              "text": "see",
+              "start_ms": 114500,
+              "end_ms": 114860,
+              "probability": 0.9907
+            },
+            {
+              "text": "this",
+              "start_ms": 114860,
+              "end_ms": 115060,
+              "probability": 0.876
+            },
+            {
+              "text": "new",
+              "start_ms": 115060,
+              "end_ms": 115320,
+              "probability": 0.9932
+            },
+            {
+              "text": "cinema",
+              "start_ms": 115320,
+              "end_ms": 115780,
+              "probability": 0.981
+            },
+            {
+              "text": "at",
+              "start_ms": 115780,
+              "end_ms": 116020,
+              "probability": 0.9673
+            },
+            {
+              "text": "the",
+              "start_ms": 116020,
+              "end_ms": 116160,
+              "probability": 0.978
+            },
+            {
+              "text": "cinema",
+              "start_ms": 116160,
+              "end_ms": 116760,
+              "probability": 0.9976
+            },
+            {
+              "text": "yes",
+              "start_ms": 116760,
+              "end_ms": 117880,
+              "probability": 0.4895
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 117880,
+          "end_ms": 125660,
+          "language": "en",
+          "text": "i did i saw it last friday and i really like it now it's your turn tell me a short story about your last holiday",
+          "words": [
+            {
+              "text": "i",
+              "start_ms": 117880,
+              "end_ms": 118060,
+              "probability": 0.6113
+            },
+            {
+              "text": "did",
+              "start_ms": 118060,
+              "end_ms": 118240,
+              "probability": 0.998
+            },
+            {
+              "text": "i",
+              "start_ms": 118240,
+              "end_ms": 118620,
+              "probability": 0.9775
+            },
+            {
+              "text": "saw",
+              "start_ms": 118620,
+              "end_ms": 118880,
+              "probability": 0.9995
+            },
+            {
+              "text": "it",
+              "start_ms": 118880,
+              "end_ms": 119120,
+              "probability": 0.8657
+            },
+            {
+              "text": "last",
+              "start_ms": 119120,
+              "end_ms": 119700,
+              "probability": 0.8315
+            },
+            {
+              "text": "friday",
+              "start_ms": 119700,
+              "end_ms": 120220,
+              "probability": 0.9617
+            },
+            {
+              "text": "and",
+              "start_ms": 120220,
+              "end_ms": 120460,
+              "probability": 0.9961
+            },
+            {
+              "text": "i",
+              "start_ms": 120460,
+              "end_ms": 120560,
+              "probability": 0.9927
+            },
+            {
+              "text": "really",
+              "start_ms": 120560,
+              "end_ms": 120760,
+              "probability": 0.9893
+            },
+            {
+              "text": "like",
+              "start_ms": 120760,
+              "end_ms": 120980,
+              "probability": 0.7896
+            },
+            {
+              "text": "it",
+              "start_ms": 120980,
+              "end_ms": 121160,
+              "probability": 0.9985
+            },
+            {
+              "text": "now",
+              "start_ms": 121160,
+              "end_ms": 121900,
+              "probability": 0.9824
+            },
+            {
+              "text": "it's",
+              "start_ms": 121900,
+              "end_ms": 122240,
+              "probability": 0.9949
+            },
+            {
+              "text": "your",
+              "start_ms": 122240,
+              "end_ms": 122360,
+              "probability": 0.9995
+            },
+            {
+              "text": "turn",
+              "start_ms": 122360,
+              "end_ms": 122740,
+              "probability": 0.999
+            },
+            {
+              "text": "tell",
+              "start_ms": 122740,
+              "end_ms": 123280,
+              "probability": 0.9814
+            },
+            {
+              "text": "me",
+              "start_ms": 123280,
+              "end_ms": 123440,
+              "probability": 0.9995
+            },
+            {
+              "text": "a",
+              "start_ms": 123440,
+              "end_ms": 123600,
+              "probability": 0.9995
+            },
+            {
+              "text": "short",
+              "start_ms": 123600,
+              "end_ms": 123800,
+              "probability": 1.0
+            },
+            {
+              "text": "story",
+              "start_ms": 123800,
+              "end_ms": 124220,
+              "probability": 0.9995
+            },
+            {
+              "text": "about",
+              "start_ms": 124220,
+              "end_ms": 124500,
+              "probability": 0.9995
+            },
+            {
+              "text": "your",
+              "start_ms": 124500,
+              "end_ms": 124820,
+              "probability": 0.999
+            },
+            {
+              "text": "last",
+              "start_ms": 124820,
+              "end_ms": 125120,
+              "probability": 0.9995
+            },
+            {
+              "text": "holiday",
+              "start_ms": 125120,
+              "end_ms": 125660,
+              "probability": 0.9985
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_01",
+          "start_ms": 127000,
+          "end_ms": 139360,
+          "language": "en",
+          "text": "last summer we went to the sea we swam every day and we ate a lot of ice cream one day it rained so we visited a museum I took many photos and I was very happy that's",
+          "words": [
+            {
+              "text": "last",
+              "start_ms": 127000,
+              "end_ms": 127560,
+              "probability": 0.9678
+            },
+            {
+              "text": "summer",
+              "start_ms": 127560,
+              "end_ms": 128120,
+              "probability": 0.999
+            },
+            {
+              "text": "we",
+              "start_ms": 128120,
+              "end_ms": 128360,
+              "probability": 0.9971
+            },
+            {
+              "text": "went",
+              "start_ms": 128360,
+              "end_ms": 128580,
+              "probability": 0.9995
+            },
+            {
+              "text": "to",
+              "start_ms": 128580,
+              "end_ms": 128760,
+              "probability": 1.0
+            },
+            {
+              "text": "the",
+              "start_ms": 128760,
+              "end_ms": 128840,
+              "probability": 0.998
+            },
+            {
+              "text": "sea",
+              "start_ms": 128840,
+              "end_ms": 129160,
+              "probability": 0.9971
+            },
+            {
+              "text": "we",
+              "start_ms": 129160,
+              "end_ms": 129700,
+              "probability": 0.9727
+            },
+            {
+              "text": "swam",
+              "start_ms": 129700,
+              "end_ms": 130020,
+              "probability": 0.9333
+            },
+            {
+              "text": "every",
+              "start_ms": 130020,
+              "end_ms": 130300,
+              "probability": 0.9868
+            },
+            {
+              "text": "day",
+              "start_ms": 130300,
+              "end_ms": 130600,
+              "probability": 0.9995
+            },
+            {
+              "text": "and",
+              "start_ms": 130600,
+              "end_ms": 131060,
+              "probability": 0.999
+            },
+            {
+              "text": "we",
+              "start_ms": 131060,
+              "end_ms": 131180,
+              "probability": 0.999
+            },
+            {
+              "text": "ate",
+              "start_ms": 131180,
+              "end_ms": 131540,
+              "probability": 0.999
+            },
+            {
+              "text": "a",
+              "start_ms": 131540,
+              "end_ms": 131700,
+              "probability": 0.9995
+            },
+            {
+              "text": "lot",
+              "start_ms": 131700,
+              "end_ms": 131840,
+              "probability": 1.0
+            },
+            {
+              "text": "of",
+              "start_ms": 131840,
+              "end_ms": 132000,
+              "probability": 0.9995
+            },
+            {
+              "text": "ice",
+              "start_ms": 132000,
+              "end_ms": 132300,
+              "probability": 0.999
+            },
+            {
+              "text": "cream",
+              "start_ms": 132300,
+              "end_ms": 132540,
+              "probability": 0.9932
+            },
+            {
+              "text": "one",
+              "start_ms": 132540,
+              "end_ms": 133320,
+              "probability": 0.9932
+            },
+            {
+              "text": "day",
+              "start_ms": 133320,
+              "end_ms": 133620,
+              "probability": 0.9995
+            },
+            {
+              "text": "it",
+              "start_ms": 133620,
+              "end_ms": 133840,
+              "probability": 0.9985
+            },
+            {
+              "text": "rained",
+              "start_ms": 133840,
+              "end_ms": 134300,
+              "probability": 0.9951
+            },
+            {
+              "text": "so",
+              "start_ms": 134300,
+              "end_ms": 134580,
+              "probability": 0.1256
+            },
+            {
+              "text": "we",
+              "start_ms": 134580,
+              "end_ms": 134760,
+              "probability": 0.833
+            },
+            {
+              "text": "visited",
+              "start_ms": 134760,
+              "end_ms": 135120,
+              "probability": 0.9858
+            },
+            {
+              "text": "a",
+              "start_ms": 135120,
+              "end_ms": 135280,
+              "probability": 0.7646
+            },
+            {
+              "text": "museum",
+              "start_ms": 135280,
+              "end_ms": 135720,
+              "probability": 0.9565
+            },
+            {
+              "text": "I",
+              "start_ms": 135720,
+              "end_ms": 136480,
+              "probability": 0.4021
+            },
+            {
+              "text": "took",
+              "start_ms": 136480,
+              "end_ms": 136920,
+              "probability": 0.9946
+            },
+            {
+              "text": "many",
+              "start_ms": 136920,
+              "end_ms": 137160,
+              "probability": 0.9941
+            },
+            {
+              "text": "photos",
+              "start_ms": 137160,
+              "end_ms": 137560,
+              "probability": 0.9951
+            },
+            {
+              "text": "and",
+              "start_ms": 137560,
+              "end_ms": 137860,
+              "probability": 0.9731
+            },
+            {
+              "text": "I",
+              "start_ms": 137860,
+              "end_ms": 137960,
+              "probability": 0.9648
+            },
+            {
+              "text": "was",
+              "start_ms": 137960,
+              "end_ms": 138160,
+              "probability": 0.9985
+            },
+            {
+              "text": "very",
+              "start_ms": 138160,
+              "end_ms": 138360,
+              "probability": 0.9907
+            },
+            {
+              "text": "happy",
+              "start_ms": 138360,
+              "end_ms": 138780,
+              "probability": 0.9985
+            },
+            {
+              "text": "that's",
+              "start_ms": 138780,
+              "end_ms": 139360,
+              "probability": 0.7035
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 139360,
+          "end_ms": 149180,
+          "language": "en",
+          "text": "a wonderful story you use the past simple very well only one small connection correction we say took many photos you said it correctly when done well done",
+          "words": [
+            {
+              "text": "a",
+              "start_ms": 139360,
+              "end_ms": 139440,
+              "probability": 0.9966
+            },
+            {
+              "text": "wonderful",
+              "start_ms": 139440,
+              "end_ms": 139780,
+              "probability": 0.9971
+            },
+            {
+              "text": "story",
+              "start_ms": 139780,
+              "end_ms": 140220,
+              "probability": 0.9985
+            },
+            {
+              "text": "you",
+              "start_ms": 140220,
+              "end_ms": 140760,
+              "probability": 0.687
+            },
+            {
+              "text": "use",
+              "start_ms": 140760,
+              "end_ms": 141040,
+              "probability": 0.4438
+            },
+            {
+              "text": "the",
+              "start_ms": 141040,
+              "end_ms": 141180,
+              "probability": 0.9961
+            },
+            {
+              "text": "past",
+              "start_ms": 141180,
+              "end_ms": 141380,
+              "probability": 0.9707
+            },
+            {
+              "text": "simple",
+              "start_ms": 141380,
+              "end_ms": 141680,
+              "probability": 0.9946
+            },
+            {
+              "text": "very",
+              "start_ms": 141680,
+              "end_ms": 141920,
+              "probability": 0.9971
+            },
+            {
+              "text": "well",
+              "start_ms": 141920,
+              "end_ms": 142180,
+              "probability": 0.999
+            },
+            {
+              "text": "only",
+              "start_ms": 142180,
+              "end_ms": 142920,
+              "probability": 0.9097
+            },
+            {
+              "text": "one",
+              "start_ms": 142920,
+              "end_ms": 143140,
+              "probability": 0.8428
+            },
+            {
+              "text": "small",
+              "start_ms": 143140,
+              "end_ms": 143440,
+              "probability": 0.9932
+            },
+            {
+              "text": "connection",
+              "start_ms": 143440,
+              "end_ms": 143840,
+              "probability": 0.2883
+            },
+            {
+              "text": "correction",
+              "start_ms": 143840,
+              "end_ms": 144360,
+              "probability": 0.8672
+            },
+            {
+              "text": "we",
+              "start_ms": 144360,
+              "end_ms": 145280,
+              "probability": 0.9741
+            },
+            {
+              "text": "say",
+              "start_ms": 145280,
+              "end_ms": 145540,
+              "probability": 0.9912
+            },
+            {
+              "text": "took",
+              "start_ms": 145540,
+              "end_ms": 145780,
+              "probability": 0.9067
+            },
+            {
+              "text": "many",
+              "start_ms": 145780,
+              "end_ms": 146100,
+              "probability": 0.9976
+            },
+            {
+              "text": "photos",
+              "start_ms": 146100,
+              "end_ms": 146480,
+              "probability": 0.998
+            },
+            {
+              "text": "you",
+              "start_ms": 146480,
+              "end_ms": 147120,
+              "probability": 0.9907
+            },
+            {
+              "text": "said",
+              "start_ms": 147120,
+              "end_ms": 147360,
+              "probability": 0.9678
+            },
+            {
+              "text": "it",
+              "start_ms": 147360,
+              "end_ms": 147540,
+              "probability": 0.9971
+            },
+            {
+              "text": "correctly",
+              "start_ms": 147540,
+              "end_ms": 147900,
+              "probability": 0.999
+            },
+            {
+              "text": "when",
+              "start_ms": 147900,
+              "end_ms": 148300,
+              "probability": 0.5894
+            },
+            {
+              "text": "done",
+              "start_ms": 148300,
+              "end_ms": 148500,
+              "probability": 0.4868
+            },
+            {
+              "text": "well",
+              "start_ms": 148500,
+              "end_ms": 148940,
+              "probability": 0.9761
+            },
+            {
+              "text": "done",
+              "start_ms": 148940,
+              "end_ms": 149180,
+              "probability": 0.9985
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_01",
+          "start_ms": 149980,
+          "end_ms": 152760,
+          "language": "en",
+          "text": "thank you can I have a homework of",
+          "words": [
+            {
+              "text": "thank",
+              "start_ms": 149980,
+              "end_ms": 150660,
+              "probability": 0.8896
+            },
+            {
+              "text": "you",
+              "start_ms": 150660,
+              "end_ms": 150880,
+              "probability": 0.9985
+            },
+            {
+              "text": "can",
+              "start_ms": 150880,
+              "end_ms": 151220,
+              "probability": 0.8979
+            },
+            {
+              "text": "I",
+              "start_ms": 151220,
+              "end_ms": 151440,
+              "probability": 0.876
+            },
+            {
+              "text": "have",
+              "start_ms": 151440,
+              "end_ms": 151680,
+              "probability": 0.9912
+            },
+            {
+              "text": "a",
+              "start_ms": 151680,
+              "end_ms": 151740,
+              "probability": 0.7456
+            },
+            {
+              "text": "homework",
+              "start_ms": 151740,
+              "end_ms": 152100,
+              "probability": 0.9946
+            },
+            {
+              "text": "of",
+              "start_ms": 152100,
+              "end_ms": 152760,
+              "probability": 0.814
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 152760,
+          "end_ms": 160260,
+          "language": "en",
+          "text": "course please write and sentences about your last birthday and use five irregular words verbs okay",
+          "words": [
+            {
+              "text": "course",
+              "start_ms": 152760,
+              "end_ms": 153080,
+              "probability": 0.9985
+            },
+            {
+              "text": "please",
+              "start_ms": 153080,
+              "end_ms": 153940,
+              "probability": 0.9878
+            },
+            {
+              "text": "write",
+              "start_ms": 153940,
+              "end_ms": 154820,
+              "probability": 0.9766
+            },
+            {
+              "text": "and",
+              "start_ms": 154820,
+              "end_ms": 154980,
+              "probability": 0.3296
+            },
+            {
+              "text": "sentences",
+              "start_ms": 154980,
+              "end_ms": 155380,
+              "probability": 0.4355
+            },
+            {
+              "text": "about",
+              "start_ms": 155380,
+              "end_ms": 155780,
+              "probability": 0.9985
+            },
+            {
+              "text": "your",
+              "start_ms": 155780,
+              "end_ms": 156060,
+              "probability": 0.9976
+            },
+            {
+              "text": "last",
+              "start_ms": 156060,
+              "end_ms": 156280,
+              "probability": 0.9902
+            },
+            {
+              "text": "birthday",
+              "start_ms": 156280,
+              "end_ms": 156620,
+              "probability": 0.9624
+            },
+            {
+              "text": "and",
+              "start_ms": 156620,
+              "end_ms": 157040,
+              "probability": 0.9976
+            },
+            {
+              "text": "use",
+              "start_ms": 157040,
+              "end_ms": 157380,
+              "probability": 0.9956
+            },
+            {
+              "text": "five",
+              "start_ms": 157380,
+              "end_ms": 157720,
+              "probability": 0.9019
+            },
+            {
+              "text": "irregular",
+              "start_ms": 157720,
+              "end_ms": 158120,
+              "probability": 0.9834
+            },
+            {
+              "text": "words",
+              "start_ms": 158120,
+              "end_ms": 158760,
+              "probability": 0.5693
+            },
+            {
+              "text": "verbs",
+              "start_ms": 158760,
+              "end_ms": 159460,
+              "probability": 0.7378
+            },
+            {
+              "text": "okay",
+              "start_ms": 159460,
+              "end_ms": 160260,
+              "probability": 0.8618
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_01",
+          "start_ms": 160260,
+          "end_ms": 163420,
+          "language": "en",
+          "text": "I will send them tomorrow that",
+          "words": [
+            {
+              "text": "I",
+              "start_ms": 160260,
+              "end_ms": 160880,
+              "probability": 0.9712
+            },
+            {
+              "text": "will",
+              "start_ms": 160880,
+              "end_ms": 161120,
+              "probability": 0.9741
+            },
+            {
+              "text": "send",
+              "start_ms": 161120,
+              "end_ms": 161440,
+              "probability": 0.9287
+            },
+            {
+              "text": "them",
+              "start_ms": 161440,
+              "end_ms": 161720,
+              "probability": 0.2009
+            },
+            {
+              "text": "tomorrow",
+              "start_ms": 161720,
+              "end_ms": 162540,
+              "probability": 0.9863
+            },
+            {
+              "text": "that",
+              "start_ms": 162540,
+              "end_ms": 163420,
+              "probability": 0.2583
+            }
+          ]
+        },
+        {
+          "speaker": "SPEAKER_00",
+          "start_ms": 163420,
+          "end_ms": 171820,
+          "language": "en",
+          "text": "is all for today thank you Sam and see you on Saturday on Tuesday thank you good bye good bye",
+          "words": [
+            {
+              "text": "is",
+              "start_ms": 163420,
+              "end_ms": 163580,
+              "probability": 0.9712
+            },
+            {
+              "text": "all",
+              "start_ms": 163580,
+              "end_ms": 163740,
+              "probability": 0.9766
+            },
+            {
+              "text": "for",
+              "start_ms": 163740,
+              "end_ms": 163920,
+              "probability": 0.998
+            },
+            {
+              "text": "today",
+              "start_ms": 163920,
+              "end_ms": 164160,
+              "probability": 0.9966
+            },
+            {
+              "text": "thank",
+              "start_ms": 164160,
+              "end_ms": 164740,
+              "probability": 0.8413
+            },
+            {
+              "text": "you",
+              "start_ms": 164740,
+              "end_ms": 164980,
+              "probability": 0.9961
+            },
+            {
+              "text": "Sam",
+              "start_ms": 164980,
+              "end_ms": 165600,
+              "probability": 0.7764
+            },
+            {
+              "text": "and",
+              "start_ms": 165600,
+              "end_ms": 165980,
+              "probability": 0.9834
+            },
+            {
+              "text": "see",
+              "start_ms": 165980,
+              "end_ms": 166160,
+              "probability": 0.9971
+            },
+            {
+              "text": "you",
+              "start_ms": 166160,
+              "end_ms": 166320,
+              "probability": 0.9976
+            },
+            {
+              "text": "on",
+              "start_ms": 166320,
+              "end_ms": 166540,
+              "probability": 0.9976
+            },
+            {
+              "text": "Saturday",
+              "start_ms": 166540,
+              "end_ms": 166880,
+              "probability": 0.9502
+            },
+            {
+              "text": "on",
+              "start_ms": 166880,
+              "end_ms": 167120,
+              "probability": 0.8975
+            },
+            {
+              "text": "Tuesday",
+              "start_ms": 167120,
+              "end_ms": 167540,
+              "probability": 0.937
+            },
+            {
+              "text": "thank",
+              "start_ms": 167540,
+              "end_ms": 169880,
+              "probability": 0.8472
+            },
+            {
+              "text": "you",
+              "start_ms": 169880,
+              "end_ms": 170240,
+              "probability": 0.999
+            },
+            {
+              "text": "good",
+              "start_ms": 170240,
+              "end_ms": 170620,
+              "probability": 0.2474
+            },
+            {
+              "text": "bye",
+              "start_ms": 170620,
+              "end_ms": 170900,
+              "probability": 0.9282
+            },
+            {
+              "text": "good",
+              "start_ms": 170900,
+              "end_ms": 171440,
+              "probability": 0.5879
+            },
+            {
+              "text": "bye",
+              "start_ms": 171440,
+              "end_ms": 171820,
+              "probability": 0.9912
+            }
+          ]
+        }
+      ],
+      "pauses": []
+    },
+    "model_version": "faster-whisper large-v3 + pyannote/speaker-diarization-3.1",
+    "prompt_version": null
+  },
+  {
+    "message_id": "33f91b59-5650-5428-8d92-6d30e3754e0f",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:11:21.461925Z",
+    "type": "status",
+    "lesson_id": "9c0e0126-55c1-4478-9403-000ed8e4c6a0",
+    "material_id": null,
+    "stage": "analysis",
+    "state": "processing",
+    "attempt": 1,
+    "error": null
+  },
+  {
+    "message_id": "49a38071-df5b-5821-a8f4-eb1302554149",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:13:48.649217Z",
+    "type": "status",
+    "lesson_id": "9c0e0126-55c1-4478-9403-000ed8e4c6a0",
+    "material_id": null,
+    "stage": "analysis",
+    "state": "completed",
+    "attempt": 1,
+    "error": null
+  },
+  {
+    "message_id": "1d76585a-baaf-5ad8-bcd1-9319af509e34",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:13:48.649633Z",
+    "type": "result",
+    "lesson_id": "9c0e0126-55c1-4478-9403-000ed8e4c6a0",
+    "material_id": null,
+    "payload": {
+      "kind": "analysis",
+      "analysis": {
+        "topics": [
+          {
+            "topic_id": "b40a507c-a154-47f6-88b3-9e002f871028",
+            "title": "Past Simple: meaning and use",
+            "status": "learned",
+            "discussed": true,
+            "reason": "Student 1 уверенно объяснил значение времени, правильно образовал формы правильных глаголов и без ошибок использовал их в рассказе по теме Past Simple: meaning and use. Тема усвоена хорошо.",
+            "repeated_explanations": 0,
+            "fragments": [
+              {
+                "start_ms": 13880,
+                "end_ms": 54880
+              },
+              {
+                "start_ms": 117880,
+                "end_ms": 149180
+              }
+            ],
+            "evidence": [
+              {
+                "segment": 3,
+                "start_ms": 21980,
+                "end_ms": 24820,
+                "kind": "correct",
+                "quote": "We used it for actions that finished in the past.",
+                "comment": "Student 1 верно объясняет значение времени Past Simple как действия, завершившегося в прошлом.",
+                "material": null
+              },
+              {
+                "segment": 5,
+                "start_ms": 35120,
+                "end_ms": 38200,
+                "kind": "correct",
+                "quote": "It is ED visited.",
+                "comment": "Student 1 правильно называет окончание -ed для правильного глагола visit в прошедшем времени.",
+                "material": null
+              },
+              {
+                "segment": 7,
+                "start_ms": 43020,
+                "end_ms": 48080,
+                "kind": "correct",
+                "quote": "On Saturday I played football with my friends and on Sunday I stayed at home.",
+                "comment": "Student 1 самостоятельно и без ошибок использует правильные глаголы в Past Simple в речи о прошлых выходных.",
+                "material": null
+              },
+              {
+                "segment": 9,
+                "start_ms": 51880,
+                "end_ms": 54880,
+                "kind": "correct",
+                "quote": "Yes, I watched a comedy in the evening.",
+                "comment": "Student 1 правильно употребляет глагол watched в Past Simple, отвечая на вопрос о прошлом.",
+                "material": null
+              },
+              {
+                "segment": 23,
+                "start_ms": 127000,
+                "end_ms": 139360,
+                "kind": "correct",
+                "quote": "last summer we went to the sea we swam every day and we ate a lot of ice cream one day it rained so we visited a museum I took many photos and I was very happy",
+                "comment": "Student 1 связно рассказывает историю о прошлом отдыхе, правильно используя формы Past Simple (включая неправильные и правильные глаголы).",
+                "material": null
+              }
+            ]
+          },
+          {
+            "topic_id": "8cd7dc65-6156-49fd-9a3b-fece43a807d1",
+            "title": "Irregular verbs",
+            "status": "learned",
+            "discussed": true,
+            "reason": "Student 1 правильно назвал формы неправильных глаголов и без ошибок применил их как в отдельных предложениях, так и в связном рассказе по теме Irregular verbs.",
+            "repeated_explanations": 0,
+            "fragments": [
+              {
+                "start_ms": 55320,
+                "end_ms": 83300
+              },
+              {
+                "start_ms": 127000,
+                "end_ms": 149180
+              }
+            ],
+            "evidence": [
+              {
+                "segment": 11,
+                "start_ms": 62980,
+                "end_ms": 66140,
+                "kind": "correct",
+                "quote": "went I went to the park",
+                "comment": "Student 1 правильно называет форму прошедшего времени глагола go и составляет с ней предложение.",
+                "material": null
+              },
+              {
+                "segment": 13,
+                "start_ms": 72500,
+                "end_ms": 75480,
+                "kind": "correct",
+                "quote": "I ate pizza on Saturday",
+                "comment": "Student 1 корректно использует форму прошедшего времени ate в собственном предложении.",
+                "material": null
+              },
+              {
+                "segment": 15,
+                "start_ms": 78140,
+                "end_ms": 83300,
+                "kind": "correct",
+                "quote": "bought my mother bought a new bag",
+                "comment": "Student 1 правильно называет форму bought от глагола buy и верно употребляет её в предложении.",
+                "material": null
+              },
+              {
+                "segment": 23,
+                "start_ms": 127000,
+                "end_ms": 139360,
+                "kind": "correct",
+                "quote": "last summer we went to the sea we swam every day and we ate a lot of ice cream one day it rained so we visited a museum I took many photos and I was very happy",
+                "comment": "В свободном рассказе Student 1 самостоятельно и правильно применяет неправильные глаголы went, swam, ate, took и was.",
+                "material": null
+              }
+            ]
+          },
+          {
+            "topic_id": "929748cc-fbd9-41d3-9048-a91cacf53b60",
+            "title": "Questions with did",
+            "status": "learned",
+            "discussed": true,
+            "reason": "Student 1 правильно ответил на вопрос с did и после объяснения правила верно составил свой вопрос с начальной формой глагола. Тема Questions with did усвоена, но для большей уверенности стоит попрактиковать больше самостоятельных вопросов.",
+            "repeated_explanations": 0,
+            "fragments": [
+              {
+                "start_ms": 83300,
+                "end_ms": 125660
+              }
+            ],
+            "evidence": [
+              {
+                "segment": 17,
+                "start_ms": 90240,
+                "end_ms": 92780,
+                "kind": "correct",
+                "quote": "i did not",
+                "comment": "Student 1 даёт грамматически правильный краткий отрицательный ответ на вопрос со вспомогательным глаголом did.",
+                "material": null
+              },
+              {
+                "segment": 21,
+                "start_ms": 114260,
+                "end_ms": 117880,
+                "kind": "correct",
+                "quote": "you see this new cinema at the cinema",
+                "comment": "Student 1 верно строит вопрос со вспомогательным глаголом did (слово did попало на границу предыдущей реплики при распознавании речи) и правильно использует начальную форму глагола see; лексическая неточность со словом cinema вместо film, вероятно, является оговоркой или ошибкой распознавания.",
+                "material": null
+              }
+            ]
+          }
+        ],
+        "outside_material": [],
+        "summary": "На уроке Teacher и Student 1 отработали время Past Simple и разобрали темы Past Simple: meaning and use, Irregular verbs и Questions with did. Student 1 правильно объяснил значение прошедшего времени, верно употреблял правильные и неправильные глаголы в примерах и в коротком рассказе о летнем отдыхе. Также Teacher объяснил правило использования начальной формы глагола в вопросах с did, после чего Student 1 корректно составил вопрос с глаголом see. В конце занятия Teacher задал домашнее задание на закрепление неправильных глаголов.",
+        "recommendations": [
+          "Потренировать с Student 1 самостоятельное составление разных типов вопросов по теме Questions with did (общих и специальных с вопросительными словами), чтобы закрепить порядок слов и использование начальной формы глагола.",
+          "Проверить домашнее задание и расширить практику по теме Irregular verbs за счёт новых глаголов в устных предложениях и мини-диалогах.",
+          "Предложить Student 1 ещё раз применить правила темы Past Simple: meaning and use в коротком диалоге, где потребуется сочетать утверждения, отрицания и вопросы о прошлом."
+        ]
+      }
+    },
+    "model_version": "gemini-4-hydrogen",
+    "prompt_version": "analysis-v2"
+  },
+  {
+    "message_id": "bbc31598-6279-5630-b3ef-896a6e7b05ef",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:13:52.888490Z",
+    "type": "status",
+    "lesson_id": null,
+    "material_id": "773af40e-a17b-4735-8036-bf7f424909ce",
+    "stage": "material_extraction",
+    "state": "processing",
+    "attempt": 1,
+    "error": null
+  },
+  {
+    "message_id": "5988a9b8-5705-58d1-a9fc-08532b098899",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:13:52.889624Z",
+    "type": "status",
+    "lesson_id": null,
+    "material_id": "773af40e-a17b-4735-8036-bf7f424909ce",
+    "stage": "material_extraction",
+    "state": "completed",
+    "attempt": 1,
+    "error": null
+  },
+  {
+    "message_id": "8db2a9d6-c556-5a0b-95c0-7c97b461fdfa",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:13:52.889656Z",
+    "type": "status",
+    "lesson_id": null,
+    "material_id": "773af40e-a17b-4735-8036-bf7f424909ce",
+    "stage": "topic_generation",
+    "state": "processing",
+    "attempt": 1,
+    "error": null
+  },
+  {
+    "message_id": "89191b99-2ad8-5a58-8476-31309fe6ea31",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:14:12.940486Z",
+    "type": "status",
+    "lesson_id": null,
+    "material_id": "773af40e-a17b-4735-8036-bf7f424909ce",
+    "stage": "topic_generation",
+    "state": "completed",
+    "attempt": 1,
+    "error": null
+  },
+  {
+    "message_id": "1ee75fc4-3660-5ce1-8117-619a6fe961ae",
+    "schema_version": "1.1",
+    "created_at": "2026-12-26T20:14:12.941102Z",
+    "type": "result",
+    "lesson_id": null,
+    "material_id": "773af40e-a17b-4735-8036-bf7f424909ce",
+    "payload": {
+      "kind": "topics",
+      "topics": [
+        {
+          "title": "Теорема CAP и выбор при разделении сети",
+          "description": "Студент должен знать три свойства CAP и понимать, почему выбор между согласованностью и доступностью возникает только при разделении сети, а формула «любые два из трёх» неточна. Разделы: 1."
+        },
+        {
+          "title": "Согласованность как линеаризуемость в CAP",
+          "description": "Студент должен уметь определять согласованность в CAP как линеаризуемость чтения после подтверждённой записи и отличать её от ограничений целостности базы (C) в ACID. Разделы: 2."
+        },
+        {
+          "title": "Доступность в теореме CAP",
+          "description": "Студент должен знать, что доступность в CAP означает получение ответа на каждый запрос к работающему узлу, и не путать её с процентом времени работы из SLA. Разделы: 3."
+        },
+        {
+          "title": "Кворумы и условие пересечения",
+          "description": "Студент должен знать смысл параметров N, W, R и условие R + W > N, а также уметь объяснить риск чтения старого значения при его нарушении. Разделы: 4."
+        },
+        {
+          "title": "Кворум и линеаризуемость: версии и read repair",
+          "description": "Студент должен понимать, почему условия R + W > N недостаточно для линеаризуемости и зачем требуются версии значений и дочитывание (read repair). Разделы: 5."
+        }
+      ]
+    },
+    "model_version": "gemini-4-hydrogen",
+    "prompt_version": "topics-v1"
+  }
+]

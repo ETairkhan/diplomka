@@ -62,6 +62,7 @@ type UploadMaterialInput struct {
 type CreateTopicInput struct {
 	Name             string `json:"name"`
 	Description      string `json:"description,omitempty"`
+	Location         string `json:"location,omitempty"`
 	SourceMaterialID string `json:"source_material_id,omitempty"`
 }
 
@@ -148,7 +149,7 @@ func (s *MaterialsTopicsService) Upload(ctx context.Context, accessToken string,
 
 	job := processing.ExtractTopicsJob{
 		MessageID:        materialID,
-		SchemaVersion:    "1.1",
+		SchemaVersion:    "1.2",
 		CreatedAt:        s.now().UTC(),
 		Type:             "extract_topics",
 		LessonID:         nil,
@@ -219,14 +220,16 @@ func (s *MaterialsTopicsService) CreateTopic(ctx context.Context, accessToken, s
 	}
 	input.Name = strings.TrimSpace(input.Name)
 	input.Description = strings.TrimSpace(input.Description)
+	input.Location = strings.TrimSpace(input.Location)
 	input.SourceMaterialID = strings.TrimSpace(input.SourceMaterialID)
-	if input.Name == "" || len(input.Name) > 200 || len(input.Description) > 2000 {
+	if input.Name == "" || len(input.Name) > 200 || len(input.Description) > 2000 || len(input.Location) > 500 {
 		return models.Topic{}, ErrInvalidInput
 	}
 	topic, err := s.repository.CreateTopic(ctx, models.NewTopic{
 		SubjectID:        strings.TrimSpace(subjectID),
 		Name:             input.Name,
 		Description:      input.Description,
+		Location:         input.Location,
 		SourceMaterialID: input.SourceMaterialID,
 		CreatedBy:        user.ID,
 	}, user.OrganizationID)

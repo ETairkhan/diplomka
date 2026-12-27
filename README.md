@@ -116,6 +116,10 @@ docker compose run --rm migrate up
 docker compose up --build -d
 ```
 
+For local development, PostgreSQL, Redis, RabbitMQ, and MinIO host ports are
+bound to `127.0.0.1`; the containers communicate with each other on the private
+Compose network. Do not expose these development ports directly to the internet.
+
 The API health check is at `http://localhost:8081/api/health`. Swagger UI is at
 `http://localhost:8081/api/docs`, and the OpenAPI document is at
 `http://localhost:8081/api/openapi.yaml`.

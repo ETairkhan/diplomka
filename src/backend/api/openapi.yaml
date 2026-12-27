@@ -1055,7 +1055,7 @@ paths:
     delete:
       operationId: revokeStudentConsent
       summary: Revoke active consent for a linked student
-      description: A linked parent may revoke consent for a student under 18; an adult student may revoke consent for their own record.
+      description: A linked parent may revoke consent for a student under 18; an adult student may revoke consent for their own record. Revoking processing consent removes associated audio and checkpoint objects from MinIO.
       security:
         - bearerAuth: []
       parameters:
@@ -1073,7 +1073,7 @@ paths:
             enum: [processing, training]
       responses:
         "204":
-          description: Consent revoked; revoking processing consent blocks subsequent lesson registrations.
+          description: Consent revoked; processing-consent revocation blocks future processing and removes audio and checkpoint objects.
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1196,6 +1196,188 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /lessons/{lesson_id}/transcript:
+    get:
+      operationId: getLessonTranscript
+      summary: Get a lesson transcript
+      description: Returns the stored transcript, including detected language per segment where available.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Transcript visible to the assigned teacher.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonTranscript"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /lessons/{lesson_id}/analysis:
+    get:
+      operationId: getLessonAnalysis
+      summary: Get a lesson analysis and calculated indices
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Analysis visible to the assigned teacher.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonAnalysis"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /lessons/{lesson_id}/topics/{topic_id}:
+    patch:
+      operationId: updateLessonTopicAssessment
+      summary: Confirm or change a topic assessment in a lesson
+      description: Send the current status to confirm it or another one to change it. The lesson index is recalculated and the status proposed by the model stays in model_status.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: topic_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTopicAssessmentRequest"
+      responses:
+        "200":
+          description: Updated lesson analysis.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonAnalysis"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /lessons/{lesson_id}/audio:
+    get:
+      operationId: getLessonAudioUrl
+      summary: Get a short-lived signed audio playback URL
+      description: Returns a private audio URL that expires after 15 minutes. Active processing consent is required.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Signed audio URL.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonAudioURL"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller is not the assigned teacher or processing consent is not active.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /lessons/{lesson_id}/retry:
+    post:
+      operationId: retryLesson
+      summary: Retry processing of a failed lesson
+      description: Queues the lesson again with a new created_at value and requires active processing consent.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "202":
+          description: Retry queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller is not the assigned teacher or processing consent is not active.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Lesson is not in a failed state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
@@ -1536,6 +1718,15 @@ components:
         status:
           type: string
           enum: [uploaded, processing, ready, failed, replaced]
+        processing_stage:
+          type: [string, "null"]
+          enum: [material_extraction, topic_generation, null]
+        processing_state:
+          type: [string, "null"]
+          enum: [queued, processing, completed, failed, retrying, null]
+        error_message:
+          type: [string, "null"]
+          description: The latest material-processing error, when failed.
         replaced_by_id:
           type: [string, "null"]
           format: uuid
@@ -1553,6 +1744,10 @@ components:
         description:
           type: string
           maxLength: 2000
+        location:
+          type: string
+          maxLength: 500
+          description: Page, slide, or section in the source material.
         source_material_id:
           type: string
           format: uuid
@@ -1590,6 +1785,9 @@ components:
           type: string
         description:
           type: [string, "null"]
+        location:
+          type: [string, "null"]
+          description: Page, slide, or section in the source material.
         status:
           type: string
           description: suggested means new and waiting for confirmation.
@@ -1791,7 +1989,184 @@ components:
         processing_state:
           type: [string, "null"]
           enum: [queued, processing, completed, failed, retrying, null]
+        error_message:
+          type: [string, "null"]
+          description: The latest processing error when the lesson failed.
         created_at:
+          type: string
+          format: date-time
+    LessonTranscript:
+      type: object
+      required: [lesson_id, language, duration_ms, speakers, segments, pauses]
+      properties:
+        lesson_id:
+          type: string
+          format: uuid
+        language:
+          type: string
+          enum: [en, ru, mixed]
+        duration_ms:
+          type: integer
+          format: int64
+          minimum: 0
+        speakers:
+          type: array
+          items:
+            $ref: "#/components/schemas/TranscriptSpeaker"
+        segments:
+          type: array
+          items:
+            $ref: "#/components/schemas/TranscriptSegment"
+        pauses:
+          type: array
+          items:
+            $ref: "#/components/schemas/TranscriptPause"
+    TranscriptSpeaker:
+      type: object
+      required: [label, role]
+      properties:
+        label:
+          type: string
+        role:
+          type: string
+          enum: [teacher, student, unknown]
+    TranscriptSegment:
+      type: object
+      required: [speaker, start_ms, end_ms, text, words]
+      properties:
+        speaker:
+          type: string
+        start_ms:
+          type: integer
+          format: int64
+          minimum: 0
+        end_ms:
+          type: integer
+          format: int64
+          minimum: 0
+        language:
+          type: [string, "null"]
+          enum: [en, ru, null]
+        text:
+          type: string
+        words:
+          type: array
+          items:
+            $ref: "#/components/schemas/TranscriptWord"
+    TranscriptWord:
+      type: object
+      required: [text, start_ms, end_ms, probability]
+      properties:
+        text:
+          type: string
+        start_ms:
+          type: integer
+          format: int64
+          minimum: 0
+        end_ms:
+          type: integer
+          format: int64
+          minimum: 0
+        probability:
+          type: number
+          minimum: 0
+          maximum: 1
+    TranscriptPause:
+      type: object
+      required: [after_segment, start_ms, end_ms]
+      properties:
+        after_segment:
+          type: integer
+          minimum: 0
+        start_ms:
+          type: integer
+          format: int64
+          minimum: 0
+        end_ms:
+          type: integer
+          format: int64
+          minimum: 0
+    LessonAnalysis:
+      type: object
+      required: [lesson_id, summary, outside_material, recommendations, topics]
+      properties:
+        lesson_id:
+          type: string
+          format: uuid
+        lesson_index:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 100
+        colour:
+          type: [string, "null"]
+          enum: [red, yellow, green, null]
+        summary:
+          type: string
+        outside_material:
+          type: array
+          items: {}
+        recommendations:
+          type: array
+          items: {}
+        topics:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonTopicAnalysis"
+    LessonTopicAnalysis:
+      type: object
+      required: [topic_id, title, status, model_status, confirmed_at, discussed, reason, repeated_explanations, fragments, evidence]
+      properties:
+        topic_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          type: string
+          enum: [learned, partly_learned, not_learned, not_assessed]
+        model_status:
+          type: string
+          enum: [learned, partly_learned, not_learned, not_assessed]
+          description: Status proposed by the model; it does not change when the teacher edits status.
+        confirmed_at:
+          type: [string, "null"]
+          format: date-time
+          description: When the teacher confirmed or changed the status; null until then.
+        discussed:
+          type: boolean
+        reason:
+          type: string
+        repeated_explanations:
+          type: integer
+          minimum: 0
+        fragments:
+          type: array
+          items: {}
+        evidence:
+          type: array
+          items: {}
+        index:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 100
+        colour:
+          type: [string, "null"]
+          enum: [red, yellow, green, null]
+    UpdateTopicAssessmentRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [learned, partly_learned, not_learned, not_assessed]
+    LessonAudioURL:
+      type: object
+      required: [url, expires_at]
+      properties:
+        url:
+          type: string
+          format: uri
+        expires_at:
           type: string
           format: date-time
     LessonUploadResponse:

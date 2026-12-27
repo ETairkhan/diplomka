@@ -13,7 +13,7 @@ Messages between the Backend API and the ML service go through RabbitMQ (archite
 ## Rules
 
 - The message body is JSON in UTF-8. The `type` field names the message, so one queue can carry several kinds.
-- Every message has `message_id` (UUID), `schema_version` (`"1.1"`), `created_at` (ISO 8601 with a time zone) and `lesson_id`.
+- New backend task messages use `schema_version` `"1.2"`. The backend event consumer accepts ML events at versions `"1.1"` and `"1.2"` for compatibility with already-running workers. Every message has `message_id` (UUID), `created_at` (ISO 8601 with a time zone), and the applicable lesson or material ID.
 - `lesson_id` is the id written to the logs of all services (NFR-7.5). A material is not tied to a lesson,
   so in `extract_topics` and in a `result` with topics `lesson_id` is `null` and `material_id` is set.
   This is the same rule as in the `processing_events` table.
@@ -29,6 +29,10 @@ Messages between the Backend API and the ML service go through RabbitMQ (archite
 | :-- | :-- |
 | 1.0 | First version (SR-33) |
 | 1.1 | `language` in transcript segments (SR-39) |
+| 1.2 | Subject materials in `process_lesson`; topic locations in material results |
+
+For v1.1 topic results, `location` may be absent. V1.2 topic results include a
+non-empty `location` for the source page, slide, or section.
 
 Two rules can not be written in JSON Schema and are checked in code (the Go side should check them too):
 
