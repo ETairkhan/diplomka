@@ -2,6 +2,7 @@ import { http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
 import type { AcceptInviteInput, AuthSession, RegisterOrganizationInput, User } from "@/api/client";
 import { consentHandlers } from "./consents";
+import { lessonHandlers } from "./lessons";
 import { materialHandlers } from "./materials";
 import { ownStudents, studentHandlers } from "./students";
 import { subjectHandlers } from "./subjects";
@@ -50,6 +51,7 @@ function errorResponse(status: number, code: string) {
 
 export const handlers = [
     ...consentHandlers,
+    ...lessonHandlers,
     ...materialHandlers,
     ...studentHandlers,
     ...subjectHandlers,
