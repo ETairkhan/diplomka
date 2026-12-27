@@ -1,6 +1,6 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Trash2 } from "lucide-react";
 import { deleteTopic } from "@/api/topics";
 import type { Topic } from "@/api/topics";
 import FormError from "@/components/FormError";
@@ -18,52 +18,54 @@ import {
 import useTopicMutation from "./useTopicMutation";
 
 type Props = {
-    topic: Topic;
+    topics: Topic[];
     onClose: () => void;
+    children: ReactNode;
 };
 
-function DeleteTopic({ topic, onClose }: Props) {
+function DeleteTopics({ topics, onClose, children }: Props) {
     const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
-    const { mutate, reset, isPending, isError } = useTopicMutation(deleteTopic);
-    const { id, name, status } = topic;
+    const { mutate, reset, isPending, isError } = useTopicMutation(({ id }) => deleteTopic(id));
+    const isOne = topics.length === 1;
+    const names = topics.map(({ name }) => `«${name}»`).join(", ");
 
     function changeOpen(value: boolean) {
+        // Closing would look like a cancellation, but the server is already working.
+        if (isPending) {
+            return;
+        }
         setIsOpen(value);
         reset();
     }
 
     return (
         <Dialog open={isOpen} onOpenChange={changeOpen}>
-            <DialogTrigger asChild>
-                <Button
-                    variant="ghost"
-                    aria-label={t("topics.deleteNamed", { name })}
-                    className="size-10 text-slate-600"
-                >
-                    <Trash2 />
-                </Button>
-            </DialogTrigger>
+            <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent className="sm:max-w-[520px]" onCloseAutoFocus={onClose}>
                 <DialogHeader>
-                    <DialogTitle>{t("topics.delete")}</DialogTitle>
+                    <DialogTitle>{t(isOne ? "topics.delete" : "topics.deleteMany")}</DialogTitle>
                     <DialogDescription className="wrap-anywhere">
-                        {t(status === "confirmed" ? "topics.deleteConfirmed" : "topics.deleteNew", {
-                            name,
-                        })}
+                        {t(isOne ? "topics.deleteText" : "topics.deleteManyText", { names })}{" "}
+                        {topics.some(({ status }) => status === "confirmed") &&
+                            t("topics.deleteReports")}
                     </DialogDescription>
                 </DialogHeader>
                 <FormError error={isError ? "errors.server" : ""} />
                 <DialogFooter>
                     <DialogClose asChild>
-                        <Button variant="outline" className="h-11 px-4 text-[15px]">
+                        <Button
+                            variant="outline"
+                            className="h-11 px-4 text-[15px]"
+                            disabled={isPending}
+                        >
                             {t("common.cancel")}
                         </Button>
                     </DialogClose>
                     <Button
                         className="h-11 bg-destructive px-4 text-[15px] hover:bg-destructive/90"
                         disabled={isPending}
-                        onClick={() => mutate(id, { onSuccess: () => setIsOpen(false) })}
+                        onClick={() => mutate(topics, { onSuccess: () => setIsOpen(false) })}
                     >
                         {t("common.delete")}
                     </Button>
@@ -73,4 +75,4 @@ function DeleteTopic({ topic, onClose }: Props) {
     );
 }
 
-export default DeleteTopic;
+export default DeleteTopics;

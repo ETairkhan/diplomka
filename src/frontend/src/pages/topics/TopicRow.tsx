@@ -1,22 +1,25 @@
 import { useTranslation } from "react-i18next";
-import { FileText, Pencil, PenLine } from "lucide-react";
+import { FileText, Pencil, PenLine, Trash2 } from "lucide-react";
 import { updateTopic } from "@/api/topics";
 import type { Topic } from "@/api/topics";
-import Badge from "@/components/Badge";
+import TableCheckbox from "@/components/TableCheckbox";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
-import DeleteTopic from "./DeleteTopic";
+import DeleteTopics from "./DeleteTopics";
 import TopicDialog from "./TopicDialog";
+import TopicStatus from "./TopicStatus";
 
 type Props = {
     topic: Topic;
     fileName?: string;
     disabled: boolean;
+    selected: boolean;
+    onSelect: () => void;
     onConfirm: () => void;
     focusList: () => void;
 };
 
-function TopicRow({ topic, fileName, disabled, onConfirm, focusList }: Props) {
+function TopicRow({ topic, fileName, disabled, selected, onSelect, onConfirm, focusList }: Props) {
     const { t } = useTranslation();
     const { name, description, location } = topic;
     const origin = topic.source_material_id ? "topics.replacedFile" : "topics.custom";
@@ -24,7 +27,14 @@ function TopicRow({ topic, fileName, disabled, onConfirm, focusList }: Props) {
     const Icon = topic.source_material_id ? FileText : PenLine;
 
     return (
-        <TableRow>
+        <TableRow className={selected ? "bg-accent/50" : ""}>
+            <TableCell>
+                <TableCheckbox
+                    label={t("topics.selectNamed", { name })}
+                    checked={selected}
+                    onChange={onSelect}
+                />
+            </TableCell>
             <TableCell>
                 <p className="font-medium wrap-anywhere text-foreground">{name}</p>
                 {description && (
@@ -47,20 +57,16 @@ function TopicRow({ topic, fileName, disabled, onConfirm, focusList }: Props) {
             </TableCell>
             <TableCell>
                 <div className="flex flex-col items-start gap-2 @3xl:flex-row @3xl:items-center">
-                    {topic.status === "confirmed" ? (
-                        <Badge color="green">{t("topics.confirmed")}</Badge>
-                    ) : (
-                        <>
-                            <Badge color="yellow">{t("topics.new")}</Badge>
-                            <Button
-                                aria-label={t("topics.confirmNamed", { name })}
-                                disabled={disabled}
-                                onClick={onConfirm}
-                                className="h-10 bg-accent px-3.5 text-[13px] text-primary hover:bg-blue-100"
-                            >
-                                {t("topics.confirm")}
-                            </Button>
-                        </>
+                    <TopicStatus status={topic.status} />
+                    {topic.status === "suggested" && (
+                        <Button
+                            aria-label={t("topics.confirmNamed", { name })}
+                            disabled={disabled}
+                            onClick={onConfirm}
+                            className="h-10 bg-accent px-3.5 text-[13px] text-primary hover:bg-blue-100"
+                        >
+                            {t("topics.confirm")}
+                        </Button>
                     )}
                     <div className="-ml-3 flex @3xl:-mr-3 @3xl:ml-auto">
                         <TopicDialog
@@ -75,7 +81,15 @@ function TopicRow({ topic, fileName, disabled, onConfirm, focusList }: Props) {
                                 <Pencil />
                             </Button>
                         </TopicDialog>
-                        <DeleteTopic topic={topic} onClose={focusList} />
+                        <DeleteTopics topics={[topic]} onClose={focusList}>
+                            <Button
+                                variant="ghost"
+                                aria-label={t("topics.deleteNamed", { name })}
+                                className="size-10 text-slate-600"
+                            >
+                                <Trash2 />
+                            </Button>
+                        </DeleteTopics>
                     </div>
                 </div>
             </TableCell>

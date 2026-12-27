@@ -53,7 +53,7 @@ async function openPage(path = "/teacher/subjects/1/topics") {
 
 function rowNames() {
     const [, ...rows] = screen.getAllByRole("row");
-    return rows.map((row) => within(row).getAllByRole("cell")[0].textContent);
+    return rows.map((row) => within(row).getAllByRole("cell")[1].textContent);
 }
 
 test("the topics open from the materials of the subject", async () => {
@@ -79,7 +79,7 @@ test("new topics come first and show where they are from", async () => {
         expect.stringContaining("Articles"),
     ]);
     const row = screen.getByRole("row", { name: /Some \/ any/ });
-    const cells = within(row).getAllByRole("cell");
+    const [, ...cells] = within(row).getAllByRole("cell");
     expect(cells[0]).toHaveTextContent("Some и any в вопросах");
     expect(cells[1]).toHaveTextContent("Unit 6 — Food.docx");
     expect(cells[1]).toHaveTextContent("Разделы: 4");

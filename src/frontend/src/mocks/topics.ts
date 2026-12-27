@@ -104,6 +104,20 @@ export const topicHandlers = [
         return HttpResponse.json(topic);
     }),
 
+    http.post<{ id: string }, { target_topic_id: string }>(
+        `${API_URL}/topics/:id/merge`,
+        async ({ params, request }) => {
+            const { target_topic_id } = await request.json();
+            const source = topics.find(({ id }) => id === params.id);
+            const target = topics.find(({ id }) => id === target_topic_id);
+            if (!source || !target || source.status === "merged" || target.status === "merged") {
+                return notFound();
+            }
+            source.status = "merged";
+            return new HttpResponse(null, { status: 204 });
+        }
+    ),
+
     http.delete<{ id: string }>(`${API_URL}/topics/:id`, ({ params }) => {
         const index = topics.findIndex(({ id }) => id === params.id);
         if (index < 0) {

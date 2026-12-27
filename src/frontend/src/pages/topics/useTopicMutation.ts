@@ -1,13 +1,22 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Topic } from "@/api/topics";
 
-function useTopicMutation<T>(mutationFn: (input: T) => Promise<void>) {
+function useTopicMutation(change: (topic: Topic) => Promise<void>) {
     const queryClient = useQueryClient();
+    const refreshTopics = () => queryClient.invalidateQueries({ queryKey: ["materials"] });
 
     return useMutation({
-        // By default a request made offline waits silently and is sent later, even from a closed window.
         networkMode: "always",
-        mutationFn,
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["materials"] }),
+        mutationFn: async (topics: Topic[]) => {
+            // One by one, so after an error the list shows exactly what is left.
+            for (const topic of topics) {
+                await change(topic);
+            }
+        },
+        onSuccess: refreshTopics,
+        onError: () => {
+            refreshTopics();
+        },
     });
 }
 

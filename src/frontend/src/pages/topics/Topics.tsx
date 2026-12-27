@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Check, CircleAlert, ListChecks, Plus } from "lucide-react";
 import { getSubjects } from "@/api/subjects";
-import { confirmTopics, createTopic } from "@/api/topics";
+import { confirmTopic, createTopic } from "@/api/topics";
 import type { Topic } from "@/api/topics";
 import { useUser } from "@/auth/auth-context";
 import EmptyState from "@/components/EmptyState";
@@ -26,7 +26,7 @@ function Topics() {
     const list = useRef<HTMLDivElement>(null);
     const subjects = useQuery({ queryKey: ["subjects"], queryFn: getSubjects });
     const { data, isError, refetch } = useMaterials(subjectId);
-    const confirmation = useTopicMutation(confirmTopics);
+    const confirmation = useTopicMutation(({ id }) => confirmTopic(id));
 
     const page = homeFor(user.role) + "/subjects";
     const subject = subjects.data?.find((s) => s.id === subjectId);
@@ -56,13 +56,14 @@ function Topics() {
         }))
         .filter(({ count }) => count > 0);
 
-    // The pressed button can disappear with its topic, then the keyboard goes on from the list.
+    // The pressed button disappears with its topic, so the keyboard goes on from the list.
     function focusList() {
         list.current?.focus({ preventScroll: true });
     }
 
     function confirm(topics: Topic[]) {
-        confirmation.mutate(topics, { onSuccess: focusList, onError: () => refetch() });
+        focusList();
+        confirmation.mutate(topics);
     }
 
     return (

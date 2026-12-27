@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { beforeEach, expect, test } from "vitest";
 import { API_URL, login } from "@/api/client";
 import { renderAt, server, startServer } from "./helpers";
@@ -186,4 +186,40 @@ test("a failed deletion can be repeated", async () => {
     expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
     press("Удалить");
     expect(await screen.findByRole("tab", { name: "Все 1" })).toBeInTheDocument();
+});
+
+test("the window stays open while a topic is being saved", async () => {
+    server.use(
+        http.patch(`${API_URL}/topics/2`, async () => {
+            await delay(150);
+            return new HttpResponse(null, { status: 503 });
+        })
+    );
+    press("Изменить «Some / any»");
+    press("Сохранить");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Отмена" })).toBeDisabled());
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ошибка сервера");
+    press("Отмена");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    press("Изменить «Some / any»");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a finished confirmation does not touch the text being typed", async () => {
+    server.use(
+        http.post(`${API_URL}/topics/2/confirm`, async () => {
+            await delay(150);
+            topics = topics.map((topic) => ({ ...topic, status: "confirmed" }));
+            return HttpResponse.json(topics[1]);
+        })
+    );
+    press("Подтвердить новые");
+    press("Добавить тему");
+    type("Название", "Phrasal verbs");
+    const input = screen.getByLabelText<HTMLInputElement>("Название");
+    await waitFor(() => expect(screen.queryByText("Подтвердить новые")).not.toBeInTheDocument());
+    await delay(50);
+    expect(input).toHaveFocus();
+    expect(input.selectionStart).toBe(input.selectionEnd);
 });
