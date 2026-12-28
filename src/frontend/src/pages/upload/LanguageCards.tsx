@@ -15,7 +15,7 @@ function LanguageCards(props: ComponentProps<"input">) {
                 {languages.map((language) => (
                     <label
                         key={language}
-                        className="flex min-h-18 cursor-pointer items-center gap-2.5 rounded-xl border border-input px-3 py-2 has-checked:border-primary has-checked:bg-accent has-checked:ring-1 has-checked:ring-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+                        className="flex min-h-18 cursor-pointer items-center gap-2.5 rounded-xl border border-input px-3 py-2 has-disabled:cursor-not-allowed has-disabled:opacity-50 has-checked:border-primary has-checked:bg-accent has-checked:ring-1 has-checked:ring-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
                     >
                         <input
                             type="radio"

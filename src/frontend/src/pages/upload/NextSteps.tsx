@@ -2,7 +2,11 @@ import { useTranslation } from "react-i18next";
 import { Clock } from "lucide-react";
 import { STEP_COUNT } from "@/pages/lessons/steps";
 
-function NextSteps() {
+type Props = {
+    isUploading: boolean;
+};
+
+function NextSteps({ isUploading }: Props) {
     const { t } = useTranslation();
 
     return (
@@ -14,11 +18,12 @@ function NextSteps() {
                 {Array.from({ length: STEP_COUNT }, (_, index) => index + 1).map((step) => (
                     <li
                         key={step}
-                        className="relative flex gap-3 pb-6 not-last:before:absolute not-last:before:top-6 not-last:before:bottom-0 not-last:before:left-[11px] not-last:before:w-0.5 not-last:before:bg-border"
+                        aria-current={isUploading && step === 1 ? "step" : undefined}
+                        className="group relative flex gap-3 pb-6 not-last:before:absolute not-last:before:top-6 not-last:before:bottom-0 not-last:before:left-[11px] not-last:before:w-0.5 not-last:before:bg-border"
                     >
                         <span
                             aria-hidden
-                            className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-medium text-primary"
+                            className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-medium text-primary group-aria-[current=step]:bg-primary group-aria-[current=step]:text-primary-foreground"
                         >
                             {step}
                         </span>

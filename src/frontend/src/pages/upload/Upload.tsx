@@ -8,10 +8,12 @@ import LoadState from "@/components/LoadState";
 import PageHeader from "@/components/PageHeader";
 import NextSteps from "./NextSteps";
 import UploadForm from "./UploadForm";
+import useUploadLesson from "./useUploadLesson";
 
 function Upload() {
     const { t } = useTranslation();
     const students = useQuery({ queryKey: ["students"], queryFn: getStudents });
+    const upload = useUploadLesson();
 
     if (!students.data) {
         return <LoadState failed={students.isError} onRetry={() => students.refetch()} />;
@@ -29,8 +31,8 @@ function Upload() {
                 <EmptyState icon={Users} title="students.empty" text="students.emptyForTeacher" />
             ) : (
                 <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_368px]">
-                    <UploadForm students={students.data} />
-                    <NextSteps />
+                    <UploadForm students={students.data} upload={upload} />
+                    <NextSteps isUploading={upload.isPending} />
                 </div>
             )}
         </>

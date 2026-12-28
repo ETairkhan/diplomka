@@ -14,6 +14,10 @@ function upload(
         };
         xhr.onload = () => resolve(new Response(xhr.responseText || null, { status: xhr.status }));
         xhr.onerror = () => reject(new TypeError("Network request failed"));
+        init.signal?.addEventListener("abort", () => {
+            xhr.abort();
+            reject(init.signal?.reason);
+        });
         xhr.send(init.body as XMLHttpRequestBodyInit);
     });
 }

@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import type { Student } from "@/api/students";
 import Avatar from "@/components/Avatar";
@@ -13,17 +14,25 @@ import {
 import { isAdult } from "@/lib/dates";
 
 type Props = {
+    ref: Ref<HTMLButtonElement>;
     students: Student[];
     chosen?: Student;
+    isInvalid: boolean;
+    disabled: boolean;
     onChoose: (id: string) => void;
 };
 
-function StudentSelect({ students, chosen, onChoose }: Props) {
+function StudentSelect({ ref, students, chosen, isInvalid, disabled, onChoose }: Props) {
     const { t } = useTranslation();
 
     return (
-        <Select value={chosen?.id ?? ""} onValueChange={onChoose}>
-            <SelectTrigger id="student_id" aria-describedby="student_id-note">
+        <Select value={chosen?.id ?? ""} disabled={disabled} onValueChange={onChoose}>
+            <SelectTrigger
+                ref={ref}
+                id="student_id"
+                aria-invalid={isInvalid}
+                aria-describedby="student_id-note"
+            >
                 <SelectValue placeholder={t("team.chooseStudent")}>
                     {chosen && (
                         <span className="flex items-center gap-2">
