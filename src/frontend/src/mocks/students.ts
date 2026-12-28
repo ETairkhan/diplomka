@@ -80,7 +80,14 @@ export const studentHandlers = [
         return HttpResponse.json(
             students
                 .filter((student) => !own || own.includes(student.id))
-                .map((student) => ({ ...student, consent_status: consentStatus(student.id) }))
+                .map((student) => ({
+                    ...student,
+                    subjects: student.subjects.map((subject) => ({
+                        ...subject,
+                        enrollment_id: student.id + "-" + subject.id,
+                    })),
+                    consent_status: consentStatus(student.id),
+                }))
         );
     }),
 

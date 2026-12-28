@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Check, CircleAlert, ListChecks, Plus } from "lucide-react";
@@ -7,6 +7,7 @@ import { getSubjects } from "@/api/subjects";
 import { confirmTopic, createTopic } from "@/api/topics";
 import type { Topic } from "@/api/topics";
 import { useUser } from "@/auth/auth-context";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import EmptyState from "@/components/EmptyState";
 import FormError from "@/components/FormError";
 import LoadState from "@/components/LoadState";
@@ -68,16 +69,11 @@ function Topics() {
 
     return (
         <>
-            <nav
-                aria-label={t("topics.path")}
-                className="-mt-3 flex min-h-10 flex-wrap items-center gap-2 text-[13px] text-muted-foreground"
-            >
-                <Link to={page + "/" + subjectId} className="font-medium hover:text-foreground">
-                    {t("menu.subjects")}
-                </Link>
-                <span aria-hidden>/</span>
-                <span className="wrap-anywhere">{subject.name}</span>
-            </nav>
+            <Breadcrumbs
+                to={page + "/" + subjectId}
+                parent={t("menu.subjects")}
+                current={subject.name}
+            />
             <PageHeader
                 title={t("topics.title", { name: subject.name })}
                 subtitle={t("topics.subtitle")}

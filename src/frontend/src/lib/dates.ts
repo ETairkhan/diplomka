@@ -8,6 +8,11 @@ export function formatDateTime(date: string): string {
     return new Date(date).toLocaleString("ru", { dateStyle: "long", timeStyle: "short" });
 }
 
+// The Swedish format is the one that date fields and the server use: 2026-12-28.
+export function today(): string {
+    return new Date().toLocaleDateString("sv");
+}
+
 export function isToday(date: string): boolean {
     return new Date(date).toDateString() === new Date().toDateString();
 }
