@@ -47,6 +47,34 @@ func TestParentCanGiveListAndRevokeConsent(t *testing.T) {
 	}
 }
 
+func TestRevokingProcessingConsentDeletesAudioAndCheckpoints(t *testing.T) {
+	repository := &fakeConsentRepository{
+		revokeMedia: []models.ProcessingMediaCleanup{
+			{LessonID: "lesson-id", ObjectKey: "lessons/lesson-id/original.mp4"},
+		},
+	}
+	media := &fakeConsentMedia{}
+	service, err := NewConsentService(
+		fixedCurrentUsers{user: models.User{ID: "parent-id", OrganizationID: "org-id", Role: "parent"}},
+		repository,
+		fixedConsentVersion("web-1.0"),
+		media,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Revoke(context.Background(), "parent-token", "student-id", "processing"); err != nil {
+		t.Fatalf("revoke processing consent: %v", err)
+	}
+	if len(media.removedObjects) != 1 || media.removedObjects[0] != "lessons/lesson-id/original.mp4" ||
+		len(media.removedPrefixes) != 1 || media.removedPrefixes[0] != "checkpoints/lesson-id/" {
+		t.Fatalf("unexpected processing media cleanup: objects=%v prefixes=%v", media.removedObjects, media.removedPrefixes)
+	}
+	if len(repository.deletedLessons) != 1 || repository.deletedLessons[0] != "lesson-id" {
+		t.Fatalf("database audio records were not marked deleted: %v", repository.deletedLessons)
+	}
+}
+
 func TestConsentServiceRejectsNonParentAndInvalidConsent(t *testing.T) {
 	repository := &fakeConsentRepository{}
 	studentService, err := NewConsentService(
@@ -150,6 +178,8 @@ type fakeConsentRepository struct {
 	revokedType    string
 	revokedStudent string
 	givenBy        models.User
+	revokeMedia    []models.ProcessingMediaCleanup
+	deletedLessons []string
 }
 
 func (f *fakeConsentRepository) CreateConsent(_ context.Context, _ string, giver models.User, consentType, textVersion string) (models.Consent, error) {
@@ -165,9 +195,30 @@ func (f *fakeConsentRepository) ListConsents(context.Context, string, models.Use
 	return []models.Consent{}, f.err
 }
 
-func (f *fakeConsentRepository) RevokeConsent(_ context.Context, studentID string, _ models.User, consentType string) error {
+func (f *fakeConsentRepository) RevokeConsent(_ context.Context, studentID string, _ models.User, consentType string) ([]models.ProcessingMediaCleanup, error) {
 	f.revokeCalls++
 	f.revokedStudent = studentID
 	f.revokedType = consentType
+	return f.revokeMedia, f.err
+}
+
+func (f *fakeConsentRepository) CompleteProcessingMediaDeletion(_ context.Context, _ string, lessonIDs []string) error {
+	f.deletedLessons = append([]string(nil), lessonIDs...)
+	return f.err
+}
+
+type fakeConsentMedia struct {
+	removedObjects  []string
+	removedPrefixes []string
+	err             error
+}
+
+func (f *fakeConsentMedia) Remove(_ context.Context, key string) error {
+	f.removedObjects = append(f.removedObjects, key)
+	return f.err
+}
+
+func (f *fakeConsentMedia) RemovePrefix(_ context.Context, prefix string) error {
+	f.removedPrefixes = append(f.removedPrefixes, prefix)
 	return f.err
 }

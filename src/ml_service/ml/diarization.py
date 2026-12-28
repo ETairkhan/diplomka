@@ -17,9 +17,12 @@ from __future__ import annotations
 import os
 import re
 from functools import lru_cache
+from itertools import groupby
 
 PIPELINE = "pyannote/speaker-diarization-3.1"
 SAMPLE_RATE = 16000
+MAX_SENTENCE_MS = 10000        # nobody says one sentence this long: Whisper lost the punctuation
+MIN_REPLY_WORDS = 3            # this many words in a row are a reply, not a mistake at the edge of a turn
 SEGMENT_GAP_MS = 2000          # a silence this long starts a new segment even for the same speaker
 
 
@@ -118,13 +121,15 @@ def merge_speakers(words: list[dict], turns: list[dict]) -> list[dict]:
 def split_sentences(words: list[dict]) -> list[list[dict]]:
     """Cut a word list into sentences. A sentence ends at . ? ! or an ellipsis.
 
-    Whisper can leave out the full stop between two replies, so there are two more borders: another
-    language, and a new Whisper segment that begins with a capital letter (`starts_segment`).
+    Whisper can leave out the full stop between two replies, so there are three more borders: another
+    language, a new Whisper segment that begins with a capital letter (`starts_segment`), and a change
+    of speaker found by `mark_replies` (`starts_reply`).
     """
     sentences: list[list[dict]] = []
     current: list[dict] = []
     for w in words:
         new_reply = w.get("starts_segment") and w["text"][:1].isupper()
+        new_reply = new_reply or w.get("starts_reply")
         if current and (new_reply or w.get("language") != current[-1].get("language")):
             sentences.append(current)
             current = []
@@ -142,6 +147,29 @@ def _main_speaker(words: list[dict]) -> str:
     for w in words:
         weight[w["speaker"]] = weight.get(w["speaker"], 0) + max(w["end_ms"] - w["start_ms"], 1)
     return max(weight, key=lambda k: weight[k])
+
+
+def _speaker_runs(words: list[dict]) -> list[list[dict]]:
+    """Neighbouring words with the same speaker."""
+    return [list(run) for _, run in groupby(words, key=lambda w: w["speaker"])]
+
+
+def mark_replies(words: list[dict]) -> list[dict]:
+    """Mark the words where another speaker begins inside one "sentence" (`starts_reply`).
+
+    Whisper sometimes writes a minute of a dialogue without a single full stop. Such text is one
+    sentence for `split_sentences`, and smoothing would give all of it to one speaker. In a sentence
+    longer than MAX_SENTENCE_MS every change of speaker is a border. In a shorter one both sides must
+    have MIN_REPLY_WORDS words, so that a single word that jumped to the other speaker is still smoothed.
+    """
+    result: list[dict] = []
+    for sentence in split_sentences(words):
+        runs = _speaker_runs(sentence)
+        too_long = sentence[-1]["end_ms"] - sentence[0]["start_ms"] > MAX_SENTENCE_MS
+        for i, run in enumerate(runs):
+            border = i > 0 and (too_long or min(len(runs[i - 1]), len(run)) >= MIN_REPLY_WORDS)
+            result.extend({**w, "starts_reply": True} if border and j == 0 else w for j, w in enumerate(run))
+    return result
 
 
 def smooth_by_sentence(words: list[dict]) -> list[dict]:
@@ -332,7 +360,7 @@ def build_transcript(
         {**w, "language": seg.get("language"), "starts_segment": i == 0}
         for seg in asr_result["segments"] for i, w in enumerate(seg["words"])
     ]
-    words = smooth_by_sentence(merge_speakers(words, turns))
+    words = smooth_by_sentence(mark_replies(merge_speakers(words, turns)))
     if embed is not None:
         words = refine_by_voice(words, embed)
     segments = group_segments(words)

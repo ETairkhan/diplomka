@@ -50,6 +50,17 @@ def test_every_message_carries_lesson_id(path):
     assert "lesson_id" in load(path)
 
 
+def test_process_lesson_carries_subject_material_references():
+    message = parse_task((CONTRACTS / "examples" / "process_lesson.json").read_text(encoding="utf-8"))
+    assert message.materials[0].object_key == "subjects/math/materials/algebra.pdf"
+    assert message.materials[0].file_name == "Algebra.pdf"
+
+
+def test_topic_result_carries_material_location():
+    message = parse_event((CONTRACTS / "examples" / "result_topics.json").read_text(encoding="utf-8"))
+    assert message.payload.topics[0].location == "Pages: 4, 5"
+
+
 def test_unknown_field_is_rejected():
     message = load(CONTRACTS / "examples" / "process_lesson.json")
     message["unexpected"] = 1

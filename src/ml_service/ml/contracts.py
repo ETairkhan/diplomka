@@ -24,7 +24,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
-SCHEMA_VERSION = "1.1"
+SCHEMA_VERSION = "1.2"
 
 TASKS_QUEUE = "ml.tasks"
 EVENTS_QUEUE = "ml.events"
@@ -90,7 +90,7 @@ class _Model(BaseModel):
 
 class _Message(_Model):
     message_id: UUID = Field(description="Unique id of this message. A repeated delivery has the same id.")
-    schema_version: Literal["1.1"] = SCHEMA_VERSION
+    schema_version: Literal["1.2"] = SCHEMA_VERSION
     created_at: datetime = Field(description="When the message was sent, ISO 8601 with a time zone.")
 
 
@@ -114,6 +114,11 @@ class ConfirmedTopic(_Model):
     title: str = Field(min_length=1)
 
 
+class LessonMaterial(_Model):
+    object_key: str = Field(min_length=1, description="Path of the subject material in MinIO.")
+    file_name: str = Field(min_length=1, description="Original name of the subject material.")
+
+
 class Participant(_Model):
     """A real name and the neutral label that replaces it before any LLM call (FR-7.6)."""
 
@@ -128,6 +133,7 @@ class ProcessLesson(_Message):
     lesson_id: UUID
     audio_object_key: str = Field(min_length=1, description="Path of the original recording in MinIO.")
     language: LessonLanguage
+    materials: list[LessonMaterial]
     confirmed_topics: list[ConfirmedTopic]
     participants: list[Participant] = Field(min_length=1)
     denoise: bool = Field(description="False switches off stage 1 for this recording (FR-5.4).")
@@ -182,6 +188,7 @@ class Status(_Message):
 class SuggestedTopic(_Model):
     title: str = Field(min_length=1)
     description: str = ""
+    location: str = Field(min_length=1, description="Page, slide, or section in the source material.")
 
 
 class TopicsPayload(_Model):

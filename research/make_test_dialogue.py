@@ -3,18 +3,24 @@
     python research/make_test_dialogue.py research/data/dialogue_en.wav
 
 Teacher: Samantha, student: Daniel (built-in macOS voices). There is no real person in the recording,
-so it is safe to use. The file goes to research/data/, which Git ignores.
+so it is safe to use. The files go to research/data/, which Git ignores: the audio, the text, the exact times
+of the replies (.rttm) and manifest-synthetic.json for evaluate.py.
 """
 from __future__ import annotations
 
+import array
+import json
 import subprocess
 import sys
 import tempfile
 import wave
 from pathlib import Path
 
+from der import write_rttm
+
 GAP_SECONDS = 0.5
 RATE = 16000
+QUIET = 200                    # of 32768: `say` adds silence before and after the words
 
 LINES = [
     ("T", "Good morning. Today we will talk about quadratic equations. What is a quadratic equation?"),
@@ -45,6 +51,12 @@ def to_pcm(text: str, voice: str, tmp: Path, name: str) -> bytes:
         return f.readframes(f.getnframes())
 
 
+def speech_borders(pcm: bytes) -> tuple[int, int]:
+    """First and last sample of speech."""
+    loud = [i for i, x in enumerate(array.array("h", pcm)) if abs(x) > QUIET]
+    return loud[0], loud[-1] + 1
+
+
 def main(argv=None) -> int:
     out = Path(argv[0] if argv else "research/data/dialogue_en.wav")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -53,8 +65,20 @@ def main(argv=None) -> int:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(RATE)
+        turns, position = [], 0
         for i, (who, text) in enumerate(LINES):
-            w.writeframes(to_pcm(text, VOICES[who], Path(t), str(i)) + silence)
+            pcm = to_pcm(text, VOICES[who], Path(t), str(i))
+            first, last = speech_borders(pcm)
+            turns.append({"speaker": who, "start_ms": (position + first) * 1000 // RATE,
+                          "end_ms": (position + last) * 1000 // RATE})
+            w.writeframes(pcm + silence)
+            position += len(pcm + silence) // 2
+    text_file, rttm = out.with_suffix(".txt"), out.with_suffix(".rttm")
+    text_file.write_text(" ".join(text for _, text in LINES) + "\n", encoding="utf-8")
+    write_rttm(rttm, turns, out.stem)
+    item = {"id": "synthetic-en", "language": "en", "audio": str(out.resolve()),
+            "reference": str(text_file.resolve()), "rttm": str(rttm.resolve())}
+    (out.parent / "manifest-synthetic.json").write_text(json.dumps([item], indent=2) + "\n", encoding="utf-8")
     print(out)
     return 0
 

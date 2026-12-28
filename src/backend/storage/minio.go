@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/minio/minio-go/v7"
@@ -59,6 +60,30 @@ func (s *MinIO) Remove(ctx context.Context, key string) error {
 
 func (s *MinIO) PresignedPut(ctx context.Context, key string, expires time.Duration) (*url.URL, error) {
 	return s.presignClient.PresignedPutObject(ctx, s.bucket, key, expires)
+}
+
+func (s *MinIO) PresignedGet(ctx context.Context, key string, expires time.Duration) (*url.URL, error) {
+	return s.presignClient.PresignedGetObject(ctx, s.bucket, key, expires, nil)
+}
+
+func (s *MinIO) RemovePrefix(ctx context.Context, prefix string) error {
+	directory := strings.TrimSuffix(strings.TrimPrefix(prefix, "checkpoints/"), "/")
+	if !strings.HasPrefix(prefix, "checkpoints/") || !strings.HasSuffix(prefix, "/") ||
+		strings.Count(prefix, "/") != 2 || directory == "" {
+		return errors.New("object prefix must identify one checkpoints directory")
+	}
+	for object := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{
+		Prefix:    prefix,
+		Recursive: true,
+	}) {
+		if object.Err != nil {
+			return object.Err
+		}
+		if err := s.Remove(ctx, object.Key); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type ObjectInfo struct {

@@ -11,10 +11,10 @@ from ml.storage import MissingFile
 from ml.worker import MAX_DELIVERIES, handle
 
 LESSON, TOPIC, MATERIAL = (str(uuid.UUID(int=i)) for i in (1, 2, 3))
-BASE = {"schema_version": "1.1", "created_at": "2026-12-27T10:00:00Z"}
+BASE = {"schema_version": "1.2", "created_at": "2026-12-27T10:00:00Z"}
 TASK = {
     **BASE, "type": "process_lesson", "message_id": LESSON, "lesson_id": LESSON, "audio_object_key": "lessons/1.mp4",
-    "language": "ru", "confirmed_topics": [{"topic_id": TOPIC, "title": "Корни"}],
+    "language": "ru", "materials": [], "confirmed_topics": [{"topic_id": TOPIC, "title": "Корни"}],
     "participants": [{"name": "Алия Нурланова", "label": "Teacher"}, {"name": "Тимур Садыков", "label": "Student 1"}],
     "denoise": False,
 }
@@ -118,6 +118,51 @@ def test_lesson_from_recording_to_analysis(speech):
     assert "Teacher" in model.requests[0]
 
 
+def material(key, name):
+    return {"object_key": key, "file_name": name}
+
+
+def test_analysis_reads_the_materials_of_the_subject(speech):
+    storage = Memory({"lessons/1.mp4": b"video", "m/a": "Корней всегда два.".encode()})
+    task = {**TASK, "materials": [material("m/a", "Корни.TXT")]}
+    cited = json.loads(json.dumps(ANALYSIS))
+    cited["topics"][0]["evidence"][0]["material_part"] = "1.1"
+    events, _, _, model = run(task, storage, cited)
+    assert "[part 1.1] Корни.TXT, section 1" in model.requests[0] and "Корней всегда два." in model.requests[0]
+    evidence = events[-1].payload.analysis["topics"][0]["evidence"][0]
+    assert evidence["material"] == {"file": "Корни.TXT", "place": "section 1"}
+
+    storage.files["m/b"] = b"new"
+    changed = {**task, "materials": [material("m/b", "new.txt")]}
+    _, _, _, model = run(changed, storage, ANALYSIS)
+    assert "new.txt" in model.requests[0] and speech["transcribe"] == 1       # only the analysis is repeated
+
+
+def test_material_that_can_not_be_used_is_left_out(speech, caplog):
+    storage = Memory({"lessons/1.mp4": b"video", "m/scan": b" ", "m/a": "Корней два.".encode()})
+    task = {**TASK, "materials": [
+        material("m/gone", "gone.pdf"), material("m/scan", "scan.txt"), material("m/a", "a.txt")]}
+    events, short, _, model = run(task, storage, ANALYSIS)
+    assert short[-1] == "analysis" and "[part 1.1] a.txt" in model.requests[0]
+    assert caplog.text.count("is not used") == 2 and "scan.txt" not in caplog.text
+
+
+def test_storage_error_of_a_material_is_retried(speech):
+    class Flaky(Memory):
+        failures = 1
+
+        def download(self, bucket, key, path):
+            if bucket == self.materials and self.failures:
+                self.failures -= 1
+                raise OSError("no connection")
+            return super().download(bucket, key, path)
+
+    storage = Flaky({"lessons/1.mp4": b"video", "m/a": "Корней два.".encode()})
+    _, short, waits, model = run({**TASK, "materials": [material("m/a", "a.txt")]}, storage, ANALYSIS)
+    assert ("analysis", "retrying", 2) in short and short[-1] == "analysis" and waits == [5]
+    assert "Корней два." in model.requests[0]
+
+
 def test_finished_stages_are_not_repeated(speech):
     storage = lesson_storage()
     first, *_ = run(TASK, storage, *[LLMUnavailable("LLM is unavailable: 503")] * 3)
@@ -166,6 +211,7 @@ def test_topics_of_a_material():
     answer = {"topics": [{"title": "Корни", "description": "Сколько их.", "parts": [1]}]}
     events, short, _, _ = run(EXTRACT, Memory({"m/a.txt": "Корни уравнения".encode()}), answer)
     assert short[-1] == "topics" and short[1] == ("material_extraction", "completed", 1)
+    assert events[-1].payload.topics[0].location == "Разделы: 1"
     assert str(events[-1].material_id) == MATERIAL and events[-1].lesson_id is None
     events, *_ = run(EXTRACT, Memory({"m/a.txt": b" "}))
     assert events[-1].state == "failed" and "no text" in events[-1].error

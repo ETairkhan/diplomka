@@ -170,12 +170,14 @@ func TestCreateTopicScopesSourceAndMarksCreator(t *testing.T) {
 	_, err = service.CreateTopic(context.Background(), "token", "subject-id", CreateTopicInput{
 		Name:             "  Fractions  ",
 		Description:      "  Basic fractions  ",
+		Location:         "  Страницы: 2, 4  ",
 		SourceMaterialID: "material-id",
 	})
 	if err != nil {
 		t.Fatalf("create material-sourced topic: %v", err)
 	}
 	if repository.newTopic.Name != "Fractions" || repository.newTopic.Description != "Basic fractions" ||
+		repository.newTopic.Location != "Страницы: 2, 4" ||
 		repository.newTopic.SourceMaterialID != "material-id" || repository.newTopic.CreatedBy != "teacher-id" ||
 		repository.topicOrganizationID != "org-id" || repository.newTopic.SubjectID != "subject-id" {
 		t.Fatalf("topic was not normalized or organization scoped: %#v org=%q", repository.newTopic, repository.topicOrganizationID)

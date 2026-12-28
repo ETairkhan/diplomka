@@ -120,7 +120,7 @@ Retention: audio is kept 30 days. Transcripts, reports and the knowledge map are
 | Message | Direction | Content |
 | :---- | :---- | :---- |
 | `extract_topics` | API to ML | material id, MinIO path, subject |
-| `process_lesson` | API to ML | lesson id, audio path, language, confirmed topics, participant names for anonymisation, denoise on or off |
+| `process_lesson` | API to ML | lesson id, audio path, language, current subject materials (MinIO object key and file name), confirmed topics, participant names for anonymisation, denoise on or off |
 | `write_reports` | API to ML | lesson id, analysis result, index and statuses, reader languages |
 | `status` | ML to API | lesson id, stage, state (started, done or error with a reason) |
 | `result` | ML to API | topics, transcript, analysis JSON or report texts, model and prompt version |

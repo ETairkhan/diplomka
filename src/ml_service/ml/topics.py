@@ -61,14 +61,18 @@ class TopicList:
     language: str
 
     def payload(self) -> TopicsPayload:
-        """The queue message. It has no field for the place in the file, so the place ends the description."""
+        """The queue message, including where each topic appears in the material."""
         kinds = {
             "ru": {"page": "Страницы", "slide": "Слайды", "section": "Разделы"},
             "en": {"page": "Pages", "slide": "Slides", "section": "Sections"},
         }
         kind = kinds[self.language][self.parts[0].kind]
         return TopicsPayload(topics=[
-            SuggestedTopic(title=t.title, description=f"{t.description} {kind}: {', '.join(map(str, t.parts))}.")
+            SuggestedTopic(
+                title=t.title,
+                description=t.description,
+                location=f"{kind}: {', '.join(map(str, t.parts))}",
+            )
             for t in self.topics
         ])
 

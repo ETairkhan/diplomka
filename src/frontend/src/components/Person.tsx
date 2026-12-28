@@ -4,7 +4,7 @@ import Avatar from "./Avatar";
 
 type Props = {
     name: string;
-    note: string;
+    note: ReactNode;
     isMe?: boolean;
     children?: ReactNode;
 };

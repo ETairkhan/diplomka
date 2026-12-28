@@ -3,7 +3,8 @@
     python research/scenario_manifest.py en-1=research/recordings/english.mp3 ru-1=research/recordings/ru.mp3
 
 Each argument is <scenario id>=<recording>. The reference is the scenario text without speaker labels,
-headers and pause marks. If the speakers changed the words while recording, fix the reference by hand
+headers and pause marks; `dialogue` is the scenario itself, evaluate.py takes the speakers from it. If the
+speakers changed the words while recording, fix the reference by hand
 (research/data/refs/<id>.txt) before trusting the numbers.
 """
 from __future__ import annotations
@@ -41,7 +42,7 @@ def main(argv=None) -> int:
         if not ref.exists():  # never overwrite a reference that was corrected by hand
             ref.write_text(text + "\n", encoding="utf-8")
         manifest.append({"id": scenario, "audio": str(Path(audio).resolve()), "reference": str(ref.resolve()),
-                         "language": language})
+                         "dialogue": str(SCENARIOS / f"{scenario}.txt"), "language": language})
     out = OUT / "manifest-lessons.json"
     out.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(out)

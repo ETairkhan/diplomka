@@ -157,6 +157,9 @@ func TestCompleteLessonUploadVerifiesObjectAndPublishesProcessingJob(t *testing.
 		processingData: models.LessonProcessingData{
 			Lesson:    models.Lesson{ID: "lesson-id", Language: "ru", DenoiseEnabled: false, Status: "queued"},
 			ObjectKey: "lessons/object/original.mp3", TeacherName: "Teacher One", StudentName: "Student One",
+			Materials: []models.LessonMaterial{
+				{ObjectKey: "subjects/math/materials/material-1.pdf", FileName: "Algebra.pdf"},
+			},
 			ConfirmedTopics: []models.ConfirmedLessonTopic{{ID: "topic-id", Title: "Fractions"}},
 		},
 		shouldPublish: true,
@@ -176,9 +179,12 @@ func TestCompleteLessonUploadVerifiesObjectAndPublishesProcessingJob(t *testing.
 	if err != nil {
 		t.Fatalf("complete lesson upload: %v", err)
 	}
-	if lesson.Status != "queued" || publisher.job.Type != "process_lesson" ||
+	if lesson.Status != "queued" || publisher.job.Type != "process_lesson" || publisher.job.SchemaVersion != "1.2" ||
 		publisher.job.AudioObjectKey != repository.uploadRecord.ObjectKey ||
 		publisher.job.Denoise || publisher.job.Language != "ru" ||
+		len(publisher.job.Materials) != 1 ||
+		publisher.job.Materials[0].ObjectKey != "subjects/math/materials/material-1.pdf" ||
+		publisher.job.Materials[0].FileName != "Algebra.pdf" ||
 		len(publisher.job.ConfirmedTopics) != 1 || publisher.job.ConfirmedTopics[0].Title != "Fractions" ||
 		len(publisher.job.Participants) != 2 || publisher.job.Participants[0].Label != "Teacher" {
 		t.Fatalf("unexpected completed lesson processing state: lesson=%#v job=%#v", lesson, publisher.job)
@@ -278,6 +284,85 @@ func TestLessonListValidatesStatusAndPassesTeacherScope(t *testing.T) {
 	}
 }
 
+func TestLessonAudioURLIsShortLivedAndTeacherOnly(t *testing.T) {
+	repository := &fakeLessonRepository{audioObjectKey: "lessons/lesson-id/original.mp3"}
+	objects := &fakeLessonObjects{downloadURL: "https://minio.test/signed-audio"}
+	service, err := NewLessonService(
+		fixedCurrentUsers{user: models.User{ID: "teacher-id", OrganizationID: "org-id", Role: "teacher"}},
+		repository,
+		objects,
+		&fakeLessonPublisher{},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
+	service.now = func() time.Time { return now }
+	audio, err := service.AudioURL(context.Background(), "teacher-token", "lesson-id")
+	if err != nil {
+		t.Fatalf("get signed lesson audio URL: %v", err)
+	}
+	if audio.URL != objects.downloadURL || !audio.ExpiresAt.Equal(now.Add(15*time.Minute)) ||
+		objects.presignKey != repository.audioObjectKey || objects.downloadTTL != 15*time.Minute {
+		t.Fatalf("unexpected signed audio URL: response=%+v object=%+v", audio, objects)
+	}
+
+	service.users = fixedCurrentUsers{user: models.User{ID: "parent-id", Role: "parent"}}
+	if _, err := service.AudioURL(context.Background(), "parent-token", "lesson-id"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("expected non-teacher audio request to be forbidden, got %v", err)
+	}
+}
+
+func TestRetryLessonQueuesFreshProcessJob(t *testing.T) {
+	repository := &fakeLessonRepository{
+		processingData: models.LessonProcessingData{
+			Lesson:    models.Lesson{ID: "lesson-id", Language: "en", Status: "queued"},
+			ObjectKey: "lessons/lesson-id/original.mp4", TeacherName: "Teacher",
+			StudentName: "Student", Materials: []models.LessonMaterial{
+				{ObjectKey: "materials/math.pdf", FileName: "math.pdf"},
+			},
+		},
+	}
+	publisher := &fakeLessonPublisher{}
+	service, err := NewLessonService(
+		fixedCurrentUsers{user: models.User{ID: "teacher-id", OrganizationID: "org-id", Role: "teacher"}},
+		repository,
+		&fakeLessonObjects{},
+		publisher,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixedNow := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
+	service.now = func() time.Time { return fixedNow }
+	lesson, err := service.Retry(context.Background(), "teacher-token", "lesson-id")
+	if err != nil {
+		t.Fatalf("retry failed lesson: %v", err)
+	}
+	if lesson.Status != "queued" || repository.retryCalls != 1 ||
+		publisher.job.MessageID != "lesson-id" || !publisher.job.CreatedAt.Equal(fixedNow) ||
+		publisher.job.AudioObjectKey != "lessons/lesson-id/original.mp4" ||
+		len(publisher.job.Materials) != 1 || publisher.job.Materials[0].FileName != "math.pdf" {
+		t.Fatalf("retry did not publish the complete lesson job: lesson=%+v job=%+v", lesson, publisher.job)
+	}
+}
+
+func TestRetryLessonRejectsLessonsThatAreNotFailed(t *testing.T) {
+	repository := &fakeLessonRepository{err: models.ErrLessonUploadUnavailable}
+	service, err := NewLessonService(
+		fixedCurrentUsers{user: models.User{ID: "teacher-id", Role: "teacher"}},
+		repository,
+		&fakeLessonObjects{},
+		&fakeLessonPublisher{},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Retry(context.Background(), "teacher-token", "lesson-id"); !errors.Is(err, ErrLessonNotRetryable) {
+		t.Fatalf("expected non-failed lesson retry to be rejected, got %v", err)
+	}
+}
+
 type fakeLessonRepository struct {
 	err            error
 	completeErr    error
@@ -290,6 +375,10 @@ type fakeLessonRepository struct {
 	processingData models.LessonProcessingData
 	shouldPublish  bool
 	completeCalls  int
+	retryCalls     int
+	transcript     models.LessonTranscript
+	analysis       models.LessonAnalysis
+	audioObjectKey string
 }
 
 func (f *fakeLessonRepository) CreateLesson(_ context.Context, input models.NewLesson, _ models.User) (models.Lesson, error) {
@@ -316,6 +405,11 @@ func (f *fakeLessonRepository) CompleteLessonUpload(context.Context, string, mod
 	return f.processingData, f.shouldPublish, f.err
 }
 
+func (f *fakeLessonRepository) RetryLesson(context.Context, string, models.User) (models.LessonProcessingData, error) {
+	f.retryCalls++
+	return f.processingData, f.err
+}
+
 func (*fakeLessonRepository) FailLesson(context.Context, string, string) error {
 	return nil
 }
@@ -331,13 +425,31 @@ func (*fakeLessonRepository) GetLesson(context.Context, string, models.User) (mo
 	return models.Lesson{}, nil
 }
 
+func (f *fakeLessonRepository) GetLessonTranscript(context.Context, string, models.User) (models.LessonTranscript, error) {
+	return f.transcript, f.err
+}
+
+func (f *fakeLessonRepository) GetLessonAnalysis(context.Context, string, models.User) (models.LessonAnalysis, error) {
+	return f.analysis, f.err
+}
+
+func (f *fakeLessonRepository) UpdateLessonTopicAssessment(context.Context, string, string, string, models.User) (models.LessonAnalysis, error) {
+	return f.analysis, f.err
+}
+
+func (f *fakeLessonRepository) LessonAudioObjectKey(context.Context, string, models.User) (string, error) {
+	return f.audioObjectKey, f.err
+}
+
 type fakeLessonObjects struct {
-	uploadURL  string
-	presignKey string
-	presignTTL time.Duration
-	object     storage.ObjectInfo
-	statErr    error
-	removedKey string
+	uploadURL   string
+	presignKey  string
+	presignTTL  time.Duration
+	downloadURL string
+	downloadTTL time.Duration
+	object      storage.ObjectInfo
+	statErr     error
+	removedKey  string
 }
 
 func (f *fakeLessonObjects) PresignedPut(_ context.Context, key string, ttl time.Duration) (*url.URL, error) {
@@ -349,12 +461,25 @@ func (f *fakeLessonObjects) PresignedPut(_ context.Context, key string, ttl time
 	return url.Parse(f.uploadURL)
 }
 
+func (f *fakeLessonObjects) PresignedGet(_ context.Context, key string, ttl time.Duration) (*url.URL, error) {
+	f.presignKey = key
+	f.downloadTTL = ttl
+	if f.downloadURL == "" {
+		f.downloadURL = "https://minio.test/download"
+	}
+	return url.Parse(f.downloadURL)
+}
+
 func (f *fakeLessonObjects) Stat(context.Context, string) (storage.ObjectInfo, error) {
 	return f.object, f.statErr
 }
 
 func (f *fakeLessonObjects) Remove(_ context.Context, key string) error {
 	f.removedKey = key
+	return nil
+}
+
+func (*fakeLessonObjects) RemovePrefix(context.Context, string) error {
 	return nil
 }
 

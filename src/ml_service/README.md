@@ -92,7 +92,20 @@ Run on 14-21 December 2026, large-v3 on CPU, language `auto` or `en`. All record
 On the role-played mixed lesson (two people, 3 min, SR-39) the voice check put one unusual sentence into a cluster of its own
 and gave the rest to one speaker. A cluster with under 10 % of the sentences is now ignored and the pyannote labels stay.
 
-Known limits: replies shorter than 0.6 s ("Да.", "Thank you.") are too short for a voice check and join the
+Share of words with the right speaker on the three role-played lessons (two people, 3 min each, 26 December 2026,
+large-v3; the reference is the script in `research/scenarios/`, only words found in both texts are counted):
+
+| Lesson | Before | After splitting text without full stops | Student's words before | After |
+| :-- | --: | --: | --: | --: |
+| en-1 | 74.3 % | 96.6 % | 32.4 % | 94.9 % |
+| ru-1 | 90.4 % | 97.4 % | 100 % | 100 % |
+| mixed-1 | 98.0 % | 99.3 % | 95.1 % | 98.4 % |
+
+Whisper wrote up to two minutes of the dialogue without a full stop, and the whole piece went to one speaker.
+Now a change of speaker inside such text starts a new reply (`mark_replies`). This is not DER: it has no
+speaker time borders and must be repeated on real lessons.
+
+Known limits: one word at the border of two replies can still go to the neighbour when Whisper lost the full stops; replies shorter than 0.6 s ("Да.", "Thank you.") are too short for a voice check and join the
 neighbouring sentence; Whisper may put a teacher's "Отлично." at the end of the student's sentence.
 
 ## Language model
@@ -126,7 +139,7 @@ python -m ml.topics lecture.pdf --language ru         # suggested topics, needs 
 
 PDF, DOCX, PPTX, TXT and MD up to 20 MB. A PDF without a text layer (a scan) and a damaged file give a clear error.
 The place is a page (PDF), a slide (PPTX) or a section (DOCX, TXT, MD: these files do not store page numbers).
-The queue contract has no field for the place, so for now it is the last sentence of the topic description.
+Each suggested topic includes its page, slide or section in the separate `location` field.
 
 ## Lesson analysis
 
@@ -144,7 +157,9 @@ Code rejects an answer and asks again when a topic is missing, a line does not e
 or a status has no evidence. So a report can not contain words the student did not say. The code can not check whether the
 status itself is fair: that needs the teacher's ratings (NFR-5.5).
 
-Open question for the API: `process_lesson` has the confirmed topics but no materials, and the analysis needs them.
+`process_lesson` includes the current materials for the lesson's subject. Each entry provides the MinIO object key and
+original file name. The worker reads them from the materials bucket before the analysis. A file that can not be used (a
+scan, a deleted file) is left out and the analysis goes on with the others.
 
 ## Queue worker
 
@@ -171,7 +186,6 @@ It takes tasks from `ml.tasks` and sends events to `ml.events` ([contracts](../.
 
 Not done yet:
 
-- `process_lesson` has no materials, so the analysis works without them;
 - `denoise: true` is ignored, there is no `denoise_vad` status;
-- the API does not read `ml.events` yet;
+- the API does not send `write_reports` yet;
 - vectors for topics and materials are not calculated.

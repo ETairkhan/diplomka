@@ -203,18 +203,36 @@ class Pipeline:
                 raise TaskError("the subject has no confirmed topics")
             if not transcript["segments"]:
                 raise TaskError("no speech was found in the recording")
-            # The task has no materials yet, this needs a new field in the contract. Without them the model relies on
-            # the reaction of the teacher and its own knowledge.
-            found = analysis.analyse(transcript, lesson_topics, people, self.adapter(), [], language)
+            found = analysis.analyse(
+                transcript, lesson_topics, people, self.adapter(), self.materials(task), language)
             return {"analysis": found.data, "model": found.model}
 
         lesson_topics = [t.model_dump(mode="json") for t in task.confirmed_topics]
         people = [p.model_dump() for p in task.participants]
         language = os.getenv("ANALYSIS_LANGUAGE") or "ru"           # of the texts for the teacher
-        inputs = fingerprint(transcript, lesson_topics, people, language, analysis.PROMPT_VERSION,
+        files = [m.model_dump() for m in task.materials]
+        inputs = fingerprint(transcript, lesson_topics, people, files, language, analysis.PROMPT_VERSION,
                              os.getenv("LLM_PROVIDER"), os.getenv("LLM_MODEL"))
         found = self.stage(task, Stage.analysis, self.saved(task, Stage.analysis, inputs, analyse))
         self.result(task, AnalysisPayload(analysis=found["analysis"]), found["model"], analysis.PROMPT_VERSION)
+
+    def materials(self, task: ProcessLesson) -> list:
+        """[(file name, parts)] of the subject.
+
+        A file that can not be used is left out: the list may hold one that is still being checked for topics, for
+        example a scan, and it must not stop the lesson. A storage that does not answer is an error of the stage.
+        """
+        found = []
+        with tempfile.TemporaryDirectory() as tmp:
+            for number, material in enumerate(task.materials):
+                path = Path(tmp) / f"{number}{Path(material.file_name).suffix.lower()}"
+                try:
+                    self.storage.download(self.storage.materials, material.object_key, path)
+                    found.append((material.file_name, read_material(path)))
+                except (MaterialError, MissingFile) as e:
+                    log.warning("%s: material %d of %d is not used: %s", task.message_id, number + 1,
+                                len(task.materials), type(e).__name__)
+        return found
 
     def write_reports(self, task: WriteReports) -> None:
         def write():

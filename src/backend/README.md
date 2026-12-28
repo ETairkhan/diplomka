@@ -65,8 +65,11 @@ Teachers and organization administrators can upload PDF, DOCX, PPTX, TXT, and MD
 files up to 20 MiB with `POST /api/subjects/{subject_id}/materials` as
 `multipart/form-data` (`file` and `teaching_language`). Files are stored in the
 MinIO `materials` bucket and an `extract_topics` task is published to RabbitMQ.
+The included Nginx proxy allows request bodies up to 21 MiB to accommodate the
+multipart overhead.
 `GET /api/subjects/{subject_id}/materials` lists files and processing statuses;
-`GET /api/materials/{material_id}` returns one file's status. Replacing a file
+`GET /api/materials/{material_id}` returns status, current processing stage and
+the latest processing error when present. Replacing a file
 with `PUT /api/materials/{material_id}` marks the prior version `replaced` and
 queues the replacement. `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`,
 `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `MINIO_USE_SSL`, and `RABBITMQ_URL` configure
@@ -79,7 +82,8 @@ confirmed immediately; a topic linked to `source_material_id` starts as
 `POST /api/topics/{topic_id}/confirm`, rename with `PATCH
 /api/topics/{topic_id}`, merge with `POST /api/topics/{topic_id}/merge`, or
 delete with `DELETE /api/topics/{topic_id}`. Topic responses include `status`,
-`source` (`custom` or `material`), and the source material ID when applicable.
+`source` (`custom` or `material`), the source material ID when applicable, and
+the source `location` (page, slide, or section) when available.
 
 `GET /api/students/{student_id}` returns a student profile only when the
 authenticated student owns it, the authenticated parent is linked to that
@@ -101,11 +105,30 @@ signed MinIO `PUT` URL. Upload the file directly to that URL using the returned
 `Content-Type` header, then call
 `POST /api/lessons/{lesson_id}/upload-complete` to verify the object and queue
 processing. Supported formats are MP4, MOV, MKV, WEBM, MP3, WAV, M4A, and OGG,
-up to 2 GiB. `GET /api/lessons?status=queued` lists the authenticated teacher's
-lessons, and `GET /api/lessons/{lesson_id}` returns one lesson with its current
-processing stage. Configure `MINIO_PUBLIC_ENDPOINT` to an address reachable by
-the client; the default in local Compose is `localhost:9000`. The bucket stays
-private, and the API does not expose a download URL.
+up to 2 GiB. `GET /api/lessons?status=queued` lists the authenticated teacher's lessons, and
+`GET /api/lessons/{lesson_id}` returns one lesson with its current processing
+stage and latest processing error. The API reads ML events from RabbitMQ's durable `ml.events` queue and
+stores status, transcript and analysis results transactionally. Repeated
+`message_id` values are ignored, and deliveries are acknowledged only after
+the database commit. A result that can not be saved marks the lesson or material
+`failed`; a failed lesson can be restarted. Both event contract versions 1.1 and 1.2 are accepted.
+`GET /api/lessons/{lesson_id}/transcript` returns transcript segments,
+`GET /api/lessons/{lesson_id}/analysis` returns the topic assessments and
+lesson index, and `PATCH /api/lessons/{lesson_id}/topics/{topic_id}` confirms or
+changes a topic assessment and recalculates the index; `model_status` keeps the model's answer. Assessment scores are 100/50/0 for
+learned/partly learned/not learned; not assessed topics are excluded. Index
+colours are red below 50, yellow from 50 through 79, and green from 80.
+
+`GET /api/lessons/{lesson_id}/audio` returns a private MinIO playback URL that
+expires in 15 minutes. `POST /api/lessons/{lesson_id}/retry` requeues a failed
+lesson with a fresh task timestamp. Both endpoints require the assigned teacher
+and active processing consent. Configure `MINIO_PUBLIC_ENDPOINT` to an address
+reachable by the client; the default in local Compose is `localhost:9000`.
+When processing consent is revoked, the API removes the student's audio objects
+and `checkpoints/{lesson_id}/` data from the private audio bucket.
+The Nginx Content Security Policy allows the matching local origin
+`http://localhost:9000`; update its `connect-src` and `media-src` directives to the production
+MinIO HTTPS origin when deploying outside local development.
 
 `GET /api/consents/text?language=ru&role=parent` serves the approved consent
 copy from `docs/consent/site/{ru,kk,en}.json`, selecting role-specific text.

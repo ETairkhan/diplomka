@@ -96,15 +96,18 @@ type Enrollment struct {
 }
 
 type Material struct {
-	ID           string    `json:"id"`
-	SubjectID    string    `json:"subject_id"`
-	UploadedBy   *string   `json:"uploaded_by,omitempty"`
-	FileName     string    `json:"file_name"`
-	ObjectKey    string    `json:"-"`
-	SizeBytes    int64     `json:"size_bytes"`
-	Status       string    `json:"status"`
-	ReplacedByID *string   `json:"replaced_by_id,omitempty"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID              string    `json:"id"`
+	SubjectID       string    `json:"subject_id"`
+	UploadedBy      *string   `json:"uploaded_by,omitempty"`
+	FileName        string    `json:"file_name"`
+	ObjectKey       string    `json:"-"`
+	SizeBytes       int64     `json:"size_bytes"`
+	Status          string    `json:"status"`
+	ProcessingStage *string   `json:"processing_stage,omitempty"`
+	ProcessingState *string   `json:"processing_state,omitempty"`
+	ErrorMessage    *string   `json:"error_message,omitempty"`
+	ReplacedByID    *string   `json:"replaced_by_id,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 type NewMaterial struct {
@@ -120,6 +123,7 @@ type Topic struct {
 	SubjectID        string     `json:"subject_id"`
 	Name             string     `json:"name"`
 	Description      *string    `json:"description,omitempty"`
+	Location         *string    `json:"location,omitempty"`
 	Status           string     `json:"status"`
 	Source           string     `json:"source"`
 	SourceMaterialID *string    `json:"source_material_id,omitempty"`
@@ -132,6 +136,7 @@ type NewTopic struct {
 	SubjectID        string
 	Name             string
 	Description      string
+	Location         string
 	SourceMaterialID string
 	CreatedBy        string
 }
@@ -203,6 +208,11 @@ type Consent struct {
 	RevokedAt   *time.Time `json:"revoked_at"`
 }
 
+type ProcessingMediaCleanup struct {
+	LessonID  string
+	ObjectKey string
+}
+
 type NewLesson struct {
 	EnrollmentID   string
 	LessonDate     time.Time
@@ -226,6 +236,7 @@ type Lesson struct {
 	DenoiseEnabled  bool      `json:"denoise_enabled"`
 	ProcessingStage *string   `json:"processing_stage,omitempty"`
 	ProcessingState *string   `json:"processing_state,omitempty"`
+	ErrorMessage    *string   `json:"error_message,omitempty"`
 	CreatedAt       time.Time `json:"created_at"`
 }
 
@@ -250,10 +261,16 @@ type ConfirmedLessonTopic struct {
 	Title string
 }
 
+type LessonMaterial struct {
+	FileName  string
+	ObjectKey string
+}
+
 type LessonProcessingData struct {
 	Lesson          Lesson
 	ObjectKey       string
 	TeacherName     string
 	StudentName     string
+	Materials       []LessonMaterial
 	ConfirmedTopics []ConfirmedLessonTopic
 }
