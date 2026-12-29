@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { Check } from "lucide-react";
 import type { LessonAnalysis } from "@/api/lessons";
+import Notice from "@/components/Notice";
+import useNotice from "@/lib/useNotice";
 import LessonNotes from "./LessonNotes";
 import Player from "./Player";
 import TopicList from "./TopicList";
@@ -12,18 +11,7 @@ type Props = {
 };
 
 function ReportBody({ analysis, subjectId }: Props) {
-    const { t } = useTranslation();
-    // An object, so the same message shown again starts a new countdown.
-    const [notice, setNotice] = useState<{ text: string }>();
-
-    useEffect(() => {
-        const timer = setTimeout(() => setNotice(undefined), 5000);
-        return () => clearTimeout(timer);
-    }, [notice]);
-
-    function showNotice(text: string) {
-        setNotice({ text });
-    }
+    const { notice, showNotice } = useNotice();
 
     return (
         <Player topics={analysis.topics}>
@@ -33,19 +21,7 @@ function ReportBody({ analysis, subjectId }: Props) {
                     <LessonNotes analysis={analysis} subjectId={subjectId} onSaved={showNotice} />
                 </div>
             </div>
-            {/* An open window hides the page from screen readers, except for elements with aria-live. */}
-            <div
-                role="status"
-                aria-live="polite"
-                className="pointer-events-none fixed inset-x-4 bottom-20 z-40 flex justify-end md:right-6 md:bottom-6"
-            >
-                {notice && (
-                    <p className="flex items-center gap-2.5 rounded-lg bg-slate-900 px-4 py-3 text-sm text-white shadow-lg">
-                        <Check className="size-4 shrink-0 text-green-400" />
-                        {t(notice.text)}
-                    </p>
-                )}
-            </div>
+            <Notice text={notice} />
         </Player>
     );
 }

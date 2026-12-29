@@ -32,6 +32,11 @@ export interface AcceptInviteInput {
     report_language: "ru" | "en";
 }
 
+export interface ProfileInput {
+    full_name?: string;
+    report_language?: "ru" | "en";
+}
+
 export interface CreateInviteInput {
     email: string;
     full_name?: string;
@@ -193,4 +198,11 @@ export async function acceptInvite(token: string, input: AcceptInviteInput): Pro
 
 export async function getCurrentUser(): Promise<User> {
     return request<User>("/me");
+}
+
+export async function updateProfile(input: ProfileInput): Promise<User> {
+    return request<User>("/me", {
+        method: "PATCH",
+        body: JSON.stringify(input),
+    });
 }

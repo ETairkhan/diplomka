@@ -1,11 +1,17 @@
 import { createContext, useContext } from "react";
-import type { AcceptInviteInput, RegisterOrganizationInput, User } from "@/api/client";
+import type {
+    AcceptInviteInput,
+    ProfileInput,
+    RegisterOrganizationInput,
+    User,
+} from "@/api/client";
 
 type Auth = {
     user: User | null;
     login: (email: string, password: string) => Promise<void>;
     registerOrg: (input: RegisterOrganizationInput) => Promise<void>;
     acceptInvite: (token: string, input: AcceptInviteInput) => Promise<void>;
+    updateProfile: (input: ProfileInput) => Promise<void>;
     logout: () => Promise<void>;
 };
 

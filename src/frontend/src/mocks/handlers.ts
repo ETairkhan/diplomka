@@ -1,9 +1,16 @@
 import { http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
-import type { AcceptInviteInput, AuthSession, RegisterOrganizationInput, User } from "@/api/client";
+import type {
+    AcceptInviteInput,
+    AuthSession,
+    ProfileInput,
+    RegisterOrganizationInput,
+    User,
+} from "@/api/client";
 import { consentHandlers } from "./consents";
 import { lessonHandlers } from "./lessons";
 import { materialHandlers } from "./materials";
+import { organization, organizationHandlers } from "./organization";
 import { ownStudents, studentHandlers, students } from "./students";
 import { subjectHandlers } from "./subjects";
 import { teamHandlers } from "./team";
@@ -45,6 +52,11 @@ function startSession(user: User, status = 200) {
     return HttpResponse.json(createSession(user), { status });
 }
 
+function currentUser(request: Request) {
+    const token = request.headers.get("Authorization");
+    return users.find((u) => token === `Bearer mock-${u.id}`);
+}
+
 function errorResponse(status: number, code: string) {
     return HttpResponse.json({ error: { code, message: code, request_id: "mock" } }, { status });
 }
@@ -65,6 +77,7 @@ export const handlers = [
     ...consentHandlers,
     ...lessonHandlers,
     ...materialHandlers,
+    ...organizationHandlers,
     ...studentHandlers,
     ...subjectHandlers,
     ...teamHandlers,
@@ -95,6 +108,7 @@ export const handlers = [
         const id = String(users.length + 1);
         const user = createUser(id, input.email, input.full_name, "org_admin");
         users.push(user);
+        organization.name = input.organization_name;
         ownStudents.set(id, []);
         passwords.set(user.email, input.password);
         return startSession(user, 201);
@@ -109,7 +123,7 @@ export const handlers = [
         return HttpResponse.json({
             email,
             role,
-            org_name: "Bilim",
+            org_name: organization.name,
             inviter_name: "Данияр Абенов",
             student_name: student?.full_name,
         });
@@ -156,11 +170,15 @@ export const handlers = [
     }),
 
     http.get(`${API_URL}/me`, ({ request }) => {
-        const token = request.headers.get("Authorization");
-        const user = users.find((u) => token === `Bearer mock-${u.id}`);
+        const user = currentUser(request);
+        return user ? HttpResponse.json(user) : errorResponse(401, "unauthorized");
+    }),
+
+    http.patch<never, ProfileInput>(`${API_URL}/me`, async ({ request }) => {
+        const user = currentUser(request);
         if (!user) {
             return errorResponse(401, "unauthorized");
         }
-        return HttpResponse.json(user);
+        return HttpResponse.json(Object.assign(user, await request.json()));
     }),
 ];

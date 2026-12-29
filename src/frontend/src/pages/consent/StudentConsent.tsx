@@ -13,7 +13,7 @@ type Props = {
 };
 
 function StudentConsent({ student, text }: Props) {
-    const user = useUser();
+    const { role } = useUser();
     const { t } = useTranslation();
     const adult = isAdult(student.birth_date);
     const status = student.consent_status.processing;
@@ -29,12 +29,10 @@ function StudentConsent({ student, text }: Props) {
                     {t("consent." + status)}
                 </Badge>
             </div>
-            {adult === (user.role === "student") ? (
-                <ConsentDetails student={student} text={text} />
+            {adult && role === "parent" ? (
+                <p className="text-sm text-muted-foreground">{t("consent.adult")}</p>
             ) : (
-                <p className="text-sm text-muted-foreground">
-                    {t(adult ? "consent.adult" : "consent.minor")}
-                </p>
+                <ConsentDetails student={student} text={text} />
             )}
         </div>
     );
