@@ -1,12 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { LessonAnalysis } from "@/api/lessons";
-import { getStatus } from "@/lib/status";
-
-const dots = {
-    red: "bg-status-red",
-    yellow: "bg-status-yellow",
-    green: "bg-status-green",
-};
+import { getStatus, statusFills } from "@/lib/status";
 
 type Props = {
     topics: LessonAnalysis["topics"];
@@ -24,7 +18,7 @@ function TopicCounts({ topics }: Props) {
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
             {(["red", "yellow", "green"] as const).map((color) => (
                 <span key={color} className="flex items-center gap-1.5 whitespace-nowrap">
-                    <span className={"size-1.5 rounded-full " + dots[color]} />
+                    <span className={"size-1.5 rounded-full " + statusFills[color]} />
                     {statuses.filter((status) => status === color).length}{" "}
                     {t("status." + color).toLowerCase()}
                 </span>

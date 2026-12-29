@@ -4,6 +4,8 @@ import type { AssessedTopic, Lesson, NewLessonInput } from "@/api/lessons";
 import { analysisOf, assessTopic } from "./analyses";
 import { consentStatus } from "./consents";
 import { createRecording, transcriptOf } from "./recordings";
+import { reportOf } from "./reports";
+import { ownStudentsOf } from "./students";
 import { notFound } from "./subjects";
 
 const STORAGE_URL = "http://localhost:9000/recordings";
@@ -85,8 +87,11 @@ function moveOn(lesson: Lesson) {
 
 export const lessonHandlers = [
     // Every request finds the lessons one stage further, so the page can be seen updating.
-    http.get(`${API_URL}/lessons`, () => {
-        const response = HttpResponse.json(lessons);
+    http.get(`${API_URL}/lessons`, ({ request }) => {
+        const own = ownStudentsOf(request);
+        const response = HttpResponse.json(
+            lessons.filter(({ student_id }) => !own || own.includes(student_id))
+        );
         lessons.forEach(moveOn);
         return response;
     }),
@@ -94,6 +99,17 @@ export const lessonHandlers = [
     http.get<{ id: string }>(`${API_URL}/lessons/:id/analysis`, ({ params }) =>
         lessons.some(({ id, status }) => id === params.id && status === "completed")
             ? HttpResponse.json(analysisOf(params.id))
+            : notFound()
+    ),
+
+    http.get<{ id: string }>(`${API_URL}/lessons/:id/report`, ({ params, request }) =>
+        lessons.some(
+            ({ id, status, student_id }) =>
+                id === params.id &&
+                status === "completed" &&
+                ownStudentsOf(request)?.includes(student_id)
+        )
+            ? HttpResponse.json(reportOf(params.id))
             : notFound()
     ),
 

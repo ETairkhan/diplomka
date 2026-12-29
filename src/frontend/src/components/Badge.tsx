@@ -18,10 +18,11 @@ const dots = {
 
 type Props = {
     color: keyof typeof colors;
+    plain?: boolean;
     children: ReactNode;
 };
 
-function Badge({ color, children }: Props) {
+function Badge({ color, plain, children }: Props) {
     return (
         <span
             className={
@@ -29,7 +30,7 @@ function Badge({ color, children }: Props) {
                 colors[color]
             }
         >
-            <span className={"size-1.5 rounded-full " + dots[color]} />
+            {!plain && <span className={"size-1.5 rounded-full " + dots[color]} />}
             {children}
         </span>
     );

@@ -1,17 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { getStatus } from "@/lib/status";
-
-const texts = {
-    red: "text-status-red-text",
-    yellow: "text-status-yellow-text",
-    green: "text-status-green-text",
-};
-
-const bars = {
-    red: "bg-status-red",
-    yellow: "bg-status-yellow",
-    green: "bg-status-green",
-};
+import { getStatus, statusFills, statusTexts } from "@/lib/status";
 
 type Props = {
     value: number;
@@ -25,12 +13,12 @@ function IndexBar({ value }: Props) {
 
     return (
         <div className="flex items-center gap-2">
-            <span className={"w-11 shrink-0 font-medium whitespace-nowrap " + texts[status]}>
+            <span className={"w-11 shrink-0 font-medium whitespace-nowrap " + statusTexts[status]}>
                 {t("common.percent", { value: percent })}
             </span>
             <span className="h-1.5 w-full max-w-[110px] overflow-hidden rounded-full bg-secondary">
                 <span
-                    className={"block h-full rounded-full " + bars[status]}
+                    className={"block h-full rounded-full " + statusFills[status]}
                     style={{ width: percent + "%" }}
                 />
             </span>

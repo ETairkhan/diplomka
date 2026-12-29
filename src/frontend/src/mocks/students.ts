@@ -10,7 +10,12 @@ export type StoredStudent = Omit<Student, "consent_status" | "subjects"> & {
     subjects: StoredSubject[];
 };
 
-const english = { id: "1", name: "Английский язык", teaching_language: "en" as const };
+const english = {
+    id: "1",
+    name: "Английский язык",
+    teaching_language: "en" as const,
+    teacher_name: "Алия Нурланова",
+};
 const math = { id: "2", name: "Математика", teaching_language: "ru" as const };
 
 export const students: StoredStudent[] = [
@@ -73,7 +78,7 @@ export const ownStudents = new Map<string, string[]>([
     ["4", ["1", "3"]],
 ]);
 
-function ownStudentsOf(request: Request) {
+export function ownStudentsOf(request: Request) {
     const userId = request.headers.get("Authorization")?.replace("Bearer mock-", "") ?? "";
     return ownStudents.get(userId);
 }

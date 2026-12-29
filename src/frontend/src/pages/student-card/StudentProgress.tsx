@@ -1,6 +1,7 @@
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { CirclePlay, MapIcon } from "lucide-react";
+import { getLessonAnalysis } from "@/api/lessons";
 import type { Student } from "@/api/students";
 import EmptyState from "@/components/EmptyState";
 import LoadState from "@/components/LoadState";
@@ -21,7 +22,7 @@ function StudentProgress({ student }: Props) {
     const [params, setParams] = useSearchParams();
     const allLessons = useLessons();
     const lessons = allLessons.data?.filter(({ student_id }) => student_id === student.id);
-    const results = useResults(lessons);
+    const results = useResults("results", getLessonAnalysis, lessons);
 
     if (!lessons) {
         return <LoadState failed={allLessons.isError} onRetry={() => allLessons.refetch()} />;
