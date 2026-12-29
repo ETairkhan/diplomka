@@ -33,8 +33,8 @@ export interface AcceptInviteInput {
 }
 
 export interface ProfileInput {
-    full_name: string;
-    report_language: "ru" | "en";
+    full_name?: string;
+    report_language?: "ru" | "en";
 }
 
 export interface CreateInviteInput {

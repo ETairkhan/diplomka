@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { beforeEach, expect, test, vi } from "vitest";
 import { API_URL, getCurrentUser, login } from "@/api/client";
+import { updateOrganization } from "@/api/organization";
 import { getStudents } from "@/api/students";
 import { renderAt, server, startServer } from "./helpers";
 
@@ -133,6 +134,49 @@ test.each([
     );
     expect(sent).not.toHaveBeenCalled();
     expect(sentOrganization).not.toHaveBeenCalled();
+});
+
+test("settings changed on another device are not returned to the old values", async () => {
+    await openSettings("org", "admin@test.kz");
+    fireEvent.click(screen.getAllByRole("link", { name: "Команда" })[0]);
+    await screen.findByRole("heading", { name: "Команда" });
+    await updateOrganization({ name: "Bilim", type: "online_school", student_pause_seconds: 10 });
+    sentOrganization.mockClear();
+
+    fireEvent.click(screen.getAllByRole("link", { name: "Настройки" })[0]);
+    fireEvent.change(await screen.findByLabelText("Название"), { target: { value: "Bilim 2" } });
+    const pause = screen.getByLabelText("Пауза ученика перед ответом");
+    await waitFor(() => expect(pause).toHaveValue(10));
+    expect(screen.getByRole("radio", { name: "Онлайн-школа" })).toBeChecked();
+    save();
+    await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent("Изменения сохранены")
+    );
+    expect(sentOrganization.mock.calls).toEqual([
+        [{ name: "Bilim 2", type: "online_school", student_pause_seconds: 10 }],
+    ]);
+
+    await updateOrganization({ name: "Bilim 3", type: "other", student_pause_seconds: 15 });
+    fireEvent(window, new Event("visibilitychange"));
+    await waitFor(() => expect(pause).toHaveValue(15));
+    expect(screen.getByLabelText("Название")).toHaveValue("Bilim 3");
+});
+
+test("a name typed while the settings are being saved is not lost", async () => {
+    let answer = () => {};
+    const busy = new Promise<void>((resolve) => {
+        answer = resolve;
+    });
+    const name = await openSettings("org", "admin@test.kz");
+    server.use(http.patch(`${API_URL}/me`, () => busy));
+    fireEvent.change(name, { target: { value: "Данияр" } });
+    save();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Сохранить" })).toBeDisabled());
+    fireEvent.change(name, { target: { value: "Данияр Абенов" } });
+    answer();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Сохранить" })).toBeEnabled());
+    expect(await getCurrentUser()).toMatchObject({ full_name: "Данияр" });
+    expect(name).toHaveValue("Данияр Абенов");
 });
 
 test("the message about saving disappears when something is changed again", async () => {

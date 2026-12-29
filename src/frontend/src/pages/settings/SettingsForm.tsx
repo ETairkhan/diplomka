@@ -18,10 +18,8 @@ import useNotice from "@/lib/useNotice";
 import ConsentCard from "@/pages/consent/ConsentCard";
 import OrganizationFields from "./OrganizationFields";
 import OrganizationInfo from "./OrganizationInfo";
-import { settingsSchema } from "./schemas";
+import { reportLanguages, settingsSchema } from "./schemas";
 import type { SettingsValues } from "./schemas";
-
-const languages = { ru: "invite.ru", en: "invite.en" };
 
 type Props = {
     organization?: Organization;
@@ -38,19 +36,25 @@ function SettingsForm({ organization }: Props) {
         networkMode: "always",
         mutationFn: ({ organization, ...profile }: SettingsValues) =>
             Promise.all([updateProfile(profile), organization && saveOrganization(organization)]),
-        onSuccess: () => showNotice("settings.saved"),
+        onSuccess: (_, values) => {
+            reset(values, { keepValues: true, keepDirtyValues: false });
+            showNotice("settings.saved");
+        },
     });
     const {
         register,
         handleSubmit,
+        reset,
         formState: { errors },
     } = useForm<SettingsValues>({
         resolver: zodResolver(settingsSchema),
-        defaultValues: {
+        values: {
             full_name: user.full_name,
             report_language: user.report_language,
             organization,
         },
+        // Settings changed on another device must reach the untouched fields, or saving returns the old ones.
+        resetOptions: { keepDirtyValues: true },
     });
 
     async function saveOrganization(values: Organization) {
@@ -110,7 +114,7 @@ function SettingsForm({ organization }: Props) {
                             <RadioTabs
                                 label="invite.lang"
                                 hint="settings.languageHint"
-                                options={languages}
+                                options={reportLanguages}
                                 className="h-12 sm:h-11"
                                 {...register("report_language")}
                             />

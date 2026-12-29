@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { expect, test } from "vitest";
-import { API_URL, login } from "@/api/client";
+import { API_URL, getCurrentUser, login } from "@/api/client";
 import { getConsentText, giveConsent, withdrawConsent } from "@/api/consents";
 import { getStudents } from "@/api/students";
 import { renderAt, server, startServer } from "./helpers";
@@ -201,4 +201,94 @@ test("the switch asks to read the new text and then sends its version", async ()
     expect(await child.findByRole("alert")).toHaveTextContent("Текст согласия обновился");
     fireEvent.click(child.getByRole("switch"));
     await waitFor(() => expect(versions).toEqual(["web-1.0", "web-1.1"]));
+});
+
+test("a new language of the reports is saved at once", async () => {
+    const sent: unknown[] = [];
+    server.use(
+        http.patch(`${API_URL}/me`, async ({ request }) => {
+            sent.push(await request.clone().json());
+        })
+    );
+    await openSettings("Айгерим Садыкова");
+    expect(screen.getByRole("group", { name: "Язык отчётов" })).toHaveAccessibleDescription(
+        "Отчёты придут на этом языке, на каком бы языке ни шёл урок"
+    );
+    expect(screen.getByRole("radio", { name: "Русский" })).toBeChecked();
+
+    fireEvent.click(screen.getByRole("radio", { name: "English" }));
+    await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent("Изменения сохранены")
+    );
+    expect(sent).toEqual([{ report_language: "en" }]);
+    expect(screen.getByRole("radio", { name: "English" })).toBeChecked();
+    expect(await getCurrentUser()).toMatchObject({
+        report_language: "en",
+        full_name: "Гульнара Садыкова",
+    });
+});
+
+test("when the language is not saved, the previous one stays selected", async () => {
+    server.use(
+        http.patch(`${API_URL}/me`, () => new HttpResponse(null, { status: 503 }), { once: true })
+    );
+    await openSettings("Айгерим Садыкова");
+    const russian = screen.getByRole("radio", { name: "Русский" });
+    fireEvent.click(russian);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ошибка сервера");
+    expect(screen.getByRole("radio", { name: "English" })).toBeChecked();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    fireEvent.click(russian);
+    await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent("Изменения сохранены")
+    );
+    expect(russian).toBeChecked();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("the message about saving disappears when the next language is not saved", async () => {
+    await openSettings("Айгерим Садыкова");
+    fireEvent.click(screen.getByRole("radio", { name: "English" }));
+    await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent("Изменения сохранены")
+    );
+    server.use(http.patch(`${API_URL}/me`, () => new HttpResponse(null, { status: 503 })));
+    fireEvent.click(screen.getByRole("radio", { name: "Русский" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ошибка сервера");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getByRole("radio", { name: "English" })).toBeChecked();
+});
+
+test("the language changes at once, and after quick clicks the last one is saved", async () => {
+    const saved: string[] = [];
+    let answer = () => {};
+    const busy = new Promise<void>((resolve) => {
+        answer = resolve;
+    });
+    server.use(
+        http.patch<never, { report_language: string }>(`${API_URL}/me`, async ({ request }) => {
+            const { report_language } = await request.clone().json();
+            if (report_language === "ru") {
+                await busy;
+            }
+            saved.push(report_language);
+        })
+    );
+    await openSettings("Айгерим Садыкова");
+    const russian = screen.getByRole("radio", { name: "Русский" });
+    const english = screen.getByRole("radio", { name: "English" });
+    fireEvent.click(russian);
+    await waitFor(() => expect(russian).toBeChecked());
+    fireEvent.click(english);
+    await waitFor(() => expect(english).toBeChecked());
+    expect(saved).toEqual([]);
+
+    answer();
+    await waitFor(() => expect(saved).toEqual(["ru", "en"]));
+    await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent("Изменения сохранены")
+    );
+    expect(english).toBeChecked();
+    expect(await getCurrentUser()).toMatchObject({ report_language: "en" });
 });

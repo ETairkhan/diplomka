@@ -20,6 +20,8 @@ export const settingsSchema = z.object({
 
 export type SettingsValues = z.infer<typeof settingsSchema>;
 
+export const reportLanguages = { ru: "invite.ru", en: "invite.en" };
+
 export const organizationTypes = {
     tutoring_center: "settings.tutoring_center",
     language_school: "settings.language_school",
