@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError, request } from "./client";
+import upload from "./upload";
 
 const lessonsResponse = z.array(
     z.object({
@@ -28,6 +29,21 @@ const lessonsResponse = z.array(
 
 export type Lesson = z.infer<typeof lessonsResponse>[number];
 
+const uploadResponse = z.object({
+    lesson: z.object({ id: z.string() }),
+    upload_url: z.url({ protocol: /^https?$/ }),
+    headers: z.record(z.string(), z.string()),
+});
+
+export type UploadTarget = z.infer<typeof uploadResponse>;
+
+export interface NewLessonInput {
+    enrollment_id: string;
+    lesson_date: string;
+    language: Lesson["language"];
+    denoise_enabled: boolean;
+}
+
 export async function getLessons(): Promise<Lesson[]> {
     return lessonsResponse.parse(await request<unknown>("/lessons"));
 }
@@ -38,6 +54,47 @@ export async function retryLesson(id: string): Promise<void> {
     } catch (error) {
         // 409: the lesson has already been restarted, for example in another tab.
         if (!(error instanceof ApiError && error.status === 409)) {
+            throw error;
+        }
+    }
+}
+
+export async function createLesson(
+    { enrollment_id, lesson_date, language, denoise_enabled }: NewLessonInput,
+    file: File
+): Promise<UploadTarget> {
+    const lesson = {
+        enrollment_id,
+        lesson_date,
+        language,
+        denoise_enabled,
+        file_name: file.name,
+        file_size: file.size,
+    };
+    const body = JSON.stringify(lesson);
+    return uploadResponse.parse(await request("/lessons", { method: "POST", body }));
+}
+
+// The recording goes straight to the file storage, which must not get the access token.
+export async function sendRecording(
+    { upload_url, headers }: UploadTarget,
+    file: File,
+    onProgress: (percent: number) => void,
+    signal: AbortSignal
+): Promise<void> {
+    const init = { method: "PUT", headers, body: file, signal };
+    const { ok, status } = await upload(upload_url, init, onProgress);
+    if (!ok) {
+        throw new Error(`The storage answered ${status}`);
+    }
+}
+
+export async function confirmUpload(id: string): Promise<void> {
+    try {
+        await request(`/lessons/${id}/upload-complete`, { method: "POST" });
+    } catch (error) {
+        // The recording has arrived, but its processing did not start. The list offers a restart.
+        if (!(error instanceof ApiError && error.code === "upload_unavailable")) {
             throw error;
         }
     }

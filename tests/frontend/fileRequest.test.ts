@@ -1,6 +1,7 @@
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { expect, test, vi } from "vitest";
 import { API_URL, login, request } from "@/api/client";
+import upload from "@/api/upload";
 import { server, startServer } from "./helpers";
 
 startServer();
@@ -58,4 +59,13 @@ test("an answer with an error keeps its status and code", async () => {
 test("a lost connection is an error", async () => {
     server.use(http.post(API_URL + path, () => HttpResponse.error()));
     await expect(request(path, { method: "POST", body: createForm() }, vi.fn())).rejects.toThrow();
+});
+
+test("a cancelled upload is stopped", async () => {
+    server.use(http.put("http://storage.test/lesson", () => delay("infinite")));
+    const controller = new AbortController();
+    const { signal } = controller;
+    const sending = upload("http://storage.test/lesson", { method: "PUT", signal }, vi.fn());
+    controller.abort();
+    await expect(sending).rejects.toMatchObject({ name: "AbortError" });
 });

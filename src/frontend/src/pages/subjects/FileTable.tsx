@@ -24,7 +24,7 @@ type Props = {
 function FileTable({ files, topics, upload, uploading, progress, error, onReplace }: Props) {
     const { t } = useTranslation();
     const uploadStatus = (
-        <span className="text-[13px] font-medium text-primary">{t("subjects.uploading")}</span>
+        <span className="text-[13px] font-medium text-primary">{t("common.uploading")}</span>
     );
 
     return (

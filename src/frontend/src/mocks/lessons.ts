@@ -1,7 +1,10 @@
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
-import type { Lesson } from "@/api/lessons";
+import type { Lesson, NewLessonInput } from "@/api/lessons";
+import { consentStatus } from "./consents";
 import { notFound } from "./subjects";
+
+const STORAGE_URL = "http://localhost:9000/recordings";
 
 const stages = [
     "audio_preparation",
@@ -76,6 +79,44 @@ export const lessonHandlers = [
         const response = HttpResponse.json(lessons);
         lessons.forEach(moveOn);
         return response;
+    }),
+
+    http.post<never, NewLessonInput>(`${API_URL}/lessons`, async ({ request }) => {
+        const { enrollment_id, lesson_date, language } = await request.json();
+        const [studentId, subjectId] = enrollment_id.split("-");
+        if (consentStatus(studentId).processing !== "given") {
+            const error = { code: "consent_required", message: "", request_id: "mock" };
+            return HttpResponse.json({ error }, { status: 403 });
+        }
+        const id = crypto.randomUUID();
+        const lesson: Lesson = {
+            ...createLesson(id, studentId, subjectId, lesson_date, language),
+            status: "uploaded",
+            processing_stage: null,
+            processing_state: null,
+        };
+        lessons.unshift(lesson);
+        const upload = {
+            upload_url: `${STORAGE_URL}/${id}`,
+            headers: { "Content-Type": "video/mp4" },
+        };
+        return HttpResponse.json({ lesson, ...upload }, { status: 201 });
+    }),
+
+    http.put(`${STORAGE_URL}/:id`, async () => {
+        await delay(1500);
+        return new HttpResponse(null);
+    }),
+
+    http.post<{ id: string }>(`${API_URL}/lessons/:id/upload-complete`, ({ params }) => {
+        const lesson = lessons.find(({ id }) => id === params.id);
+        if (!lesson) {
+            return notFound();
+        }
+        lesson.status = "queued";
+        lesson.processing_stage = "audio_preparation";
+        lesson.processing_state = "queued";
+        return HttpResponse.json(lesson);
     }),
 
     http.post<{ id: string }>(`${API_URL}/lessons/:id/retry`, ({ params }) => {

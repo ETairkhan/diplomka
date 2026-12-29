@@ -16,8 +16,8 @@ import Team from "@/pages/org-admin/Team";
 import Stub from "@/pages/Stub";
 import Students from "@/pages/students/Students";
 import Subjects from "@/pages/subjects/Subjects";
-import Upload from "@/pages/teacher/Upload";
 import Topics from "@/pages/topics/Topics";
+import Upload from "@/pages/upload/Upload";
 
 function cabinet(role: Role, pages?: ReactNode) {
     return (
