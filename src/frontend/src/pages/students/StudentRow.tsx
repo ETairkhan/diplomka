@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { Student } from "@/api/students";
+import { useUser } from "@/auth/auth-context";
 import Badge from "@/components/Badge";
 import IndexBar from "@/components/IndexBar";
 import Person from "@/components/Person";
@@ -12,6 +13,7 @@ type Props = {
 
 function StudentRow({ student }: Props) {
     const { t } = useTranslation();
+    const { role } = useUser();
     const { average_index, red_topics, last_lesson_date } = student;
     const consent = student.consent_status.processing;
     const languages = [...new Set(student.subjects.map((subject) => subject.teaching_language))];
@@ -23,6 +25,7 @@ function StudentRow({ student }: Props) {
             <TableCell>
                 <Person
                     name={student.full_name}
+                    to={role === "teacher" ? "/teacher/students/" + student.id : undefined}
                     note={student.subjects.map((subject) => subject.name).join(", ")}
                 >
                     <div className="text-xs lg:hidden">

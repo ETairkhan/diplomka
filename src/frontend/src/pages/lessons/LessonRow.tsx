@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 import type { Lesson } from "@/api/lessons";
 import type { Student } from "@/api/students";
-import Badge from "@/components/Badge";
 import Person from "@/components/Person";
 import { formatDay } from "@/lib/dates";
+import LessonBadge from "./LessonBadge";
 import RetryLesson from "./RetryLesson";
 import StepDots from "./StepDots";
 import { STEP_COUNT, stepOf } from "./steps";
@@ -48,9 +48,7 @@ function LessonRow({ lesson, student, focusList }: Props) {
             <p className="hidden @2xl:block">{date}</p>
             <p className="hidden @2xl:block">{language}</p>
             <div className={status === "completed" ? "" : "@2xl:hidden"}>
-                <Badge color={failed ? "red" : status === "completed" ? "green" : "blue"}>
-                    {status === "completed" || failed ? t("lessons.tab_" + status) : stage}
-                </Badge>
+                <LessonBadge lesson={lesson} />
             </div>
             {status !== "completed" && (
                 <div className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs @2xl:col-span-1">

@@ -13,6 +13,12 @@ export function today(): string {
     return new Date().toLocaleDateString("sv");
 }
 
+export function monthAgo(): string {
+    const date = new Date();
+    date.setDate(date.getDate() - 30);
+    return date.toLocaleDateString("sv");
+}
+
 export function isToday(date: string): boolean {
     return new Date(date).toDateString() === new Date().toDateString();
 }

@@ -1,6 +1,7 @@
 import { delay, http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
 import type { Lesson, NewLessonInput } from "@/api/lessons";
+import { analysisOf } from "./analyses";
 import { consentStatus } from "./consents";
 import { notFound } from "./subjects";
 
@@ -34,6 +35,9 @@ const lessons: Lesson[] = [
     createLesson("5", "4", "1", "2026-12-12", "en"),
     createLesson("6", "5", "2", "2026-12-12", "ru"),
     createLesson("7", "1", "1", "2026-12-11", "mixed"),
+    createLesson("8", "2", "1", "2026-12-08", "en"),
+    createLesson("9", "1", "1", "2026-12-07", "en"),
+    createLesson("10", "1", "1", "2026-11-25", "mixed"),
 ];
 
 function createLesson(
@@ -80,6 +84,12 @@ export const lessonHandlers = [
         lessons.forEach(moveOn);
         return response;
     }),
+
+    http.get<{ id: string }>(`${API_URL}/lessons/:id/analysis`, ({ params }) =>
+        lessons.some(({ id, status }) => id === params.id && status === "completed")
+            ? HttpResponse.json(analysisOf(params.id))
+            : notFound()
+    ),
 
     http.post<never, NewLessonInput>(`${API_URL}/lessons`, async ({ request }) => {
         const { enrollment_id, lesson_date, language } = await request.json();
