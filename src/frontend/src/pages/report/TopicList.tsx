@@ -1,16 +1,17 @@
 import { useTranslation } from "react-i18next";
 import { Info, ListChecks } from "lucide-react";
-import type { LessonAnalysis } from "@/api/lessons";
+import type { AssessedTopic } from "@/api/lessons";
 import EmptyState from "@/components/EmptyState";
 import TopicCard from "./TopicCard";
 
 const order = ["not_learned", "partly_learned", "learned", "not_assessed"];
 
 type Props = {
-    topics: LessonAnalysis["topics"];
+    topics: AssessedTopic[];
+    onSaved: (message: string) => void;
 };
 
-function TopicList({ topics }: Props) {
+function TopicList({ topics, onSaved }: Props) {
     const { t } = useTranslation();
     // The order does not depend on the teacher's answers, so a checked topic keeps its place.
     const discussed = topics
@@ -39,7 +40,7 @@ function TopicList({ topics }: Props) {
                     </div>
                     <ul className="space-y-4">
                         {discussed.map((topic) => (
-                            <TopicCard key={topic.topic_id} topic={topic} />
+                            <TopicCard key={topic.topic_id} topic={topic} onSaved={onSaved} />
                         ))}
                     </ul>
                 </>

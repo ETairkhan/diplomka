@@ -13,12 +13,13 @@ import type { TopicValues } from "./schemas";
 
 type Props = {
     topic?: Topic;
+    defaultName?: string;
     saving: boolean;
     error: string;
     onSave: (values: TopicValues) => void;
 };
 
-function TopicForm({ topic, saving, error, onSave }: Props) {
+function TopicForm({ topic, defaultName = "", saving, error, onSave }: Props) {
     const { t } = useTranslation();
     const {
         register,
@@ -26,7 +27,7 @@ function TopicForm({ topic, saving, error, onSave }: Props) {
         formState: { errors },
     } = useForm<TopicValues>({
         resolver: zodResolver(topicSchema),
-        defaultValues: { name: topic?.name ?? "", description: topic?.description ?? "" },
+        defaultValues: { name: topic?.name ?? defaultName, description: topic?.description ?? "" },
     });
 
     return (

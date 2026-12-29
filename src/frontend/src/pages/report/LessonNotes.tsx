@@ -1,13 +1,19 @@
 import { useTranslation } from "react-i18next";
+import { Plus } from "lucide-react";
 import type { LessonAnalysis } from "@/api/lessons";
+import { createTopic } from "@/api/topics";
 import Badge from "@/components/Badge";
+import { Button } from "@/components/ui/button";
+import TopicDialog from "@/pages/topics/TopicDialog";
 import TimeCode from "./TimeCode";
 
 type Props = {
     analysis: LessonAnalysis;
+    subjectId: string;
+    onSaved: (message: string) => void;
 };
 
-function LessonNotes({ analysis }: Props) {
+function LessonNotes({ analysis, subjectId, onSaved }: Props) {
     const { t } = useTranslation();
     const { summary, outside_material, recommendations } = analysis;
 
@@ -34,6 +40,22 @@ function LessonNotes({ analysis }: Props) {
                                     <TimeCode ms={start_ms} />
                                 </p>
                                 <p className="mt-1">{comment}</p>
+                                <TopicDialog
+                                    defaultName={title}
+                                    onSave={async (values) => {
+                                        await createTopic(subjectId, values);
+                                        onSaved("report.savedTopic");
+                                    }}
+                                >
+                                    <Button
+                                        variant="outline"
+                                        aria-label={t("report.addNamed", { title })}
+                                        className="mt-3 h-10 gap-2 px-3 text-[13px]"
+                                    >
+                                        <Plus />
+                                        {t("topics.add")}
+                                    </Button>
+                                </TopicDialog>
                             </li>
                         ))}
                     </ul>

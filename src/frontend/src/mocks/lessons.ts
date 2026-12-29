@@ -1,7 +1,7 @@
 import { delay, http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
-import type { Lesson, NewLessonInput } from "@/api/lessons";
-import { analysisOf } from "./analyses";
+import type { AssessedTopic, Lesson, NewLessonInput } from "@/api/lessons";
+import { analysisOf, assessTopic } from "./analyses";
 import { consentStatus } from "./consents";
 import { notFound } from "./subjects";
 
@@ -89,6 +89,16 @@ export const lessonHandlers = [
         lessons.some(({ id, status }) => id === params.id && status === "completed")
             ? HttpResponse.json(analysisOf(params.id))
             : notFound()
+    ),
+
+    http.patch<{ id: string; topicId: string }, Pick<AssessedTopic, "status">>(
+        `${API_URL}/lessons/:id/topics/:topicId`,
+        async ({ params, request }) => {
+            const { status } = await request.json();
+            return assessTopic(params.id, params.topicId, status)
+                ? HttpResponse.json(analysisOf(params.id))
+                : notFound();
+        }
     ),
 
     http.post<never, NewLessonInput>(`${API_URL}/lessons`, async ({ request }) => {

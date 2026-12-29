@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Check, Pencil } from "lucide-react";
-import type { LessonAnalysis } from "@/api/lessons";
+import type { AssessedTopic } from "@/api/lessons";
 import statusColors from "./statusColors";
 
 type Props = {
-    topic: LessonAnalysis["topics"][number];
+    topic: AssessedTopic;
 };
 
 function Verdict({ topic }: Props) {

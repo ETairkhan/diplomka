@@ -64,6 +64,7 @@ const analysisResponse = z.object({
 });
 
 export type LessonAnalysis = z.infer<typeof analysisResponse>;
+export type AssessedTopic = LessonAnalysis["topics"][number];
 
 const uploadResponse = z.object({
     lesson: z.object({ id: z.string() }),
@@ -86,6 +87,17 @@ export async function getLessons(): Promise<Lesson[]> {
 
 export async function getLessonAnalysis(id: string): Promise<LessonAnalysis> {
     return analysisResponse.parse(await request<unknown>(`/lessons/${id}/analysis`));
+}
+
+export async function assessTopic(
+    lessonId: string,
+    topicId: string,
+    status: AssessedTopic["status"]
+): Promise<void> {
+    await request(`/lessons/${lessonId}/topics/${topicId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+    });
 }
 
 export async function retryLesson(id: string): Promise<void> {

@@ -1,6 +1,5 @@
-import type { LessonAnalysis } from "@/api/lessons";
+import type { AssessedTopic as Topic, LessonAnalysis } from "@/api/lessons";
 
-type Topic = LessonAnalysis["topics"][number];
 type Evidence = Topic["evidence"][number];
 type Assessed = Exclude<Topic["status"], "not_assessed">;
 type ShortTopic = [
@@ -167,9 +166,14 @@ function say(
     return { segment: toMs(time), start_ms: toMs(time), kind, quote, comment, material };
 }
 
+function indexOf(status: Topic["status"]): number | null {
+    return status === "not_assessed" ? null : typical[status].index;
+}
+
 function createTopic(title: string, status: Topic["status"], fields: Partial<Topic>): Topic {
     return {
-        topic_id: title,
+        // The ID becomes a part of the URL, where a question mark has its own meaning.
+        topic_id: title.replace("?", ""),
         title,
         status,
         model_status: status,
@@ -178,7 +182,7 @@ function createTopic(title: string, status: Topic["status"], fields: Partial<Top
         reason: "",
         repeated_explanations: 0,
         evidence: [],
-        index: status === "not_assessed" ? null : typical[status].index,
+        index: indexOf(status),
         ...fields,
     };
 }
@@ -200,4 +204,17 @@ function createAnalysis(topics: ShortTopic[]): LessonAnalysis {
 // A lesson that has just been processed has no assessed topics.
 export function analysisOf(lessonId: string): LessonAnalysis {
     return analyses[lessonId] ?? createAnalysis([]);
+}
+
+export function assessTopic(lessonId: string, topicId: string, status: Topic["status"]): boolean {
+    const topic = analysisOf(lessonId).topics.find(({ topic_id }) => topic_id === topicId);
+    if (!topic) {
+        return false;
+    }
+    Object.assign(topic, {
+        status,
+        index: indexOf(status),
+        confirmed_at: new Date().toISOString(),
+    });
+    return true;
 }

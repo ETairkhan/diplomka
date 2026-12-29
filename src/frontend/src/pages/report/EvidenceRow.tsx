@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Check, CircleQuestionMark, FileText, MessageCircleOff, X } from "lucide-react";
-import type { LessonAnalysis } from "@/api/lessons";
+import type { AssessedTopic } from "@/api/lessons";
 import TimeCode from "./TimeCode";
 
 const icons = {
@@ -11,7 +11,7 @@ const icons = {
 };
 
 type Props = {
-    evidence: LessonAnalysis["topics"][number]["evidence"][number];
+    evidence: AssessedTopic["evidence"][number];
 };
 
 function EvidenceRow({ evidence }: Props) {

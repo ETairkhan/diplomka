@@ -12,8 +12,7 @@ import { Button } from "@/components/ui/button";
 import { formatDay } from "@/lib/dates";
 import LessonBadge from "@/pages/lessons/LessonBadge";
 import useLessons from "@/pages/lessons/useLessons";
-import LessonNotes from "./LessonNotes";
-import TopicList from "./TopicList";
+import ReportBody from "./ReportBody";
 
 function Report() {
     const { t } = useTranslation();
@@ -79,12 +78,7 @@ function Report() {
             ) : !analysis.data ? (
                 <LoadState failed={analysis.isError} onRetry={() => analysis.refetch()} />
             ) : (
-                <div className="@container">
-                    <div className="grid items-start gap-6 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)] @4xl:gap-8">
-                        <TopicList topics={analysis.data.topics} />
-                        <LessonNotes analysis={analysis.data} />
-                    </div>
-                </div>
+                <ReportBody analysis={analysis.data} subjectId={lesson.subject_id} />
             )}
         </>
     );
