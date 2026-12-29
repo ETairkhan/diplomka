@@ -90,8 +90,8 @@ test("a new invitation gives a link and appears in the list", async () => {
     });
     fireEvent.click(form.getByRole("button", { name: "Создать приглашение" }));
 
-    expect(await screen.findByLabelText("Ссылка-приглашение")).toHaveValue(
-        "http://localhost:3000/invite/demo"
+    expect(await screen.findByLabelText("Ссылка-приглашение")).toHaveDisplayValue(
+        /^http:\/\/localhost:3000\/invite\/./
     );
     fireEvent.click(screen.getByRole("button", { name: "Закрыть" }));
     expect(await screen.findByRole("row", { name: /Сауле Ибраева/ })).toHaveTextContent(
@@ -212,6 +212,7 @@ test("after logout the next user does not see the previous team", async () => {
 
     server.use(http.get(`${API_URL}/team`, () => new HttpResponse(null, { status: 503 })));
     await signIn("admin@test.kz", "12345678");
+    await screen.findByRole("heading", { name: "Ученики" });
     fireEvent.click((await screen.findAllByRole("link", { name: "Команда" }))[0]);
     expect(await screen.findByRole("button", { name: "Повторить" })).toBeInTheDocument();
     expect(screen.queryByText("Ерлан Касымов")).not.toBeInTheDocument();

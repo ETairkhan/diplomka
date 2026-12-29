@@ -6,8 +6,13 @@ import { renderAt, server, startServer } from "./helpers";
 
 startServer();
 
-const english = { id: "1", name: "Английский язык", teaching_language: "en" };
-const math = { id: "2", name: "Математика", teaching_language: "ru" };
+const english = {
+    id: "1",
+    enrollment_id: "1-1",
+    name: "Английский язык",
+    teaching_language: "en",
+};
+const math = { id: "2", enrollment_id: "1-2", name: "Математика", teaching_language: "ru" };
 
 const student = {
     id: "1",
@@ -311,7 +316,8 @@ test("a recording is uploaded for this student", async () => {
 
 test.each([
     ["missing", "2012-05-14", "Нет согласия", /родитель ещё не дал согласие/],
-    ["revoked", "2001-05-14", "Согласие отозвано", /ученик ещё не дал согласие/],
+    ["missing", "2001-05-14", "Нет согласия", /ученик ещё не дал согласие/],
+    ["revoked", "2012-05-14", "Согласие отозвано", /Нельзя загрузить: согласие отозвали/],
 ])("with a %s consent nothing can be uploaded", async (processing, birth_date, badge, reason) => {
     setStudent({ birth_date, consent_status: { processing, training: "missing" } });
     await openCard();

@@ -11,7 +11,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { isAdult } from "@/lib/dates";
+import blockedReason from "./blockedReason";
 
 type Props = {
     ref: Ref<HTMLButtonElement>;
@@ -43,11 +43,10 @@ function StudentSelect({ ref, students, chosen, isInvalid, disabled, onChoose }:
                 </SelectValue>
             </SelectTrigger>
             <SelectContent>
-                {students.map(({ id, full_name, birth_date, subjects, consent_status }) => {
-                    const isBlocked = consent_status.processing !== "given";
-                    const reason = isAdult(birth_date)
-                        ? "upload.blockedByStudent"
-                        : "upload.blockedByParent";
+                {students.map((student) => {
+                    const { id, full_name, subjects } = student;
+                    const consent = student.consent_status.processing;
+                    const isBlocked = consent !== "given";
 
                     return (
                         <SelectItem key={id} value={id} textValue={full_name} disabled={isBlocked}>
@@ -68,13 +67,13 @@ function StudentSelect({ ref, students, chosen, isInvalid, disabled, onChoose }:
                                     }
                                 >
                                     {isBlocked
-                                        ? t(reason)
+                                        ? t(blockedReason(student))
                                         : subjects.map(({ name }) => name).join(", ")}
                                 </span>
                             </SelectItemText>
                             {isBlocked && (
                                 <span className="ml-auto hidden sm:block">
-                                    <Badge color="yellow">{t("students.consent_missing")}</Badge>
+                                    <Badge color="yellow">{t("students.consent_" + consent)}</Badge>
                                 </span>
                             )}
                         </SelectItem>

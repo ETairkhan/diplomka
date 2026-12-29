@@ -4,6 +4,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
 import { Check, Upload } from "lucide-react";
+import { cn } from "cn";
 import { ApiError } from "@/api/client";
 import type { Student } from "@/api/students";
 import Field from "@/components/Field";
@@ -30,8 +31,7 @@ function errorText(error: Error) {
 }
 
 function onlyEnrollment(student?: Student) {
-    const { subjects = [] } = student ?? {};
-    return (subjects.length === 1 && subjects[0].enrollment_id) || "";
+    return student?.subjects.length === 1 ? student.subjects[0].enrollment_id : "";
 }
 
 type Props = {
@@ -112,7 +112,14 @@ function UploadForm({ students, requested, upload }: Props) {
             onSubmit={(event) => handleSubmit(send)(event)}
             className="@container rounded-xl border bg-card p-4 md:p-8"
         >
-            <fieldset disabled={isPending} className="min-w-0">
+            {/* The values stay readable during the upload, only changing them is not possible. */}
+            <fieldset
+                disabled={isPending}
+                className={cn(
+                    "min-w-0",
+                    isPending && "**:disabled:opacity-100 **:has-disabled:opacity-100"
+                )}
+            >
                 <div className="grid gap-x-6 gap-y-5 @lg:grid-cols-2">
                     <Field
                         id="student_id"
@@ -163,10 +170,7 @@ function UploadForm({ students, requested, upload }: Props) {
                                 >
                                     <option value="">{t("common.choose")}</option>
                                     {student?.subjects.map((subject) => (
-                                        <option
-                                            key={subject.id}
-                                            value={subject.enrollment_id ?? ""}
-                                        >
+                                        <option key={subject.id} value={subject.enrollment_id}>
                                             {subject.name}
                                         </option>
                                     ))}
@@ -185,6 +189,7 @@ function UploadForm({ students, requested, upload }: Props) {
                             max={today()}
                             aria-invalid={!!errors.lesson_date}
                             aria-describedby="lesson_date-note"
+                            className="disabled:bg-transparent"
                             {...register("lesson_date")}
                         />
                     </Field>

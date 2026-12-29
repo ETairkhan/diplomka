@@ -4,7 +4,11 @@ import type { Enrollment, Student } from "@/api/students";
 import { consentStatus } from "./consents";
 import { subjects } from "./subjects";
 
-type StoredStudent = Omit<Student, "consent_status">;
+type StoredSubject = Omit<Student["subjects"][number], "enrollment_id">;
+
+export type StoredStudent = Omit<Student, "consent_status" | "subjects"> & {
+    subjects: StoredSubject[];
+};
 
 const english = { id: "1", name: "Английский язык", teaching_language: "en" as const };
 const math = { id: "2", name: "Математика", teaching_language: "ru" as const };

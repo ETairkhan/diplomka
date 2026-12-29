@@ -15,11 +15,8 @@ function Recording({ file, duration, onRemove }: Props) {
     const details = [
         t(isVideo(file.name) ? "upload.video" : "upload.audio"),
         formatSize(file.size),
+        duration === undefined ? t("upload.unknownDuration") : formatDuration(duration),
     ];
-
-    if (duration !== undefined) {
-        details.push(formatDuration(duration));
-    }
 
     return (
         <div className="flex items-center gap-4 rounded-xl border border-input bg-background p-4">

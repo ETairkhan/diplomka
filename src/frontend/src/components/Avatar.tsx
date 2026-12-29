@@ -8,6 +8,7 @@ type Props = {
 function Avatar({ name, small }: Props) {
     return (
         <span
+            aria-hidden
             className={
                 "flex shrink-0 items-center justify-center rounded-full bg-blue-100 font-medium text-blue-700 " +
                 (small ? "size-7 text-[10px]" : "size-8 text-xs")

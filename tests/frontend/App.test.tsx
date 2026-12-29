@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { expect, test } from "vitest";
-import { API_URL, login } from "@/api/client";
+import { API_URL, createInvite, login, logout } from "@/api/client";
 import { renderAt, server, signIn, startServer } from "./helpers";
 
 startServer();
@@ -96,11 +96,38 @@ test("a teacher who opens an invitation again goes to the cabinet", async () => 
     expect(await screen.findByText("Кабинет преподавателя")).toBeInTheDocument();
 });
 
-test("an unknown invite link shows an error", async () => {
-    renderAt("/invite/abc");
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Ссылка-приглашение недействительна или устарела"
-    );
+test.each([
+    ["teacher", /приглашает вас как преподавателя/, "Кабинет преподавателя"],
+    ["student", /приглашает вас как ученика/, "Кабинет ученика"],
+    ["parent", /как родителя\. Ученик: Айгерим Садыкова/, "Кабинет родителя"],
+] as const)("a new invitation is for the invited %s", async (role, text, cabinet) => {
+    await login("admin@test.kz", "12345678");
+    const email = `invited.${role}@test.kz`;
+    const student_id = role === "teacher" ? undefined : "1";
+    const { invite_url } = await createInvite({
+        role,
+        email,
+        full_name: "Сауле Ибраева",
+        student_id,
+    });
+    await logout();
+
+    renderAt(invite_url);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByLabelText("Электронная почта")).toHaveValue(email);
+    fireEvent.change(screen.getByLabelText("Придумайте пароль"), {
+        target: { value: "novyi2024" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Продолжить" }));
+    expect(await screen.findByText(cabinet)).toBeInTheDocument();
+});
+
+test.each(["abc", "123"])("an unknown invite link shows an error, %s", async (token) => {
+    renderAt("/invite/" + token);
+    const title = await screen.findByRole("heading", {
+        name: "Ссылка-приглашение недействительна или устарела",
+    });
+    expect(screen.getByRole("alert")).toContainElement(title);
 });
 
 test("parent with a saved session cannot open the teacher cabinet", async () => {

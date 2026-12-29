@@ -70,8 +70,8 @@ test("a new student gets a teacher, a subject and two invitations", async () => 
     fireEvent.click(form.getByLabelText("Русский"));
     send(form);
 
-    expect(await screen.findByLabelText("Ссылка для ученика: alikhan@test.kz")).toHaveValue(
-        "http://localhost:3000/invite/demo"
+    expect(await screen.findByLabelText("Ссылка для ученика: alikhan@test.kz")).toHaveDisplayValue(
+        /^http:\/\/localhost:3000\/invite\/./
     );
     expect(screen.getByLabelText("Ссылка для родителя: zhanar@test.kz")).toBeInTheDocument();
     expect(students).toEqual([{ full_name: "Алихан Серик", birth_date: "2014-04-10" }]);

@@ -3,6 +3,12 @@ import { API_URL } from "@/api/client";
 import type { CreateInviteInput } from "@/api/client";
 import type { SentInvite, TeamMember } from "@/api/team";
 import { students } from "./students";
+import type { StoredStudent } from "./students";
+
+export type Invitation = Pick<SentInvite, "email" | "full_name" | "role"> & {
+    student?: StoredStudent;
+};
+type StoredInvite = SentInvite & Invitation;
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -44,7 +50,7 @@ const team: TeamMember[] = [
     },
 ];
 
-let invites: SentInvite[] = [
+let invites: StoredInvite[] = [
     {
         id: "1",
         full_name: "Дана Омарова",
@@ -60,6 +66,7 @@ let invites: SentInvite[] = [
         role: "parent",
         status: "expired",
         expires_at: daysFromNow(-2),
+        student: students[3],
     },
     {
         id: "3",
@@ -75,6 +82,13 @@ function daysFromNow(days: number): string {
     return new Date(Date.now() + days * DAY).toISOString();
 }
 
+// The mocks forget everything on a reload, so the link itself keeps the invitation.
+function createLink({ id, expires_at, email, full_name, role, student }: StoredInvite) {
+    const invitation: Invitation = { email, full_name, role, student };
+    const invite_url = "/invite/" + encodeURIComponent(JSON.stringify(invitation));
+    return HttpResponse.json({ id, invite_url, expires_at }, { status: 201 });
+}
+
 export const teamHandlers = [
     http.get(`${API_URL}/team`, () => HttpResponse.json(team)),
 
@@ -83,31 +97,31 @@ export const teamHandlers = [
     http.post(`${API_URL}/invites`, async ({ request }) => {
         const input = (await request.json()) as CreateInviteInput;
         const student = students.find((s) => s.id === input.student_id);
-        const id = crypto.randomUUID();
-        const expires_at = daysFromNow(7);
-
-        invites = [
-            {
-                id,
-                full_name: input.full_name ?? student?.full_name ?? "",
-                email: input.email,
-                role: input.role,
-                status: "pending",
-                expires_at,
-            },
-            ...invites,
-        ];
-        return HttpResponse.json({ id, invite_url: "/invite/demo", expires_at }, { status: 201 });
+        const invite: StoredInvite = {
+            id: crypto.randomUUID(),
+            full_name: input.full_name ?? student?.full_name ?? "",
+            email: input.email,
+            role: input.role,
+            status: "pending",
+            expires_at: daysFromNow(7),
+            student,
+        };
+        invites = [invite, ...invites];
+        return createLink(invite);
     }),
 
     http.post(`${API_URL}/invites/:id/resend`, ({ params }) => {
-        const expires_at = daysFromNow(7);
-        invites = invites.map((invite) =>
-            invite.id === params.id ? { ...invite, status: "pending", expires_at } : invite
-        );
-        return HttpResponse.json(
-            { id: params.id, invite_url: "/invite/demo", expires_at },
-            { status: 201 }
-        );
+        const invite = invites.find(({ id }) => id === params.id);
+        if (!invite) {
+            const error = { code: "not_found", message: "", request_id: "mock" };
+            return HttpResponse.json({ error }, { status: 404 });
+        }
+        const renewed: StoredInvite = {
+            ...invite,
+            status: "pending",
+            expires_at: daysFromNow(7),
+        };
+        invites = invites.map((other) => (other === invite ? renewed : other));
+        return createLink(renewed);
     }),
 ];

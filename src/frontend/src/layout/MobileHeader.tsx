@@ -22,12 +22,12 @@ function MobileHeader({ role }: Props) {
             <Logo />
             <button
                 type="button"
-                aria-label={t("common.menu")}
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
                 className="rounded-full"
             >
                 <Avatar name={name} />
+                <span className="sr-only">{t("common.menu")}</span>
             </button>
 
             {open && (
