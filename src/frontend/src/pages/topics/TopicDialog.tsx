@@ -17,11 +17,12 @@ import TopicForm from "./TopicForm";
 
 type Props = {
     topic?: Topic;
+    defaultName?: string;
     onSave: (values: TopicValues) => Promise<void>;
     children: ReactNode;
 };
 
-function TopicDialog({ topic, onSave, children }: Props) {
+function TopicDialog({ topic, defaultName, onSave, children }: Props) {
     const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
     const queryClient = useQueryClient();
@@ -54,6 +55,7 @@ function TopicDialog({ topic, onSave, children }: Props) {
                 </DialogHeader>
                 <TopicForm
                     topic={topic}
+                    defaultName={defaultName}
                     saving={isPending}
                     error={error ? (isGone ? "topics.gone" : "errors.server") : ""}
                     onSave={(values) => mutate(values, { onSuccess: () => setIsOpen(false) })}

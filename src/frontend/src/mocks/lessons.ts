@@ -1,8 +1,9 @@
 import { delay, http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
-import type { Lesson, NewLessonInput } from "@/api/lessons";
-import { analysisOf } from "./analyses";
+import type { AssessedTopic, Lesson, NewLessonInput } from "@/api/lessons";
+import { analysisOf, assessTopic } from "./analyses";
 import { consentStatus } from "./consents";
+import { createRecording, transcriptOf } from "./recordings";
 import { notFound } from "./subjects";
 
 const STORAGE_URL = "http://localhost:9000/recordings";
@@ -59,6 +60,11 @@ function createLesson(
     };
 }
 
+function consentRequired() {
+    const error = { code: "consent_required", message: "", request_id: "mock" };
+    return HttpResponse.json({ error }, { status: 403 });
+}
+
 function moveOn(lesson: Lesson) {
     if (lesson.status === "queued") {
         lesson.status = "processing";
@@ -91,12 +97,38 @@ export const lessonHandlers = [
             : notFound()
     ),
 
+    http.get<{ id: string }>(`${API_URL}/lessons/:id/transcript`, ({ params }) =>
+        HttpResponse.json(transcriptOf(params.id))
+    ),
+
+    http.get<{ id: string }>(`${API_URL}/lessons/:id/audio`, ({ params }) => {
+        const lesson = lessons.find(({ id }) => id === params.id);
+        // The oldest recording has already been deleted.
+        if (!lesson || lesson.id === "10") {
+            return notFound();
+        }
+        if (consentStatus(lesson.student_id).processing !== "given") {
+            return consentRequired();
+        }
+        // The player asks for parts of a file, and a mocked storage cannot see which part it needs.
+        return HttpResponse.json({ url: URL.createObjectURL(createRecording()) });
+    }),
+
+    http.patch<{ id: string; topicId: string }, Pick<AssessedTopic, "status">>(
+        `${API_URL}/lessons/:id/topics/:topicId`,
+        async ({ params, request }) => {
+            const { status } = await request.json();
+            return assessTopic(params.id, params.topicId, status)
+                ? HttpResponse.json(analysisOf(params.id))
+                : notFound();
+        }
+    ),
+
     http.post<never, NewLessonInput>(`${API_URL}/lessons`, async ({ request }) => {
         const { enrollment_id, lesson_date, language } = await request.json();
         const [studentId, subjectId] = enrollment_id.split("-");
         if (consentStatus(studentId).processing !== "given") {
-            const error = { code: "consent_required", message: "", request_id: "mock" };
-            return HttpResponse.json({ error }, { status: 403 });
+            return consentRequired();
         }
         const id = crypto.randomUUID();
         const lesson: Lesson = {

@@ -98,13 +98,29 @@ function setLessons(lessons: History) {
         ),
         http.get(`${API_URL}/lessons/:id/analysis`, ({ params }) =>
             HttpResponse.json({
+                summary: "",
+                outside_material: [],
+                recommendations: [],
                 topics: lessons
                     .find(({ date }) => date === params.id)!
                     .topics.map(([title, index, file]) => ({
                         topic_id: title,
                         title,
+                        status: "learned",
+                        model_status: "learned",
+                        confirmed_at: null,
+                        discussed: true,
+                        reason: "",
+                        repeated_explanations: 0,
                         index,
-                        evidence: [{ material: null }, { material: file && { file, place: "1" } }],
+                        evidence: [null, file && { file, place: "slide 1" }].map((material) => ({
+                            segment: 0,
+                            start_ms: 0,
+                            kind: "correct",
+                            quote: "",
+                            comment: "",
+                            material: material ?? null,
+                        })),
                     })),
             })
         )

@@ -29,19 +29,59 @@ const lessonsResponse = z.array(
 
 export type Lesson = z.infer<typeof lessonsResponse>[number];
 
+const topicStatus = z.enum(["learned", "partly_learned", "not_learned", "not_assessed"]);
+
 const analysisResponse = z.object({
+    summary: z.string(),
+    outside_material: z.array(
+        z.object({ start_ms: z.number(), title: z.string(), comment: z.string() })
+    ),
+    recommendations: z.array(z.string()),
     topics: z.array(
         z.object({
             topic_id: z.string(),
             title: z.string(),
+            status: topicStatus,
+            model_status: topicStatus,
+            confirmed_at: z.string().nullable(),
+            discussed: z.boolean(),
+            reason: z.string(),
+            repeated_explanations: z.number(),
             // Empty when the topic was not assessed at the lesson.
             index: z.number().nullable(),
-            evidence: z.array(z.object({ material: z.object({ file: z.string() }).nullish() })),
+            evidence: z.array(
+                z.object({
+                    segment: z.number(),
+                    start_ms: z.number(),
+                    kind: z.enum(["correct", "mistake", "repeat_request", "no_answer"]),
+                    quote: z.string(),
+                    comment: z.string(),
+                    material: z.object({ file: z.string(), place: z.string() }).nullable(),
+                })
+            ),
         })
     ),
 });
 
 export type LessonAnalysis = z.infer<typeof analysisResponse>;
+export type AssessedTopic = LessonAnalysis["topics"][number];
+
+const transcriptResponse = z.object({
+    duration_ms: z.number(),
+    speakers: z.array(
+        z.object({ label: z.string(), role: z.enum(["teacher", "student", "unknown"]) })
+    ),
+    segments: z.array(
+        z.object({
+            speaker: z.string(),
+            start_ms: z.number(),
+            text: z.string(),
+            words: z.array(z.object({ start_ms: z.number(), end_ms: z.number() })),
+        })
+    ),
+});
+
+export type Transcript = z.infer<typeof transcriptResponse>;
 
 const uploadResponse = z.object({
     lesson: z.object({ id: z.string() }),
@@ -64,6 +104,26 @@ export async function getLessons(): Promise<Lesson[]> {
 
 export async function getLessonAnalysis(id: string): Promise<LessonAnalysis> {
     return analysisResponse.parse(await request<unknown>(`/lessons/${id}/analysis`));
+}
+
+export async function getTranscript(id: string): Promise<Transcript> {
+    return transcriptResponse.parse(await request<unknown>(`/lessons/${id}/transcript`));
+}
+
+export async function getRecordingUrl(id: string): Promise<string> {
+    const answer = await request<unknown>(`/lessons/${id}/audio`);
+    return z.object({ url: z.url() }).parse(answer).url;
+}
+
+export async function assessTopic(
+    lessonId: string,
+    topicId: string,
+    status: AssessedTopic["status"]
+): Promise<void> {
+    await request(`/lessons/${lessonId}/topics/${topicId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+    });
 }
 
 export async function retryLesson(id: string): Promise<void> {

@@ -38,6 +38,7 @@ export default defineConfig({
             "react-dom": path.join(modules, "react-dom"),
             react: path.join(modules, "react"),
             msw: path.join(modules, "msw"),
+            "wavesurfer.js": path.join(modules, "wavesurfer.js"),
         },
     },
     test: {

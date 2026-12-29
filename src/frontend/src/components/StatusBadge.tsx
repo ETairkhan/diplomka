@@ -3,7 +3,7 @@ import type { Status } from "@/lib/status";
 import Badge from "./Badge";
 
 type Props = {
-    status: Status;
+    status: Status | "gray";
 };
 
 function StatusBadge({ status }: Props) {
