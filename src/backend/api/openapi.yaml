@@ -1855,11 +1855,15 @@ components:
               $ref: "#/components/schemas/StudentConsentStatus"
     StudentSubject:
       type: object
-      required: [id, name, teaching_language]
+      required: [id, enrollment_id, name, teaching_language]
       properties:
         id:
           type: string
           format: uuid
+        enrollment_id:
+          type: string
+          format: uuid
+          description: Active enrollment of the student in this subject. A teacher gets their own one and sends it to POST /lessons.
         name:
           type: string
         teaching_language:

@@ -993,7 +993,7 @@ func (p *Postgres) DeleteTopic(ctx context.Context, topicID, organizationID stri
 func (p *Postgres) ListStudents(ctx context.Context, user models.User) ([]models.StudentListItem, error) {
 	rows, err := p.pool.Query(ctx, `
 		SELECT s.id::text, s.full_name, s.birth_date::text,
-		       COALESCE(e.subject_id::text, ''), COALESCE(subject.name, ''),
+		       COALESCE(e.subject_id::text, ''), COALESCE(e.id::text, ''), COALESCE(subject.name, ''),
 		       COALESCE(e.teaching_language::text, ''),
 		       CASE
 		         WHEN EXISTS (
@@ -1051,7 +1051,7 @@ func (p *Postgres) ListStudents(ctx context.Context, user models.User) ([]models
 		    )
 		    OR ($2 = 'student' AND s.user_id = $3)
 		  )
-		ORDER BY s.full_name, s.id, subject.name
+		ORDER BY s.full_name, s.id, subject.name, e.started_at, e.id
 	`, user.OrganizationID, user.Role, user.ID)
 	if err != nil {
 		return nil, fmt.Errorf("query authorized student list: %w", err)
@@ -1063,13 +1063,14 @@ func (p *Postgres) ListStudents(ctx context.Context, user models.User) ([]models
 	subjectsSeen := make(map[string]map[string]struct{})
 	for rows.Next() {
 		var studentID, fullName, birthDate string
-		var subjectID, subjectName, teachingLanguage string
+		var subjectID, enrollmentID, subjectName, teachingLanguage string
 		var processingConsent, trainingConsent string
 		if err := rows.Scan(
 			&studentID,
 			&fullName,
 			&birthDate,
 			&subjectID,
+			&enrollmentID,
 			&subjectName,
 			&teachingLanguage,
 			&processingConsent,
@@ -1099,6 +1100,7 @@ func (p *Postgres) ListStudents(ctx context.Context, user models.User) ([]models
 				subjectsSeen[studentID][key] = struct{}{}
 				students[index].Subjects = append(students[index].Subjects, models.StudentSubject{
 					ID:               subjectID,
+					EnrollmentID:     enrollmentID,
 					Name:             subjectName,
 					TeachingLanguage: teachingLanguage,
 				})

@@ -103,6 +103,30 @@ func TestRetryLessonReplacesTranscript(t *testing.T) {
 	}
 }
 
+func TestListStudentsGivesEnrollmentForLessonUpload(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	example := newMLExample(ctx, t)
+	students, err := example.repository.ListStudents(ctx, example.teacher)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(students) != 1 || len(students[0].Subjects) != 1 {
+		t.Fatalf("unexpected students: %+v", students)
+	}
+	subject := students[0].Subjects[0]
+	lesson, err := example.repository.CreateLesson(ctx, models.NewLesson{
+		EnrollmentID: subject.EnrollmentID, LessonDate: time.Now(), Language: "en", UploadedBy: example.teacher.ID,
+		FileName: "lesson.mp4", ContentType: "video/mp4", SizeBytes: 1024, ObjectKey: "lessons/enrollment/original.mp4",
+	}, example.teacher)
+	if err != nil {
+		t.Fatalf("create a lesson for enrollment %q: %v", subject.EnrollmentID, err)
+	}
+	if lesson.StudentID != students[0].ID || lesson.SubjectID != subject.ID {
+		t.Fatalf("the lesson belongs to another enrollment: %+v", lesson)
+	}
+}
+
 func (e *mlExample) transcriptEvent(t *testing.T) processing.Event {
 	t.Helper()
 	for _, message := range e.messages {
