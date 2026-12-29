@@ -5,6 +5,8 @@ import { API_URL, login } from "@/api/client";
 import { renderAt, server, startServer } from "./helpers";
 import { analysis, createTopic, lesson, mistake } from "./reportData";
 
+vi.mock("wavesurfer.js", () => ({ default: { create: () => ({ destroy: () => {} }) } }));
+
 startServer();
 
 beforeEach(() => setReport());
@@ -16,6 +18,9 @@ afterEach(() => {
 function setReport(changes = {}, lessonChanges = {}) {
     server.use(
         http.get(`${API_URL}/lessons`, () => HttpResponse.json([{ ...lesson, ...lessonChanges }])),
+        http.get(`${API_URL}/lessons/4/audio`, () =>
+            HttpResponse.json({ url: "https://storage.test/recording" })
+        ),
         http.get(`${API_URL}/lessons/4/analysis`, () =>
             HttpResponse.json({ ...analysis, ...changes })
         )

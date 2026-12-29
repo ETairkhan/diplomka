@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
 import type { LessonAnalysis } from "@/api/lessons";
 import LessonNotes from "./LessonNotes";
+import Player from "./Player";
 import TopicList from "./TopicList";
 
 type Props = {
@@ -25,8 +26,8 @@ function ReportBody({ analysis, subjectId }: Props) {
     }
 
     return (
-        <>
-            <div className="@container">
+        <Player topics={analysis.topics}>
+            <div className="@container [&_:is(a,button)]:scroll-mt-36">
                 <div className="grid items-start gap-6 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)] @4xl:gap-8">
                     <TopicList topics={analysis.topics} onSaved={showNotice} />
                     <LessonNotes analysis={analysis} subjectId={subjectId} onSaved={showNotice} />
@@ -45,7 +46,7 @@ function ReportBody({ analysis, subjectId }: Props) {
                     </p>
                 )}
             </div>
-        </>
+        </Player>
     );
 }
 

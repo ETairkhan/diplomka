@@ -37,7 +37,7 @@ function LessonNotes({ analysis, subjectId, onSaved }: Props) {
                             <li key={start_ms + title}>
                                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-foreground">
                                     {title}
-                                    <TimeCode ms={start_ms} />
+                                    <TimeCode ms={start_ms} text={title} />
                                 </p>
                                 <p className="mt-1">{comment}</p>
                                 <TopicDialog

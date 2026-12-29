@@ -66,6 +66,23 @@ const analysisResponse = z.object({
 export type LessonAnalysis = z.infer<typeof analysisResponse>;
 export type AssessedTopic = LessonAnalysis["topics"][number];
 
+const transcriptResponse = z.object({
+    duration_ms: z.number(),
+    speakers: z.array(
+        z.object({ label: z.string(), role: z.enum(["teacher", "student", "unknown"]) })
+    ),
+    segments: z.array(
+        z.object({
+            speaker: z.string(),
+            start_ms: z.number(),
+            text: z.string(),
+            words: z.array(z.object({ start_ms: z.number(), end_ms: z.number() })),
+        })
+    ),
+});
+
+export type Transcript = z.infer<typeof transcriptResponse>;
+
 const uploadResponse = z.object({
     lesson: z.object({ id: z.string() }),
     upload_url: z.url({ protocol: /^https?$/ }),
@@ -87,6 +104,15 @@ export async function getLessons(): Promise<Lesson[]> {
 
 export async function getLessonAnalysis(id: string): Promise<LessonAnalysis> {
     return analysisResponse.parse(await request<unknown>(`/lessons/${id}/analysis`));
+}
+
+export async function getTranscript(id: string): Promise<Transcript> {
+    return transcriptResponse.parse(await request<unknown>(`/lessons/${id}/transcript`));
+}
+
+export async function getRecordingUrl(id: string): Promise<string> {
+    const answer = await request<unknown>(`/lessons/${id}/audio`);
+    return z.object({ url: z.url() }).parse(answer).url;
 }
 
 export async function assessTopic(

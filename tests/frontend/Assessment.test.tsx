@@ -5,6 +5,8 @@ import { API_URL, login } from "@/api/client";
 import { renderAt, server, startServer } from "./helpers";
 import { analysis, createTopic, lesson } from "./reportData";
 
+vi.mock("wavesurfer.js", () => ({ default: { create: () => ({ destroy: () => {} }) } }));
+
 startServer();
 
 const saved = vi.fn();
@@ -26,6 +28,9 @@ afterEach(() => {
 function setTopics(topics: ReturnType<typeof createTopic>[]) {
     server.use(
         http.get(`${API_URL}/lessons`, () => HttpResponse.json([lesson])),
+        http.get(`${API_URL}/lessons/4/audio`, () =>
+            HttpResponse.json({ url: "https://storage.test/recording" })
+        ),
         http.get(`${API_URL}/lessons/4/analysis`, () => HttpResponse.json({ ...analysis, topics })),
         http.patch<{ id: string }, { status: string }>(
             `${API_URL}/lessons/4/topics/:id`,
