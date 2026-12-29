@@ -20,7 +20,7 @@ Status:
 - Topics from materials (`ml/topics.py`) and stage 4, the analysis (`ml/analysis.py`): done. Checked on 27.12.2026 with
   `gemini-4-hydrogen` on three role-played dialogues: every answer had valid JSON on the first attempt, and all 6 mistakes
   of the CAP dialogue were found. It is a small check with a short material, not the agreement with teachers (NFR-5.5).
-- Stages 1 and 5 and the queue worker: not connected yet.
+- Queue worker (`ml/worker.py`): done, see below. Stages 1 (noise reduction) and 5 (reports): not connected yet.
 
 ## Setup
 
@@ -157,4 +157,35 @@ Code rejects an answer and asks again when a topic is missing, a line does not e
 or a status has no evidence. So a report can not contain words the student did not say. The code can not check whether the
 status itself is fair: that needs the teacher's ratings (NFR-5.5).
 
-`process_lesson` includes the current materials for the lesson's subject. Each entry provides the MinIO object key and original file name so analysis can load the study material.
+`process_lesson` includes the current materials for the lesson's subject. Each entry provides the MinIO object key and
+original file name. The worker reads them from the materials bucket before the analysis. A file that can not be used (a
+scan, a deleted file) is left out and the analysis goes on with the others.
+
+## Queue worker
+
+```bash
+cd src/ml_service
+python -m ml.worker          # needs RABBITMQ_URL, MINIO_*, LLM_*, HF_TOKEN, see .env.example
+```
+
+It takes tasks from `ml.tasks` and sends events to `ml.events` ([contracts](../../docs/contracts/README.md)).
+
+| Task | Stages | Results |
+| :-- | :-- | :-- |
+| `extract_topics` | `material_extraction`, `topic_generation` | `topics` |
+| `process_lesson` | `audio_preparation`, `transcription`, `diarization`, `analysis` | `transcript`, then `analysis` |
+| `write_reports` | `report_generation` | not ready: the status is `failed` |
+
+- A stage has 3 attempts: `processing`, `retrying` (with the number of the next attempt), `completed` or `failed`.
+  Errors that a repeat can not fix, for example a scan or no confirmed topics, fail at once.
+- Checkpoints are in the audio bucket: `checkpoints/<lesson_id>/<stage>.json`. They hold the transcript, so they must be
+  deleted together with the recording (FR-4.7) and when a consent is withdrawn (FR-2.4).
+- A task is acknowledged after all its events are saved by RabbitMQ. When it comes twice, the events have the same
+  `message_id`, so the API must ignore an event it already has.
+- The transcript is sent before the analysis: a failed analysis does not lose it.
+
+Not done yet:
+
+- `denoise: true` is ignored, there is no `denoise_vad` status;
+- the API does not send `write_reports` yet;
+- vectors for topics and materials are not calculated.
