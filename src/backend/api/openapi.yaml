@@ -1235,6 +1235,7 @@ paths:
     get:
       operationId: getLessonAnalysis
       summary: Get a lesson analysis and calculated indices
+      description: The texts have the real names of the teacher and the student instead of the labels used for the model.
       security:
         - bearerAuth: []
       parameters:
@@ -2104,10 +2105,22 @@ components:
           type: string
         outside_material:
           type: array
-          items: {}
+          description: Subject matter discussed in the lesson that is not in the materials.
+          items:
+            type: object
+            properties:
+              start_ms:
+                type: integer
+              end_ms:
+                type: integer
+              title:
+                type: string
+              comment:
+                type: string
         recommendations:
           type: array
-          items: {}
+          items:
+            type: string
         topics:
           type: array
           items:
@@ -2141,10 +2154,42 @@ components:
           minimum: 0
         fragments:
           type: array
-          items: {}
+          description: Parts of the lesson where the topic was discussed.
+          items:
+            type: object
+            properties:
+              start_ms:
+                type: integer
+              end_ms:
+                type: integer
         evidence:
           type: array
-          items: {}
+          description: What the status is based on, in the order of the lesson.
+          items:
+            type: object
+            properties:
+              segment:
+                type: integer
+                description: Index of the phrase in the segments of the transcript.
+              start_ms:
+                type: integer
+              end_ms:
+                type: integer
+              kind:
+                type: string
+                enum: [correct, mistake, repeat_request, no_answer]
+              quote:
+                type: string
+              comment:
+                type: string
+              material:
+                type: [object, "null"]
+                description: Place in the study material; null when there is none.
+                properties:
+                  file:
+                    type: string
+                  place:
+                    type: string
         index:
           type: [number, "null"]
           minimum: 0

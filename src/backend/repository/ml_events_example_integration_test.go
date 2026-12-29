@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -82,7 +83,7 @@ func newMLExample(ctx context.Context, t *testing.T) *mlExample {
 	})
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (organization_id, email, password_hash, full_name, report_language)
-		VALUES ($1, $2, 'hash', 'Teacher', 'en') RETURNING id::text
+		VALUES ($1, $2, 'hash', 'Aliya Nurlanova', 'en') RETURNING id::text
 	`, organizationID, "ml-example-"+organizationID+"@example.test").Scan(&teacherID); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +91,7 @@ func newMLExample(ctx context.Context, t *testing.T) *mlExample {
 	if _, err := pool.Exec(ctx, `
 		WITH student AS (
 			INSERT INTO students (organization_id, full_name, birth_date)
-			VALUES ($1, 'Student', DATE '2012-01-01') RETURNING id
+			VALUES ($1, 'Timur Sadykov', DATE '2012-01-01') RETURNING id
 		), consent AS (
 			INSERT INTO consents (student_id, type, text_version) SELECT id, 'processing', 'test' FROM student
 		), subject AS (
@@ -194,6 +195,30 @@ func TestMLExampleIsSavedOnce(t *testing.T) {
 		if topic.ModelStatus != "learned" || changed != (topic.ConfirmedAt != nil) || changed != (topic.Status == "not_learned") {
 			t.Fatalf("unexpected topic after the change: %+v", topic)
 		}
+	}
+
+	response, err := json.Marshal(analysis)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := string(response); strings.Contains(text, "Student 1") || strings.Contains(text, "Teacher") ||
+		!strings.Contains(text, "Timur Sadykov") || !strings.Contains(text, "Aliya Nurlanova") {
+		t.Fatalf("labels are not replaced by names: %s", text)
+	}
+	if saved := example.value(ctx, t, `
+		SELECT summary || ' ' || model_version || ' ' || prompt_version FROM lesson_analyses WHERE lesson_id = $1
+	`, exampleLessonID); strings.Contains(saved, "Timur") || !strings.HasSuffix(saved, "gemini-4-hydrogen analysis-v2") {
+		t.Fatalf("saved analysis = %q", saved)
+	}
+
+	stranger := example.teacher
+	stranger.ID = "00000000-0000-4000-8000-000000000001"
+	if _, err := example.repository.GetLessonAnalysis(ctx, exampleLessonID, stranger); !errors.Is(err, models.ErrNotFound) {
+		t.Fatalf("another teacher reads the analysis: %v", err)
+	}
+	if _, err := example.repository.UpdateLessonTopicAssessment(
+		ctx, exampleLessonID, exampleTopicID, "learned", stranger); !errors.Is(err, models.ErrNotFound) {
+		t.Fatalf("another teacher changes the status: %v", err)
 	}
 }
 
