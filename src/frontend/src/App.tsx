@@ -14,6 +14,7 @@ import ConsentSettings from "@/pages/consent/ConsentSettings";
 import Lessons from "@/pages/lessons/Lessons";
 import Team from "@/pages/org-admin/Team";
 import Stub from "@/pages/Stub";
+import StudentCard from "@/pages/student-card/StudentCard";
 import Students from "@/pages/students/Students";
 import Subjects from "@/pages/subjects/Subjects";
 import Topics from "@/pages/topics/Topics";
@@ -57,9 +58,18 @@ function App() {
                     "teacher",
                     <>
                         <Route path="students" element={<Students />} />
+                        <Route path="students/:studentId" element={<StudentCard />} />
                         <Route path="subjects/:subjectId?" element={<Subjects />} />
                         <Route path="subjects/:subjectId/topics" element={<Topics />} />
                         <Route path="lessons" element={<Lessons />} />
+                        <Route
+                            path="lessons/:lessonId"
+                            element={<Stub title="studentCard.report" />}
+                        />
+                        <Route
+                            path="lessons/:lessonId/transcript"
+                            element={<Stub title="studentCard.transcript" />}
+                        />
                         <Route path="upload" element={<Upload />} />
                     </>
                 )}

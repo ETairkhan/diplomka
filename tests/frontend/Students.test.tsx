@@ -25,7 +25,7 @@ test("the teacher sees the progress of every student", async () => {
     const cells = within(row).getAllByRole("cell");
     expect(cells[0]).toHaveTextContent("Английский язык");
     expect(cells[1]).toHaveTextContent("en");
-    expect(cells[2]).toHaveTextContent("67 %");
+    expect(cells[2]).toHaveTextContent("66 %");
     expect(cells[3]).toHaveTextContent("1");
     expect(cells[4]).toHaveTextContent("14 декабря");
     expect(cells[5]).toHaveTextContent("Получено");

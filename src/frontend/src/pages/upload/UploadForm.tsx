@@ -29,12 +29,18 @@ function errorText(error: Error) {
     return error instanceof ApiError ? (reasons[error.status] ?? "errors.server") : "upload.failed";
 }
 
+function onlyEnrollment(student?: Student) {
+    const { subjects = [] } = student ?? {};
+    return (subjects.length === 1 && subjects[0].enrollment_id) || "";
+}
+
 type Props = {
     students: Student[];
+    requested?: Student;
     upload: ReturnType<typeof useUploadLesson>;
 };
 
-function UploadForm({ students, upload }: Props) {
+function UploadForm({ students, requested, upload }: Props) {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const { mutate, isPending, error, progress, cancel, reset } = upload;
@@ -51,8 +57,8 @@ function UploadForm({ students, upload }: Props) {
     } = useForm<NewLesson>({
         resolver: zodResolver(newLessonSchema),
         defaultValues: {
-            student_id: "",
-            enrollment_id: "",
+            student_id: requested?.id ?? "",
+            enrollment_id: onlyEnrollment(requested),
             lesson_date: today(),
             language: "mixed",
             denoise_enabled: true,
@@ -68,8 +74,7 @@ function UploadForm({ students, upload }: Props) {
     const fileError = errors.file?.message ?? errors.duration?.message ?? "";
 
     function fillSubject(id: string) {
-        const subjects = students.find((s) => s.id === id)?.subjects ?? [];
-        const enrollment = (subjects.length === 1 && subjects[0].enrollment_id) || "";
+        const enrollment = onlyEnrollment(students.find((s) => s.id === id));
         setValue("enrollment_id", enrollment, { shouldValidate: isSubmitted });
         reset();
     }

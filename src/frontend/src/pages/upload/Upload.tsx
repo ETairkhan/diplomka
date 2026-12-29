@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Users } from "lucide-react";
@@ -12,12 +13,18 @@ import useUploadLesson from "./useUploadLesson";
 
 function Upload() {
     const { t } = useTranslation();
+    const [params] = useSearchParams();
     const students = useQuery({ queryKey: ["students"], queryFn: getStudents });
     const upload = useUploadLesson();
 
     if (!students.data) {
         return <LoadState failed={students.isError} onRetry={() => students.refetch()} />;
     }
+
+    const requested = students.data.find(
+        ({ id, consent_status }) =>
+            id === params.get("student") && consent_status.processing === "given"
+    );
 
     return (
         <>
@@ -31,7 +38,7 @@ function Upload() {
                 <EmptyState icon={Users} title="students.empty" text="students.emptyForTeacher" />
             ) : (
                 <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_368px]">
-                    <UploadForm students={students.data} upload={upload} />
+                    <UploadForm students={students.data} requested={requested} upload={upload} />
                     <NextSteps isUploading={upload.isPending} />
                 </div>
             )}

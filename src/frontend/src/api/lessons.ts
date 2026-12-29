@@ -29,6 +29,20 @@ const lessonsResponse = z.array(
 
 export type Lesson = z.infer<typeof lessonsResponse>[number];
 
+const analysisResponse = z.object({
+    topics: z.array(
+        z.object({
+            topic_id: z.string(),
+            title: z.string(),
+            // Empty when the topic was not assessed at the lesson.
+            index: z.number().nullable(),
+            evidence: z.array(z.object({ material: z.object({ file: z.string() }).nullish() })),
+        })
+    ),
+});
+
+export type LessonAnalysis = z.infer<typeof analysisResponse>;
+
 const uploadResponse = z.object({
     lesson: z.object({ id: z.string() }),
     upload_url: z.url({ protocol: /^https?$/ }),
@@ -46,6 +60,10 @@ export interface NewLessonInput {
 
 export async function getLessons(): Promise<Lesson[]> {
     return lessonsResponse.parse(await request<unknown>("/lessons"));
+}
+
+export async function getLessonAnalysis(id: string): Promise<LessonAnalysis> {
+    return analysisResponse.parse(await request<unknown>(`/lessons/${id}/analysis`));
 }
 
 export async function retryLesson(id: string): Promise<void> {
