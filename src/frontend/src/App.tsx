@@ -13,6 +13,7 @@ import Consent from "@/pages/consent/Consent";
 import ConsentSettings from "@/pages/consent/ConsentSettings";
 import Lessons from "@/pages/lessons/Lessons";
 import Team from "@/pages/org-admin/Team";
+import Report from "@/pages/report/Report";
 import Stub from "@/pages/Stub";
 import StudentCard from "@/pages/student-card/StudentCard";
 import Students from "@/pages/students/Students";
@@ -62,10 +63,7 @@ function App() {
                         <Route path="subjects/:subjectId?" element={<Subjects />} />
                         <Route path="subjects/:subjectId/topics" element={<Topics />} />
                         <Route path="lessons" element={<Lessons />} />
-                        <Route
-                            path="lessons/:lessonId"
-                            element={<Stub title="studentCard.report" />}
-                        />
+                        <Route path="lessons/:lessonId" element={<Report />} />
                         <Route
                             path="lessons/:lessonId/transcript"
                             element={<Stub title="studentCard.transcript" />}

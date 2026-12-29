@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { Lesson } from "@/api/lessons";
 import type { Student } from "@/api/students";
@@ -47,10 +48,22 @@ function LessonRow({ lesson, student, focusList }: Props) {
             />
             <p className="hidden @2xl:block">{date}</p>
             <p className="hidden @2xl:block">{language}</p>
-            <div className={status === "completed" ? "" : "@2xl:hidden"}>
+            <div
+                className={
+                    status === "completed" ? "@2xl:col-start-4 @2xl:row-start-1" : "@2xl:hidden"
+                }
+            >
                 <LessonBadge lesson={lesson} />
             </div>
-            {status !== "completed" && (
+            {status === "completed" ? (
+                <Link
+                    to={"/teacher/lessons/" + lesson.id}
+                    aria-label={t("lessons.reportNamed", { name, date })}
+                    className="col-span-2 -my-2 flex h-10 items-center justify-self-start text-[13px] font-medium text-primary hover:underline @2xl:col-span-1 @2xl:col-start-4 @2xl:row-start-1 @2xl:justify-self-end"
+                >
+                    {t("lessons.report")}
+                </Link>
+            ) : (
                 <div className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs @2xl:col-span-1">
                     <div className="flex min-w-0 flex-1 items-center gap-3 @2xl:flex-col @2xl:items-start @2xl:gap-2">
                         <div className={failed ? "hidden @2xl:block" : ""}>

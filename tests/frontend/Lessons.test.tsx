@@ -195,6 +195,15 @@ function queueAgain() {
 
 const retryName = "Перезапустить: Даурен Ахметов, 15 декабря";
 
+test("only a processed lesson has a report", async () => {
+    await openPage();
+    await screen.findByRole("heading", { name: "Уроки" });
+    expect(screen.getAllByRole("link", { name: /^Открыть отчёт/ })).toHaveLength(1);
+    expect(
+        screen.getByRole("link", { name: "Открыть отчёт, Тимур Садыков, 14 декабря" })
+    ).toHaveAttribute("href", "/teacher/lessons/4");
+});
+
 test("only a failed lesson can be restarted", async () => {
     const sent = restart(async () => {
         queueAgain();
