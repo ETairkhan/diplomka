@@ -9,7 +9,15 @@ function readDuration(file: File): Promise<number | undefined> {
             resolve(Number.isFinite(video.duration) ? video.duration : undefined);
         }
 
-        video.onloadedmetadata = finish;
+        video.onloadedmetadata = () => {
+            if (video.duration !== Infinity) {
+                finish();
+                return;
+            }
+            // A recording made in a browser keeps no duration until it is rewound to the end.
+            video.onseeked = finish;
+            video.currentTime = Number.MAX_SAFE_INTEGER;
+        };
         video.onerror = finish;
         video.preload = "metadata";
         video.src = url;

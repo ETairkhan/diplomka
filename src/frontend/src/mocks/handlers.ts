@@ -4,9 +4,10 @@ import type { AcceptInviteInput, AuthSession, RegisterOrganizationInput, User } 
 import { consentHandlers } from "./consents";
 import { lessonHandlers } from "./lessons";
 import { materialHandlers } from "./materials";
-import { ownStudents, studentHandlers } from "./students";
+import { ownStudents, studentHandlers, students } from "./students";
 import { subjectHandlers } from "./subjects";
 import { teamHandlers } from "./team";
+import type { Invitation } from "./team";
 import { topicHandlers } from "./topics";
 
 const PASSWORD = "12345678";
@@ -21,12 +22,11 @@ const users = [
     createUser("5", "system@test.kz", "Ержан Омаров", "system_admin"),
 ];
 
-const invite = {
+const demoInvitation: Invitation = {
     email: "new.parent@test.kz",
+    full_name: "Динара Тулегенова",
     role: "parent",
-    org_name: "Bilim",
-    inviter_name: "Алия Нурланова",
-    student_name: "Самал Тулегенова",
+    student: students[5],
 };
 
 const failedLogins = new Map<string, number>();
@@ -47,6 +47,18 @@ function startSession(user: User, status = 200) {
 
 function errorResponse(status: number, code: string) {
     return HttpResponse.json({ error: { code, message: code, request_id: "mock" } }, { status });
+}
+
+function findInvitation(token: string): Invitation | null {
+    if (token === "demo") {
+        return demoInvitation;
+    }
+    try {
+        const invitation = JSON.parse(token) as Invitation;
+        return invitation.email ? invitation : null;
+    } catch {
+        return null;
+    }
 }
 
 export const handlers = [
@@ -88,30 +100,46 @@ export const handlers = [
         return startSession(user, 201);
     }),
 
-    http.get(`${API_URL}/invites/:token`, ({ params }) => {
-        if (params.token !== "demo") {
+    http.get<{ token: string }>(`${API_URL}/invites/:token`, ({ params }) => {
+        const invitation = findInvitation(params.token);
+        if (!invitation) {
             return errorResponse(410, "invitation_unavailable");
         }
-        return HttpResponse.json(invite);
+        const { email, role, student } = invitation;
+        return HttpResponse.json({
+            email,
+            role,
+            org_name: "Bilim",
+            inviter_name: "Данияр Абенов",
+            student_name: student?.full_name,
+        });
     }),
 
-    http.post(`${API_URL}/invites/:token/accept`, async ({ params, request }) => {
-        if (params.token !== "demo") {
-            return errorResponse(410, "invitation_unavailable");
-        }
+    http.post<{ token: string }, AcceptInviteInput>(
+        `${API_URL}/invites/:token/accept`,
+        async ({ params, request }) => {
+            const invitation = findInvitation(params.token);
+            if (!invitation) {
+                return errorResponse(410, "invitation_unavailable");
+            }
 
-        const input = (await request.json()) as AcceptInviteInput;
-        let user = users.find((u) => u.email === invite.email);
-        if (!user) {
-            const id = String(users.length + 1);
-            user = createUser(id, invite.email, "Динара Тулегенова", "parent");
-            users.push(user);
-            ownStudents.set(id, ["6"]);
+            const { email, full_name, role, student } = invitation;
+            const input = await request.json();
+            let user = users.find((u) => u.email === email);
+            if (!user) {
+                const id = String(users.length + 1);
+                user = createUser(id, email, full_name, role);
+                users.push(user);
+                ownStudents.set(id, student ? [student.id] : []);
+            }
+            if (student && !students.some(({ id }) => id === student.id)) {
+                students.push(student);
+            }
+            user.report_language = input.report_language;
+            passwords.set(user.email, input.password);
+            return startSession(user, 201);
         }
-        user.report_language = input.report_language;
-        passwords.set(user.email, input.password);
-        return startSession(user, 201);
-    }),
+    ),
 
     // The real refresh token is an HttpOnly cookie. The mock only remembers who signed in.
     http.post(`${API_URL}/auth/refresh`, () => {

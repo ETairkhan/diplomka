@@ -304,36 +304,6 @@ test("the end of one upload does not let the tab close during another", async ()
     server.events.removeAllListeners();
 });
 
-test("a subject without an enrollment is not sent under its name", async () => {
-    server.use(
-        http.get(`${API_URL}/students`, () =>
-            HttpResponse.json([
-                {
-                    id: "1",
-                    full_name: "Айгерим Садыкова",
-                    birth_date: "2012-05-14",
-                    subjects: [{ id: "1", name: "Английский язык", teaching_language: "en" }],
-                    consent_status: { processing: "given", training: "given" },
-                },
-            ])
-        )
-    );
-    await openPage();
-    const createLesson = vi.fn();
-    server.events.on("request:start", ({ request }) => {
-        if (request.method === "POST") {
-            createLesson();
-        }
-    });
-    await fillForm();
-    const subject = screen.getByRole("combobox", { name: "Предмет" });
-    fireEvent.change(subject, { target: { value: "Английский язык" } });
-    fireEvent.click(button("Загрузить и обработать"));
-    expect(await screen.findByText("Заполните это поле")).toBeInTheDocument();
-    server.events.removeAllListeners();
-    expect(createLesson).not.toHaveBeenCalled();
-});
-
 test("the form can be left without an upload", async () => {
     await openPage();
     await fillForm();

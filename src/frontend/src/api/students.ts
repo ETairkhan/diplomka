@@ -13,8 +13,7 @@ const studentsResponse = z.array(
                 id: z.string(),
                 name: z.string(),
                 teaching_language: z.enum(["en", "ru"]),
-                // A lesson is uploaded for an enrollment. The server does not send its id yet.
-                enrollment_id: z.string().optional(),
+                enrollment_id: z.string(),
             })
         ),
         consent_status: z.object({

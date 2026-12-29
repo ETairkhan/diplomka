@@ -8,7 +8,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import LoadState from "@/components/LoadState";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
-import { isAdult } from "@/lib/dates";
+import blockedReason from "@/pages/upload/blockedReason";
 import StudentProgress from "./StudentProgress";
 
 function StudentCard() {
@@ -25,7 +25,7 @@ function StudentCard() {
         return <Navigate to="/teacher/students" replace />;
     }
 
-    const { full_name, birth_date, subjects } = student;
+    const { full_name, subjects } = student;
     const consent = student.consent_status.processing;
     const languages = new Set(subjects.map(({ teaching_language }) => teaching_language));
 
@@ -59,13 +59,7 @@ function StudentCard() {
                         </Link>
                     </Button>
                 ) : (
-                    <p className="text-xs text-muted-foreground">
-                        {t(
-                            isAdult(birth_date)
-                                ? "upload.blockedByStudent"
-                                : "upload.blockedByParent"
-                        )}
-                    </p>
+                    <p className="text-xs text-muted-foreground">{t(blockedReason(student))}</p>
                 )}
             </PageHeader>
             {/* The key keeps the results of one student from showing in the card of another. */}

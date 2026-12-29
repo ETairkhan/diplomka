@@ -65,7 +65,11 @@ function Invite() {
         const invalid = invite.error instanceof ApiError && invite.error.status < 500;
         return (
             <CardLayout>
-                <p role="alert">{t(invalid ? "invite.invalid" : "errors.server")}</p>
+                <div role="alert">
+                    <h1 className="text-lg leading-snug font-semibold">
+                        {t(invalid ? "invite.invalid" : "errors.server")}
+                    </h1>
+                </div>
                 <Link to="/login" className="mt-4 inline-block text-primary hover:underline">
                     {t("login.submit")}
                 </Link>

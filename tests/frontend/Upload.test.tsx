@@ -79,7 +79,7 @@ test("a student without consent cannot be chosen, and the reason is shown", asyn
     expect(blocked).toHaveTextContent("Нет согласия");
 });
 
-test("an adult student gives the consent without a parent", async () => {
+test("the reason depends on who gives the consent and whether it was revoked", async () => {
     server.use(
         http.get(`${API_URL}/students`, () =>
             HttpResponse.json([
@@ -87,7 +87,14 @@ test("an adult student gives the consent without a parent", async () => {
                     id: "7",
                     full_name: "Ержан Омаров",
                     birth_date: "2001-03-04",
-                    subjects: [{ id: "1", name: "Английский язык", teaching_language: "en" }],
+                    subjects: [],
+                    consent_status: { processing: "missing", training: "missing" },
+                },
+                {
+                    id: "8",
+                    full_name: "Асель Омарова",
+                    birth_date: "2012-03-04",
+                    subjects: [],
                     consent_status: { processing: "revoked", training: "missing" },
                 },
             ])
@@ -97,6 +104,9 @@ test("an adult student gives the consent without a parent", async () => {
     expect(screen.getByRole("option", { name: /Ержан Омаров/ })).toHaveTextContent(
         "Нельзя загрузить: ученик ещё не дал согласие"
     );
+    const revoked = screen.getByRole("option", { name: /Асель Омарова/ });
+    expect(revoked).toHaveTextContent("Нельзя загрузить: согласие отозвали");
+    expect(revoked).toHaveTextContent("Отозвано");
 });
 
 test("the only subject of a student is filled in", async () => {
@@ -150,7 +160,9 @@ test("a recording can be dropped, even if its duration is unknown", async () => 
         dataTransfer: { files: [createFile("urok.OGG", 5 * 1024 * 1024)] },
     });
     expect(await screen.findByText("urok.OGG")).toBeInTheDocument();
-    expect(screen.getByText(/^Аудио ·/).textContent?.replace(/\s/g, " ")).toBe("Аудио · 5 МБ");
+    expect(screen.getByText(/^Аудио ·/).textContent?.replace(/\s/g, " ")).toBe(
+        "Аудио · 5 МБ · длительность неизвестна"
+    );
 });
 
 test.each([

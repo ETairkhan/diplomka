@@ -45,7 +45,7 @@ function AuthPromo() {
             <p className="mt-6 max-w-[290px] text-center text-[22px] leading-[30px] font-bold">
                 {t("promo.title")}
             </p>
-            <p className="mt-2 text-center text-sm text-muted-foreground">{t("promo.text")}</p>
+            <p className="mt-2 text-center text-sm text-slate-600">{t("promo.text")}</p>
         </aside>
     );
 }
