@@ -1,9 +1,9 @@
 import { Fragment } from "react";
 import { NavLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { homeFor } from "@/lib/roles";
 import type { Role } from "@/lib/roles";
 import { menus } from "./menus";
+import useMenuLink from "./useMenuLink";
 
 type Props = {
     role: Role;
@@ -11,7 +11,7 @@ type Props = {
 
 function NavList({ role }: Props) {
     const { t } = useTranslation();
-    const base = homeFor(role);
+    const linkTo = useMenuLink(role);
     const items = menus[role];
 
     return (
@@ -24,7 +24,7 @@ function NavList({ role }: Props) {
                         </p>
                     )}
                     <NavLink
-                        to={base + "/" + item.path}
+                        to={linkTo(item.path)}
                         className={({ isActive }) =>
                             "flex items-center gap-3 rounded-lg px-3 py-2 text-sm " +
                             (isActive

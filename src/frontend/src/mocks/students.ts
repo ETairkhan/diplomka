@@ -16,7 +16,12 @@ const english = {
     teaching_language: "en" as const,
     teacher_name: "Алия Нурланова",
 };
-const math = { id: "2", name: "Математика", teaching_language: "ru" as const };
+const math = {
+    id: "2",
+    name: "Математика",
+    teaching_language: "ru" as const,
+    teacher_name: "Ерлан Касымов",
+};
 
 export const students: StoredStudent[] = [
     {
@@ -78,9 +83,18 @@ export const ownStudents = new Map<string, string[]>([
     ["4", ["1", "3"]],
 ]);
 
+export const parents = new Set(["4"]);
+
+function userIdOf(request: Request) {
+    return request.headers.get("Authorization")?.replace("Bearer mock-", "") ?? "";
+}
+
 export function ownStudentsOf(request: Request) {
-    const userId = request.headers.get("Authorization")?.replace("Bearer mock-", "") ?? "";
-    return ownStudents.get(userId);
+    return ownStudents.get(userIdOf(request));
+}
+
+export function isParent(request: Request) {
+    return parents.has(userIdOf(request));
 }
 
 export const studentHandlers = [

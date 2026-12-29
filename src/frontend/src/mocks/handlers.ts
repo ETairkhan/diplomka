@@ -11,7 +11,7 @@ import { consentHandlers } from "./consents";
 import { lessonHandlers } from "./lessons";
 import { materialHandlers } from "./materials";
 import { organization, organizationHandlers } from "./organization";
-import { ownStudents, studentHandlers, students } from "./students";
+import { ownStudents, parents, studentHandlers, students } from "./students";
 import { subjectHandlers } from "./subjects";
 import { teamHandlers } from "./team";
 import type { Invitation } from "./team";
@@ -145,6 +145,9 @@ export const handlers = [
                 user = createUser(id, email, full_name, role);
                 users.push(user);
                 ownStudents.set(id, student ? [student.id] : []);
+                if (role === "parent") {
+                    parents.add(id);
+                }
             }
             if (student && !students.some(({ id }) => id === student.id)) {
                 students.push(student);

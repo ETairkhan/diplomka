@@ -4,8 +4,9 @@ import type { AssessedTopic, Lesson, NewLessonInput } from "@/api/lessons";
 import { analysisOf, assessTopic } from "./analyses";
 import { consentStatus } from "./consents";
 import { createRecording, transcriptOf } from "./recordings";
+import { parentReportOf } from "./parentReports";
 import { reportOf } from "./reports";
-import { ownStudentsOf } from "./students";
+import { isParent, ownStudentsOf } from "./students";
 import { notFound } from "./subjects";
 
 const STORAGE_URL = "http://localhost:9000/recordings";
@@ -109,7 +110,7 @@ export const lessonHandlers = [
                 status === "completed" &&
                 ownStudentsOf(request)?.includes(student_id)
         )
-            ? HttpResponse.json(reportOf(params.id))
+            ? HttpResponse.json(isParent(request) ? parentReportOf(params.id) : reportOf(params.id))
             : notFound()
     ),
 

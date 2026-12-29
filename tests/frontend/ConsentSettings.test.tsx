@@ -34,7 +34,9 @@ test("an invited parent gives both consents and sees them in the settings", asyn
     fireEvent.click(screen.getByLabelText(training));
     fireEvent.click(screen.getByRole("button", { name: "Дать согласие" }));
 
-    expect(await screen.findByRole("heading", { name: "Главная" })).toBeInTheDocument();
+    expect(
+        await screen.findByRole("heading", { name: "Самал · Английский язык" })
+    ).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("link", { name: /Настройки/ })[0]);
     const child = await screen.findByRole("group", { name: "Самал Тулегенова" });
     expect(await within(child).findByText("Согласие дано")).toBeInTheDocument();
