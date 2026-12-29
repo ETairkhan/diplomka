@@ -66,6 +66,23 @@ const analysisResponse = z.object({
 export type LessonAnalysis = z.infer<typeof analysisResponse>;
 export type AssessedTopic = LessonAnalysis["topics"][number];
 
+// The version of the report for the student: plain words and no remarks for the teacher.
+const reportResponse = z.object({
+    title: z.string(),
+    summary: z.string(),
+    duration_ms: z.number(),
+    topics: z.array(
+        z.object({
+            topic_id: z.string(),
+            title: z.string(),
+            index: z.number().nullable(),
+            advice: z.string(),
+        })
+    ),
+});
+
+export type LessonReport = z.infer<typeof reportResponse>;
+
 const transcriptResponse = z.object({
     duration_ms: z.number(),
     speakers: z.array(
@@ -104,6 +121,10 @@ export async function getLessons(): Promise<Lesson[]> {
 
 export async function getLessonAnalysis(id: string): Promise<LessonAnalysis> {
     return analysisResponse.parse(await request<unknown>(`/lessons/${id}/analysis`));
+}
+
+export async function getLessonReport(id: string): Promise<LessonReport> {
+    return reportResponse.parse(await request<unknown>(`/lessons/${id}/report`));
 }
 
 export async function getTranscript(id: string): Promise<Transcript> {

@@ -16,6 +16,7 @@ import Team from "@/pages/org-admin/Team";
 import Report from "@/pages/report/Report";
 import Settings from "@/pages/settings/Settings";
 import Stub from "@/pages/Stub";
+import MyLessons from "@/pages/student/MyLessons";
 import StudentCard from "@/pages/student-card/StudentCard";
 import Students from "@/pages/students/Students";
 import Subjects from "@/pages/subjects/Subjects";
@@ -74,7 +75,17 @@ function App() {
                         <Route path="settings" element={<Settings />} />
                     </>
                 )}
-                {cabinet("student", <Route path="settings" element={<Settings />} />)}
+                {cabinet(
+                    "student",
+                    <>
+                        <Route path="lessons" element={<MyLessons />} />
+                        <Route
+                            path="lessons/:lessonId"
+                            element={<Stub title="studentCard.report" />}
+                        />
+                        <Route path="settings" element={<Settings />} />
+                    </>
+                )}
                 {cabinet("parent", <Route path="settings" element={<ConsentSettings />} />)}
                 <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>

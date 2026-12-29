@@ -14,6 +14,7 @@ const studentsResponse = z.array(
                 name: z.string(),
                 teaching_language: z.enum(["en", "ru"]),
                 enrollment_id: z.string(),
+                teacher_name: z.string().nullish(),
             })
         ),
         consent_status: z.object({
