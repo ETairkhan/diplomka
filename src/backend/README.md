@@ -114,7 +114,7 @@ the database commit. A result that can not be saved marks the lesson or material
 `failed`; a failed lesson can be restarted. Both event contract versions 1.1 and 1.2 are accepted.
 `GET /api/lessons/{lesson_id}/transcript` returns transcript segments,
 `GET /api/lessons/{lesson_id}/analysis` returns the topic assessments and
-lesson index, and `PATCH /api/lessons/{lesson_id}/topics/{topic_id}` confirms or
+lesson index with the real names instead of `Teacher` and `Student 1`, and `PATCH /api/lessons/{lesson_id}/topics/{topic_id}` confirms or
 changes a topic assessment and recalculates the index; `model_status` keeps the model's answer. Assessment scores are 100/50/0 for
 learned/partly learned/not learned; not assessed topics are excluded. Index
 colours are red below 50, yellow from 50 through 79, and green from 80.

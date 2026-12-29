@@ -114,16 +114,20 @@ func (p *Postgres) GetLessonAnalysis(ctx context.Context, lessonID string, teach
 	var outsideMaterial, recommendations []byte
 	var index pgtype.Float8
 	var colour pgtype.Text
+	var teacherName, studentName string
 	err := p.pool.QueryRow(ctx, `
 		SELECT analysis.lesson_id::text, analysis.summary, analysis.outside_material,
-		       analysis.recommendations, analysis.lesson_index, analysis.colour
+		       analysis.recommendations, analysis.lesson_index, analysis.colour,
+		       teacher_user.full_name, student.full_name
 		FROM lesson_analyses AS analysis
 		JOIN lessons AS lesson ON lesson.id = analysis.lesson_id
 		JOIN enrollments AS enrollment ON enrollment.id = lesson.enrollment_id
+		JOIN users AS teacher_user ON teacher_user.id = enrollment.teacher_id
 		JOIN students AS student ON student.id = enrollment.student_id
 		WHERE lesson.id = $1 AND enrollment.teacher_id = $2 AND student.organization_id = $3
 	`, lessonID, teacher.ID, teacher.OrganizationID).Scan(
 		&analysis.LessonID, &analysis.Summary, &outsideMaterial, &recommendations, &index, &colour,
+		&teacherName, &studentName,
 	)
 	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
 		return models.LessonAnalysis{}, models.ErrNotFound
@@ -203,6 +207,9 @@ func (p *Postgres) GetLessonAnalysis(ctx context.Context, lessonID string, teach
 		return models.LessonAnalysis{}, fmt.Errorf("iterate lesson topic assessments: %w", err)
 	}
 	rows.Close()
+	if err := analysis.RestoreNames(teacherName, studentName); err != nil {
+		return models.LessonAnalysis{}, fmt.Errorf("restore names in lesson analysis: %w", err)
+	}
 	return analysis, nil
 }
 

@@ -364,8 +364,8 @@ func (s *LessonService) publishProcessingJob(ctx context.Context, data models.Le
 		Materials:       materials,
 		ConfirmedTopics: confirmedTopics,
 		Participants: []processing.Participant{
-			{Name: data.TeacherName, Label: "Teacher"},
-			{Name: data.StudentName, Label: "Student 1"},
+			{Name: data.TeacherName, Label: models.TeacherLabel},
+			{Name: data.StudentName, Label: models.StudentLabel},
 		},
 		Denoise: data.Lesson.DenoiseEnabled,
 	}
