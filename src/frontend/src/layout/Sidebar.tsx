@@ -6,6 +6,7 @@ import useLogout from "@/auth/useLogout";
 import Avatar from "@/components/Avatar";
 import Logo from "@/components/Logo";
 import type { Role } from "@/lib/roles";
+import useOrganization from "@/lib/useOrganization";
 import NavList from "./NavList";
 
 type Props = {
@@ -15,15 +16,21 @@ type Props = {
 function Sidebar({ role }: Props) {
     const { user } = useMe();
     const { failed, onLogout } = useLogout();
+    const { data: organization, isLoading } = useOrganization();
     const { t } = useTranslation();
     const name = user?.full_name ?? "";
 
     return (
         <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r bg-card px-3 py-4 md:flex">
             <Logo />
-            <p className="mt-6 rounded-lg border bg-background px-3 py-2 text-sm font-medium">
-                {t("cabinet." + role)}
-            </p>
+            <div className="mt-6 rounded-lg border bg-background px-3 py-1.5">
+                {(organization || isLoading) && (
+                    <p className="h-[18px] truncate text-[13px] leading-[18px] font-medium">
+                        {organization?.name}
+                    </p>
+                )}
+                <p className="text-xs text-muted-foreground">{t("cabinet." + role)}</p>
+            </div>
 
             {role === "teacher" && (
                 <Link

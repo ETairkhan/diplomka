@@ -8,12 +8,17 @@ import { renderAt, server, startServer } from "./helpers";
 startServer();
 
 const sent = vi.fn();
+const sentOrganization = vi.fn();
 
 beforeEach(() => {
     sent.mockClear();
+    sentOrganization.mockClear();
     server.use(
         http.patch(`${API_URL}/me`, async ({ request }) => {
             sent(await request.clone().json());
+        }),
+        http.patch(`${API_URL}/organization/settings`, async ({ request }) => {
+            sentOrganization(await request.clone().json());
         })
     );
 });
@@ -88,6 +93,118 @@ test("after a server error the typed name is kept and can be saved again", async
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
+test("an administrator saves the profile and the organization with one button", async () => {
+    const name = await openSettings("org", "admin@test.kz");
+    expect(screen.getByLabelText("Название")).toHaveValue("Bilim");
+    expect(screen.getByRole("radio", { name: "Учебный центр" })).toBeChecked();
+    expect(screen.getByLabelText("Пауза ученика перед ответом")).toHaveValue(5);
+
+    fireEvent.change(name, { target: { value: "Данияр Абенов" } });
+    fireEvent.change(screen.getByLabelText("Название"), { target: { value: " Школа Bilim " } });
+    fireEvent.click(screen.getByRole("radio", { name: "Языковая школа" }));
+    fireEvent.change(screen.getByLabelText("Пауза ученика перед ответом"), {
+        target: { value: "7.5" },
+    });
+    save();
+
+    await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent("Изменения сохранены")
+    );
+    expect(sent.mock.calls).toEqual([[{ full_name: "Данияр Абенов", report_language: "ru" }]]);
+    expect(sentOrganization.mock.calls).toEqual([
+        [{ name: "Школа Bilim", type: "language_school", student_pause_seconds: 7.5 }],
+    ]);
+    expect(screen.getByRole("complementary")).toHaveTextContent("Школа Bilim");
+});
+
+test.each([
+    ["Название", " ", "Заполните это поле"],
+    ["Название", "а".repeat(101), "Слишком длинное значение"],
+    ["Пауза ученика перед ответом", "", "Введите число от 1 до 60"],
+    ["Пауза ученика перед ответом", "0", "Введите число от 1 до 60"],
+    ["Пауза ученика перед ответом", "61", "Введите число от 1 до 60"],
+])("a wrong value of the organization is not sent, %s %#", async (label, value, message) => {
+    await openSettings("org", "admin@test.kz");
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    save();
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByLabelText(label)).toHaveAccessibleDescription(
+        expect.stringContaining(message)
+    );
+    expect(sent).not.toHaveBeenCalled();
+    expect(sentOrganization).not.toHaveBeenCalled();
+});
+
+test("the message about saving disappears when something is changed again", async () => {
+    const name = await openSettings("org", "admin@test.kz");
+    save();
+    await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent("Изменения сохранены")
+    );
+    fireEvent.change(name, { target: { value: "" } });
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+});
+
+test("when the organization is not saved, the administrator sees an error", async () => {
+    server.use(
+        http.patch(
+            `${API_URL}/organization/settings`,
+            () => new HttpResponse(null, { status: 503 })
+        )
+    );
+    await openSettings("org", "admin@test.kz");
+    const pause = screen.getByLabelText("Пауза ученика перед ответом");
+    fireEvent.change(pause, { target: { value: "9" } });
+    save();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ошибка сервера");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(pause).toHaveValue(9);
+});
+
+test("an administrator can load the settings again after an error", async () => {
+    server.use(
+        http.get(
+            `${API_URL}/organization/settings`,
+            () => new HttpResponse(null, { status: 503 }),
+            { once: true }
+        )
+    );
+    await login("admin@test.kz", "12345678");
+    renderAt("/org/settings");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Не удалось загрузить данные");
+    fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
+    expect(await screen.findByLabelText("Имя и фамилия")).toBeInTheDocument();
+    expect(screen.getByLabelText("Название")).toBeInTheDocument();
+});
+
+test("a teacher sees the organization but cannot change it", async () => {
+    server.use(
+        http.get(`${API_URL}/organization/settings`, () =>
+            HttpResponse.json({
+                id: "1",
+                name: "Bilim",
+                type: "online_school",
+                student_pause_seconds: 3,
+            })
+        )
+    );
+    await openSettings("teacher", "teacher@test.kz");
+    for (const [label, value] of [
+        ["Название", "Bilim"],
+        ["Тип", "Онлайн-школа"],
+        ["Пауза ученика перед ответом", "3 секунды"],
+    ]) {
+        expect(await screen.findByLabelText(label)).toHaveValue(value);
+        expect(screen.getByLabelText(label)).toHaveAttribute("readonly");
+    }
+    save();
+    await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent("Изменения сохранены")
+    );
+    expect(sent).toHaveBeenCalled();
+    expect(sentOrganization).not.toHaveBeenCalled();
+});
+
 test("an answer that comes after signing out does not open the cabinet again", async () => {
     let answered = false;
     server.use(
@@ -113,6 +230,7 @@ test("a student under 18 sees only the profile", async () => {
     await waitFor(() => expect(students).toHaveBeenCalled());
     await delay(50);
     expect(screen.queryByText("Согласия")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Название")).not.toBeInTheDocument();
     expect(screen.queryByText("Загрузка…")).not.toBeInTheDocument();
 });
 

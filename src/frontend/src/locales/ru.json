@@ -509,9 +509,28 @@
         "speaker_unknown": "Голос не определён"
     },
     "settings": {
-        "subtitle": "Профиль и язык отчётов",
+        "subtitle": "Профиль и организация",
+        "studentSubtitle": "Профиль и язык отчётов",
         "profile": "Профиль",
         "languageHint": "Отчёты придут на этом языке, на каком бы языке ни шёл урок",
+        "organization": "Организация",
+        "name": "Название",
+        "type": "Тип",
+        "typeHint": "Репетитору, который работает один, подойдёт «Другое»",
+        "tutoring_center": "Учебный центр",
+        "language_school": "Языковая школа",
+        "online_school": "Онлайн-школа",
+        "other": "Другое",
+        "adminOnly": "Настройки организации меняет только администратор",
+        "analysis": "Анализ уроков",
+        "pause": "Пауза ученика перед ответом",
+        "seconds": "секунд",
+        "pauseValue_one": "{{count, number}} секунда",
+        "pauseValue_few": "{{count, number}} секунды",
+        "pauseValue_many": "{{count, number}} секунд",
+        "pauseValue_other": "{{count, number}} секунды",
+        "pauseHint": "Паузы длиннее этого порога система отмечает в транскрипте и учитывает в анализе.",
+        "pauseRange": "Введите число от 1 до 60",
         "saved": "Изменения сохранены"
     }
 }

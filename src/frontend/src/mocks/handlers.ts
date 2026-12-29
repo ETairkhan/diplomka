@@ -10,6 +10,7 @@ import type {
 import { consentHandlers } from "./consents";
 import { lessonHandlers } from "./lessons";
 import { materialHandlers } from "./materials";
+import { organization, organizationHandlers } from "./organization";
 import { ownStudents, studentHandlers, students } from "./students";
 import { subjectHandlers } from "./subjects";
 import { teamHandlers } from "./team";
@@ -76,6 +77,7 @@ export const handlers = [
     ...consentHandlers,
     ...lessonHandlers,
     ...materialHandlers,
+    ...organizationHandlers,
     ...studentHandlers,
     ...subjectHandlers,
     ...teamHandlers,
@@ -106,6 +108,7 @@ export const handlers = [
         const id = String(users.length + 1);
         const user = createUser(id, input.email, input.full_name, "org_admin");
         users.push(user);
+        organization.name = input.organization_name;
         ownStudents.set(id, []);
         passwords.set(user.email, input.password);
         return startSession(user, 201);
@@ -120,7 +123,7 @@ export const handlers = [
         return HttpResponse.json({
             email,
             role,
-            org_name: "Bilim",
+            org_name: organization.name,
             inviter_name: "Данияр Абенов",
             student_name: student?.full_name,
         });

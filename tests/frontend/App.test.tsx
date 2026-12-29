@@ -34,7 +34,7 @@ test("wrong password shows an error", async () => {
 
 async function registerOrg(email: string) {
     fireEvent.change(await screen.findByLabelText("Название организации"), {
-        target: { value: "Bilim" },
+        target: { value: "Школа Сабак" },
     });
     fireEvent.change(screen.getByLabelText("Ваше имя и фамилия"), {
         target: { value: "Марат Ахметов" },
@@ -52,6 +52,7 @@ test("a new organization opens the admin cabinet", async () => {
     renderAt("/register");
     await registerOrg("owner@bilim.kz");
     expect(await screen.findByText("Кабинет организации")).toBeInTheDocument();
+    expect(await screen.findByText("Школа Сабак")).toBeInTheDocument();
     expect(screen.getByText("Марат Ахметов")).toBeInTheDocument();
 });
 

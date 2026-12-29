@@ -12,6 +12,7 @@ function useNotice() {
     return {
         notice: notice?.text,
         showNotice: (text: string) => setNotice({ text }),
+        hideNotice: () => setNotice(undefined),
     };
 }
 
