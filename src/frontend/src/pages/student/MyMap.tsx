@@ -1,17 +1,18 @@
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Info, MapIcon } from "lucide-react";
+import { MapIcon } from "lucide-react";
 import EmptyState from "@/components/EmptyState";
 import LoadState from "@/components/LoadState";
 import PageHeader from "@/components/PageHeader";
-import { NativeSelect } from "@/components/ui/native-select";
 import { getStatus } from "@/lib/status";
 import MapColumn from "./MapColumn";
+import MapLegend from "./MapLegend";
+import SubjectSelect from "./SubjectSelect";
 import useProgress from "./useProgress";
 
 function MyMap() {
     const { t } = useTranslation();
-    const [params, setParams] = useSearchParams();
+    const [params] = useSearchParams();
     const { subjects, reports, topics, failed, retry } = useProgress();
 
     if (!subjects || !reports) {
@@ -24,20 +25,7 @@ function MyMap() {
     return (
         <div className="@container">
             <PageHeader title={t("menu.knowledgeMap")} subtitle={t("myMap.subtitle")}>
-                {chosen && (
-                    <NativeSelect
-                        aria-label={t("students.subject")}
-                        value={chosen.id}
-                        onChange={(e) => setParams({ subject: e.target.value }, { replace: true })}
-                        className="w-full rounded-lg bg-card sm:w-55"
-                    >
-                        {subjects.map(({ id, name }) => (
-                            <option key={id} value={id}>
-                                {name}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                )}
+                {chosen && <SubjectSelect subjects={subjects} selected={chosen.id} />}
             </PageHeader>
             {shown.length === 0 ? (
                 <EmptyState icon={MapIcon} title="studentCard.noMap" text="studentCard.noMapText" />
@@ -52,10 +40,9 @@ function MyMap() {
                             />
                         ))}
                     </div>
-                    <p className="mt-8 flex gap-2.5 rounded-lg bg-accent px-4 py-3 text-[13px] leading-5 text-blue-800">
-                        <Info className="mt-0.5 size-4 shrink-0 text-primary" />
-                        {t("myMap.legend")}
-                    </p>
+                    <div className="mt-8">
+                        <MapLegend text={t("myMap.legend")} />
+                    </div>
                 </>
             )}
         </div>

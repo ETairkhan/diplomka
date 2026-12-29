@@ -159,6 +159,20 @@ test("a lesson without a report is in the list but cannot be opened", async () =
     expect(within(reports).getAllByRole("link")).toHaveLength(2);
 });
 
+test("a phone shows the lessons on the main page until the first report is ready", async () => {
+    setLessons(history.slice(0, 1));
+    await open();
+    const lesson = await screen.findByText("Урок обрабатывается");
+    await waitFor(() => expect(lesson.closest(".hidden")).toBeNull());
+});
+
+test("a phone has the lessons in their own tab when there is a report", async () => {
+    setLessons(history);
+    await open();
+    await screen.findByRole("region", { name: /Последний/ });
+    expect(screen.getByText("Урок обрабатывается").closest(".hidden")).not.toBeNull();
+});
+
 test("the main page has four lessons, the other ones are with all the reports", async () => {
     const lessons = ["16", "14", "11", "09", "07"].map((day) => ({
         date: "2026-12-" + day,

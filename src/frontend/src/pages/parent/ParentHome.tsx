@@ -50,8 +50,8 @@ function ParentHome() {
                         {last && <LastLesson report={last} isLatest={last.id === lessons[0].id} />}
                         {topics.length > 0 && <TopicsCard topics={topics} childId={child.id} />}
                     </div>
-                    {/* On a phone the reports have their own tab. */}
-                    <div className="mt-6 hidden md:block">
+                    {/* On a phone the reports have their own tab, but without them the page is empty. */}
+                    <div className={"mt-6 " + (reports && !last ? "" : "hidden md:block")}>
                         <Section
                             title={t("menu.reports")}
                             action={

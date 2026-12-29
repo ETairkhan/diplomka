@@ -15,6 +15,7 @@ import Lessons from "@/pages/lessons/Lessons";
 import Team from "@/pages/org-admin/Team";
 import ChildPages from "@/pages/parent/ChildPages";
 import ParentHome from "@/pages/parent/ParentHome";
+import ParentMap from "@/pages/parent/ParentMap";
 import ParentReports from "@/pages/parent/ParentReports";
 import Report from "@/pages/report/Report";
 import Settings from "@/pages/settings/Settings";
@@ -101,6 +102,7 @@ function App() {
                                 path="reports/:lessonId"
                                 element={<Stub title="studentCard.report" />}
                             />
+                            <Route path="map" element={<ParentMap />} />
                         </Route>
                         <Route path="settings" element={<ConsentSettings />} />
                     </>
