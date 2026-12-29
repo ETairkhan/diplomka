@@ -454,6 +454,27 @@
         "lastTime": "Последний раз на уроке {{date}}",
         "legend": "Процент показывает, как хорошо получались ответы по теме на уроках. Красный — ниже 50 %, жёлтый — 50–79 %, зелёный — от 80 %."
     },
+    "parent": {
+        "child": "Ребёнок",
+        "noChild": "Пока нет данных о ребёнке",
+        "noChildText": "Попросите администратора прислать вам новую ссылку-приглашение",
+        "teacher_one": "Преподаватель {{names}}",
+        "teacher_few": "Преподаватели {{names}}",
+        "teacher_many": "Преподаватели {{names}}",
+        "teacher_other": "Преподаватели {{names}}",
+        "lastLesson": "Последний урок · {{date}}",
+        "lastReport": "Последний отчёт · {{date}}",
+        "topics": "Как идут темы",
+        "status_red": "Нужна помощь",
+        "status_yellow": "Почти получается",
+        "status_green": "Хорошо понимает",
+        "topicCount_one": "{{count}} тема",
+        "topicCount_few": "{{count}} темы",
+        "topicCount_many": "{{count}} тем",
+        "topicCount_other": "{{count}} темы",
+        "allReports": "Все отчёты",
+        "reportsSubtitle": "Коротко о каждом уроке, простыми словами"
+    },
     "studentCard": {
         "consent_given": "Согласие получено",
         "consent_revoked": "Согласие отозвано",

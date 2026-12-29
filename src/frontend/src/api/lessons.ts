@@ -66,7 +66,7 @@ const analysisResponse = z.object({
 export type LessonAnalysis = z.infer<typeof analysisResponse>;
 export type AssessedTopic = LessonAnalysis["topics"][number];
 
-// The version of the report for the student: plain words and no remarks for the teacher.
+// The report for a student or a parent: plain words and no remarks for the teacher.
 const reportResponse = z.object({
     title: z.string(),
     summary: z.string(),
@@ -76,7 +76,7 @@ const reportResponse = z.object({
             topic_id: z.string(),
             title: z.string(),
             index: z.number().nullable(),
-            advice: z.string(),
+            advice: z.string().optional(),
         })
     ),
 });

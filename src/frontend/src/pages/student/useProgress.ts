@@ -5,15 +5,18 @@ import useLessons from "@/pages/lessons/useLessons";
 import { buildMap } from "@/pages/student-card/topicMap";
 import useResults from "@/pages/student-card/useResults";
 
-function useProgress() {
+// A parent looks at one child at a time, a student sees everything that the server gives.
+function useProgress(childId?: string) {
     const students = useQuery({ queryKey: ["students"], queryFn: getStudents });
-    const lessons = useLessons();
-    const reports = useResults("reports", getLessonReport, lessons.data);
-    const failed = [students, lessons, reports].filter(({ isError }) => isError);
+    const allLessons = useLessons();
+    const lessons = allLessons.data?.filter(({ student_id }) => !childId || student_id === childId);
+    const reports = useResults("reports", getLessonReport, lessons);
+    const failed = [students, allLessons, reports].filter(({ isError }) => isError);
 
     // The server lists a subject twice when it is taught in two languages.
     const subjects = students.data
-        ?.flatMap((student) => student.subjects)
+        ?.filter(({ id }) => !childId || id === childId)
+        .flatMap((student) => student.subjects)
         .filter(({ id }, i, all) => all.findIndex((subject) => subject.id === id) === i);
     // Lessons of a subject the student no longer takes stay in the feed only.
     const current = reports.data?.filter(({ subject_id }) =>
@@ -22,7 +25,7 @@ function useProgress() {
 
     return {
         subjects,
-        lessons: lessons.data,
+        lessons,
         reports: reports.data,
         topics: buildMap(current ?? []),
         failed: failed.length > 0,

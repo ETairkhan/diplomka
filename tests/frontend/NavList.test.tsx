@@ -4,9 +4,9 @@ import { expect, test } from "vitest";
 import NavList from "@/layout/NavList";
 import type { Role } from "@/lib/roles";
 
-function renderMenu(role: Role) {
+function renderMenu(role: Role, path = "/") {
     render(
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>
             <NavList role={role} />
         </MemoryRouter>
     );
@@ -27,4 +27,12 @@ test("teacher sees the organization section once", () => {
 test("links lead into the parent cabinet", () => {
     renderMenu("parent");
     expect(screen.getByRole("link", { name: "Главная" })).toHaveAttribute("href", "/parent/home");
+});
+
+test("the chosen child stays in the links of the menu", () => {
+    renderMenu("parent", "/parent/home?child=3");
+    expect(screen.getByRole("link", { name: "Карта знаний" })).toHaveAttribute(
+        "href",
+        "/parent/map?child=3"
+    );
 });

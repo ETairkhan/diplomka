@@ -4,6 +4,7 @@ import { useUser } from "@/auth/auth-context";
 import EmptyState from "@/components/EmptyState";
 import LoadState from "@/components/LoadState";
 import PageHeader from "@/components/PageHeader";
+import { firstName } from "@/lib/names";
 import LessonFeed from "./LessonFeed";
 import ReviewList from "./ReviewList";
 import TopicSummary from "./TopicSummary";
@@ -21,7 +22,7 @@ function MyLessons() {
     return (
         <div className="@container">
             <PageHeader
-                title={t("myLessons.hello", { name: user.full_name.split(" ")[0] })}
+                title={t("myLessons.hello", { name: firstName(user.full_name) })}
                 subtitle={subjects
                     .map(({ name, teacher_name }) =>
                         teacher_name

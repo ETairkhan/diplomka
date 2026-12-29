@@ -1,6 +1,6 @@
-import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Section from "@/components/Section";
+import SectionLink from "@/components/SectionLink";
 import { getStatus, statusFills, statusTexts } from "@/lib/status";
 import type { MapTopic } from "@/pages/student-card/topicMap";
 
@@ -17,14 +17,7 @@ function ReviewList({ topics }: Props) {
     return (
         <Section
             title={t("myLessons.review")}
-            action={
-                <Link
-                    to="/student/map"
-                    className="-my-2 flex h-10 items-center text-[13px] font-medium text-primary hover:underline"
-                >
-                    {t("myLessons.fullMap")}
-                </Link>
-            }
+            action={<SectionLink to="/student/map">{t("myLessons.fullMap")}</SectionLink>}
         >
             {toReview.length === 0 ? (
                 <p className="p-6 text-sm text-slate-600">{t("myLessons.nothingToReview")}</p>

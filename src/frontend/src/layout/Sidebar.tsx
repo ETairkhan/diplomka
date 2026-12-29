@@ -7,6 +7,7 @@ import Avatar from "@/components/Avatar";
 import Logo from "@/components/Logo";
 import type { Role } from "@/lib/roles";
 import useOrganization from "@/lib/useOrganization";
+import ChildList from "./ChildList";
 import NavList from "./NavList";
 
 type Props = {
@@ -43,6 +44,7 @@ function Sidebar({ role }: Props) {
             )}
 
             <div className="mt-4 flex-1 overflow-y-auto">
+                {role === "parent" && <ChildList />}
                 <NavList role={role} />
             </div>
 

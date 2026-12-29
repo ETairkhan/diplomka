@@ -1,4 +1,5 @@
 import type { Lesson, LessonAnalysis } from "@/api/lessons";
+import { getStatus } from "@/lib/status";
 
 export type LessonResult = Lesson & LessonAnalysis;
 
@@ -40,6 +41,13 @@ export function buildMap(lessons: LessonTopics[]): MapTopic[] {
         }
     }
     return [...map.values()].sort((a, b) => a.index - b.index);
+}
+
+export function countTopics(topics: MapTopic[]) {
+    return (["green", "yellow", "red"] as const).map((status) => ({
+        status,
+        count: topics.filter(({ index }) => getStatus(index) === status).length,
+    }));
 }
 
 export function averageIndex(topics: MapTopic[]): number {
