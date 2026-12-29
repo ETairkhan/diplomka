@@ -4,15 +4,15 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Lock, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { ApiError, getInvite } from "@/api/client";
 import { useMe } from "@/auth/auth-context";
 import Field from "@/components/Field";
 import FormError from "@/components/FormError";
+import LockedInput from "@/components/LockedInput";
 import PasswordInput from "@/components/PasswordInput";
 import RadioTabs from "@/components/RadioTabs";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import CardLayout from "@/layout/CardLayout";
 import { inviteSchema } from "./schemas";
 import type { InviteForm } from "./schemas";
@@ -104,16 +104,7 @@ function Invite() {
 
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 flex flex-col gap-5">
                 <Field id="email" label="login.email">
-                    <div className="relative">
-                        <Input
-                            id="email"
-                            value={data.email}
-                            readOnly
-                            autoComplete="username"
-                            className="bg-background pr-11 text-muted-foreground"
-                        />
-                        <Lock className="absolute inset-y-0 right-3.5 my-auto size-4 text-muted-foreground" />
-                    </div>
+                    <LockedInput id="email" value={data.email} autoComplete="username" />
                 </Field>
                 <Field
                     id="password"

@@ -1,17 +1,20 @@
+import { useId } from "react";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "cn";
 
 type Props = ComponentProps<"input"> & {
     label: string;
+    hint?: string;
     options: Record<string, string>;
 };
 
-function RadioTabs({ label, options, className, ...props }: Props) {
+function RadioTabs({ label, hint, options, className, ...props }: Props) {
     const { t } = useTranslation();
+    const hintId = useId();
 
     return (
-        <fieldset>
+        <fieldset aria-describedby={hint && hintId}>
             <legend className="mb-1.5 text-[13px] leading-4 font-medium">{t(label)}</legend>
             <div
                 className={cn("grid h-10 grid-cols-2 gap-1 rounded-lg bg-secondary p-1", className)}
@@ -26,6 +29,11 @@ function RadioTabs({ label, options, className, ...props }: Props) {
                     </label>
                 ))}
             </div>
+            {hint && (
+                <p id={hintId} className="mt-2 text-xs text-muted-foreground">
+                    {t(hint)}
+                </p>
+            )}
         </fieldset>
     );
 }

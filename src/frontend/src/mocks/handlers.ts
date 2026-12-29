@@ -1,6 +1,12 @@
 import { http, HttpResponse } from "msw";
 import { API_URL } from "@/api/client";
-import type { AcceptInviteInput, AuthSession, RegisterOrganizationInput, User } from "@/api/client";
+import type {
+    AcceptInviteInput,
+    AuthSession,
+    ProfileInput,
+    RegisterOrganizationInput,
+    User,
+} from "@/api/client";
 import { consentHandlers } from "./consents";
 import { lessonHandlers } from "./lessons";
 import { materialHandlers } from "./materials";
@@ -43,6 +49,11 @@ function createSession(user: User): AuthSession {
 function startSession(user: User, status = 200) {
     sessionStorage.setItem(SESSION_KEY, user.id);
     return HttpResponse.json(createSession(user), { status });
+}
+
+function currentUser(request: Request) {
+    const token = request.headers.get("Authorization");
+    return users.find((u) => token === `Bearer mock-${u.id}`);
 }
 
 function errorResponse(status: number, code: string) {
@@ -156,11 +167,15 @@ export const handlers = [
     }),
 
     http.get(`${API_URL}/me`, ({ request }) => {
-        const token = request.headers.get("Authorization");
-        const user = users.find((u) => token === `Bearer mock-${u.id}`);
+        const user = currentUser(request);
+        return user ? HttpResponse.json(user) : errorResponse(401, "unauthorized");
+    }),
+
+    http.patch<never, ProfileInput>(`${API_URL}/me`, async ({ request }) => {
+        const user = currentUser(request);
         if (!user) {
             return errorResponse(401, "unauthorized");
         }
-        return HttpResponse.json(user);
+        return HttpResponse.json(Object.assign(user, await request.json()));
     }),
 ];

@@ -3,7 +3,12 @@ import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import * as client from "@/api/client";
-import type { AcceptInviteInput, RegisterOrganizationInput, User } from "@/api/client";
+import type {
+    AcceptInviteInput,
+    ProfileInput,
+    RegisterOrganizationInput,
+    User,
+} from "@/api/client";
 import { AuthContext } from "./auth-context";
 
 type Props = {
@@ -39,6 +44,12 @@ export function AuthProvider({ children }: Props) {
         setUser(session.user);
     }
 
+    async function updateProfile(input: ProfileInput) {
+        const saved = await client.updateProfile(input);
+        // The answer can come after signing out and must not open the cabinet again.
+        setUser((current) => (current?.id === saved.id ? saved : current));
+    }
+
     async function logout() {
         await client.logout();
         queryClient.clear();
@@ -50,7 +61,7 @@ export function AuthProvider({ children }: Props) {
     }
 
     return (
-        <AuthContext value={{ user, login, registerOrg, acceptInvite, logout }}>
+        <AuthContext value={{ user, login, registerOrg, acceptInvite, updateProfile, logout }}>
             {children}
         </AuthContext>
     );

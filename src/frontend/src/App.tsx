@@ -14,6 +14,7 @@ import ConsentSettings from "@/pages/consent/ConsentSettings";
 import Lessons from "@/pages/lessons/Lessons";
 import Team from "@/pages/org-admin/Team";
 import Report from "@/pages/report/Report";
+import Settings from "@/pages/settings/Settings";
 import Stub from "@/pages/Stub";
 import StudentCard from "@/pages/student-card/StudentCard";
 import Students from "@/pages/students/Students";
@@ -53,6 +54,7 @@ function App() {
                         <Route path="subjects/:subjectId?" element={<Subjects />} />
                         <Route path="subjects/:subjectId/topics" element={<Topics />} />
                         <Route path="team" element={<Team />} />
+                        <Route path="settings" element={<Settings />} />
                     </>
                 )}
                 {cabinet(
@@ -69,19 +71,11 @@ function App() {
                             element={<Stub title="studentCard.transcript" />}
                         />
                         <Route path="upload" element={<Upload />} />
+                        <Route path="settings" element={<Settings />} />
                     </>
                 )}
-                {cabinet(
-                    "student",
-                    <Route path="settings" element={<ConsentSettings title="menu.settings" />} />
-                )}
-                {cabinet(
-                    "parent",
-                    <Route
-                        path="settings"
-                        element={<ConsentSettings title="menu.settingsConsent" />}
-                    />
-                )}
+                {cabinet("student", <Route path="settings" element={<Settings />} />)}
+                {cabinet("parent", <Route path="settings" element={<ConsentSettings />} />)}
                 <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
         </AuthProvider>

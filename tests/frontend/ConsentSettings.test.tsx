@@ -24,13 +24,6 @@ async function savedTraining() {
     return student.consent_status.training;
 }
 
-test("a student under 18 is told that a parent gives the consent", async () => {
-    await login("student@test.kz", "12345678");
-    renderAt("/student/settings");
-    expect(await screen.findByText(/Вам ещё нет 18 лет/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Отозвать согласие" })).not.toBeInTheDocument();
-});
-
 test("an invited parent gives both consents and sees them in the settings", async () => {
     renderAt("/invite/demo");
     fireEvent.change(await screen.findByLabelText("Придумайте пароль"), {
