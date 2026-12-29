@@ -30,7 +30,7 @@ function LessonCard({ lesson, report, about }: Props) {
                     .join(" · ")}
             </p>
             <h3 className="mt-1 text-base font-semibold">{title}</h3>
-            {report && <p className="mt-2 text-slate-600">{report.summary}</p>}
+            {report?.summary && <p className="mt-2 text-slate-600">{report.summary}</p>}
             <div className="mt-auto pt-4">
                 {statuses.length > 0 && (
                     <p className="mb-4 flex flex-wrap gap-2">

@@ -124,7 +124,15 @@ export async function getLessonAnalysis(id: string): Promise<LessonAnalysis> {
 }
 
 export async function getLessonReport(id: string): Promise<LessonReport> {
-    return reportResponse.parse(await request<unknown>(`/lessons/${id}/report`));
+    try {
+        return reportResponse.parse(await request<unknown>(`/lessons/${id}/report`));
+    } catch (error) {
+        // One lesson without a report must not hide the reports of all the others.
+        if (error instanceof ApiError && error.status === 404) {
+            return { title: "", summary: "", duration_ms: 0, topics: [] };
+        }
+        throw error;
+    }
 }
 
 export async function getTranscript(id: string): Promise<Transcript> {
