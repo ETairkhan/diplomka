@@ -65,6 +65,11 @@ def test_neighbours_of_one_language_are_joined():
     ]
 
 
+def test_speech_is_not_joined_across_long_silence():
+    groups = join([piece(0, 2, "ru"), piece(7, 9, "ru"), piece(14.1, 16, "ru")])
+    assert [(g["start"] / SAMPLE_RATE, g["end"] / SAMPLE_RATE) for g in groups] == [(0, 9), (14.1, 16)]
+
+
 def test_group_is_not_longer_than_one_window():
     groups = join([piece(i * 10, i * 10 + 9, "en") for i in range(6)])
     assert len(groups) > 1

@@ -16,6 +16,7 @@ MIN_SILENCE_MS = 100           # "Спасибо, Даня. See you on Friday" h
 MIN_SPEECH_MS = 200
 PAD_MS = 150                   # keeps the first and the last sound of a word
 WINDOW_SECONDS = 28            # Whisper reads 30 s at once
+MAX_PAUSE_MS = 5000
 
 CLEAR = 0.6                    # probability that is enough for a piece of MIN_CLEAR_MS or longer
 MIN_CLEAR_MS = 1000
@@ -89,7 +90,8 @@ def join(pieces: list[dict]) -> list[dict]:
     groups: list[dict] = []
     for p in pieces:
         last = groups[-1] if groups else None
-        if last and last["language"] == p["language"] and p["end"] - last["start"] <= WINDOW_SECONDS * SAMPLE_RATE:
+        fits = last and p["end"] - last["start"] <= WINDOW_SECONDS * SAMPLE_RATE
+        if fits and last["language"] == p["language"] and _gap_ms(last, p) <= MAX_PAUSE_MS:
             last["end"] = p["end"]
         else:
             groups.append({"start": p["start"], "end": p["end"], "language": p["language"]})

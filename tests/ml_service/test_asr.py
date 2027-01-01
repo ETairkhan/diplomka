@@ -9,6 +9,7 @@ import pytest
 
 from ml import asr, language
 from ml.contracts import Word
+from ml.denoise import write_wav
 from ml.preprocessing import PreparationError, prepare
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "audio" / "tts_en_short.wav"
@@ -164,3 +165,19 @@ def test_mixed_mode_with_tiny_model_on_cpu(monkeypatch):
     monkeypatch.setenv("ASR_DEVICE", "cpu")
     out = asr.transcribe_file(FIXTURE, language="mixed", model="tiny")
     assert out["segments"] and {s["language"] for s in out["segments"]} == {"en"}
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("mode", ["en", "mixed"])
+def test_long_silence_gives_no_text(mode, tmp_path, monkeypatch):
+    pytest.importorskip("faster_whisper")
+    monkeypatch.setenv("ASR_DEVICE", "cpu")
+    speech = asr.read_wav(prepare(FIXTURE, tmp_path / "speech.wav"))
+    hiss = np.random.default_rng(56).normal(0, 0.001, 20 * asr.SAMPLE_RATE).astype(np.float32)
+    recording = write_wav(tmp_path / "lesson.wav", np.concatenate([speech, hiss, speech, hiss]))
+    words = [w for s in asr.transcribe_file(recording, mode, "tiny")["segments"] for w in s["words"]]
+    end, again = len(speech) / 16, (len(speech) + len(hiss)) / 16
+    assert words
+    assert not [w for w in words if end + 500 < w["start_ms"] < again - 500 or w["start_ms"] > again + end + 500]
+    only_hiss = write_wav(tmp_path / "hiss.wav", hiss)
+    assert asr.transcribe_file(only_hiss, mode, "tiny")["segments"] == []
