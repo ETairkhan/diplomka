@@ -6,7 +6,7 @@ from the technical specification (section 5.2):
 | Stage | Module | Tool |
 | --- | --- | --- |
 | 1. Preparation | `ml/preprocessing.py` | ffmpeg: mono, 16 kHz, loudness normalization |
-| 2. Denoising | `ml/denoise.py` | DeepFilterNet / Demucs / RNNoise (chosen by comparison) |
+| 2. Denoising | `ml/denoise.py` | Demucs (`htdemucs`), chosen by WER from three models |
 | 3. Speech recognition | `ml/asr.py`, `ml/language.py` | faster-whisper large-v3 |
 | 4. Diarization | `ml/diarization.py` | pyannote.audio |
 | 5. LLM analysis | `ml/llm/` | LLM through an adapter, anonymized transcript |
@@ -20,17 +20,29 @@ Status:
 - Topics from materials (`ml/topics.py`) and stage 4, the analysis (`ml/analysis.py`): done. Checked on 27.12.2026 with
   `gemini-4-hydrogen` on three role-played dialogues: every answer had valid JSON on the first attempt, and all 6 mistakes
   of the CAP dialogue were found. It is a small check with a short material, not the agreement with teachers (NFR-5.5).
-- Queue worker (`ml/worker.py`): done, see below. Stages 1 (noise reduction) and 5 (reports): not connected yet.
+- Queue worker (`ml/worker.py`): done, see below. Stage 5 (reports): not connected yet.
+- Stage 1 (noise reduction with Demucs): done (`ml/denoise.py`), see below.
 
 ## Setup
 
 ```bash
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r src/ml_service/requirements.txt -r requirements-dev.txt
-pip install -r src/ml_service/requirements-models.txt   # torch + pyannote, only for stage 3
+pip install -r src/ml_service/requirements-models.txt   # torch, Demucs and pyannote, for stages 1 and 3
 ```
 
 ffmpeg must be installed (`brew install ffmpeg` or `apt install ffmpeg`).
+
+## Noise reduction
+
+`process_lesson` with `denoise: true` runs Demucs after ffmpeg and keeps only the voice. The next stages use the cleaned
+sound. With `denoise: false` the stage is skipped and sends no status (FR-5.4). A changed choice repeats the recognition.
+
+The recording is cleaned in parts of 60 s, so a long lesson does not need more memory. The device is CUDA, then the Apple GPU,
+then the CPU. The weights are downloaded from Hugging Face at the first use.
+
+Demucs was the best of the three models, but WER did not get lower with it on the test recordings. Results:
+[docs/research/denoise-wer.md](../../docs/research/denoise-wer.md).
 
 ## Speech recognition from the command line
 
@@ -53,7 +65,8 @@ for the file (ADR-003):
 3. A piece is clear when its probability is 0.6 or more. A piece shorter than 1 s needs 0.8 and a pause of 0.4 s on both
    sides ("Already." as a separate reply). An unclear piece takes the language of the nearest
    clear piece of 1 s or longer.
-4. Neighbouring pieces of one language are joined, up to 28 s, and decoded with that language.
+4. Neighbouring pieces of one language are joined, up to 28 s, and decoded with that language. Pieces with more than 5 s of
+   silence between them are not joined, so words do not get time codes inside the silence.
 
 A foreign phrase without a pause around it ("Например, I have lost my keys") stays in the segment of the main language;
 Whisper still writes it in its own script. Every piece costs one more run of the Whisper encoder, which is slow on a CPU.
@@ -173,7 +186,7 @@ It takes tasks from `ml.tasks` and sends events to `ml.events` ([contracts](../.
 | Task | Stages | Results |
 | :-- | :-- | :-- |
 | `extract_topics` | `material_extraction`, `topic_generation` | `topics` |
-| `process_lesson` | `audio_preparation`, `transcription`, `diarization`, `analysis` | `transcript`, then `analysis` |
+| `process_lesson` | `audio_preparation`, `denoise_vad` (only with `denoise: true`), `transcription`, `diarization`, `analysis` | `transcript`, then `analysis` |
 | `write_reports` | `report_generation` | not ready: the status is `failed` |
 
 - A stage has 3 attempts: `processing`, `retrying` (with the number of the next attempt), `completed` or `failed`.
@@ -186,6 +199,5 @@ It takes tasks from `ml.tasks` and sends events to `ml.events` ([contracts](../.
 
 Not done yet:
 
-- `denoise: true` is ignored, there is no `denoise_vad` status;
 - the API does not send `write_reports` yet;
 - vectors for topics and materials are not calculated.
