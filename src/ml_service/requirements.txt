@@ -1,5 +1,4 @@
-# Base dependencies. Heavy ML packages are added when each stage is connected:
-# torch, pyannote.audio, deepfilternet
+# Base dependencies. Heavy ML packages (torch, demucs, pyannote.audio) are in requirements-models.txt
 pika==1.3.2
 minio==7.2.20              # files and checkpoints
 pydantic==2.14.4

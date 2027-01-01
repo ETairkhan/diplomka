@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid5
 
-from ml import analysis, asr, diarization, topics
+from ml import analysis, asr, denoise, diarization, topics
 from ml.contracts import (
     AnalysisPayload,
     ExtractTopics,
@@ -172,10 +172,10 @@ class Pipeline:
         self.result(task, found.payload(), found.model, topics.PROMPT_VERSION)
 
     def process_lesson(self, task: ProcessLesson) -> None:
-        if task.denoise:
-            log.warning("%s: noise reduction is not connected yet, the sound is used as it is", task.message_id)
         settings = asr.settings()
-        source = fingerprint(task.audio_object_key, task.language, settings["model"], asr.decode_options("auto"))
+        cleaner = denoise.MODEL if task.denoise else None
+        source = fingerprint(
+            task.audio_object_key, task.language, settings["model"], asr.decode_options("auto"), cleaner)
 
         with tempfile.TemporaryDirectory() as tmp:
             def sound() -> Path:
@@ -190,6 +190,10 @@ class Pipeline:
                 return diarization.build_transcript(recognised, turns, embed=embed)[0]
 
             wav = self.stage(task, Stage.audio_preparation, sound)
+            if task.denoise:
+                prepared = wav
+                wav = self.stage(
+                    task, Stage.denoise_vad, lambda: denoise.denoise(prepared, Path(tmp) / "clean.wav"))
             recognised = self.stage(task, Stage.transcription, self.saved(
                 task, Stage.transcription, source, lambda: asr.transcribe(wav, language=task.language)))
             speakers = fingerprint(source, diarization.PIPELINE, diarization.EMBEDDING_MODEL)
