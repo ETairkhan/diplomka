@@ -5,6 +5,7 @@ import type { Student } from "@/api/students";
 import { formatDay } from "@/lib/dates";
 import LessonCard from "./LessonCard";
 import PendingCard from "./PendingCard";
+import whyNoReport from "./whyNoReport";
 
 type Props = {
     lessons: Lesson[];
@@ -31,15 +32,12 @@ function LessonFeed({ lessons, reports, subjects }: Props) {
                     if (subject && subjects.length > 1) {
                         about.push(subject);
                     }
-                    return lesson.status === "completed" ? (
-                        <LessonCard
-                            key={lesson.id}
-                            lesson={lesson}
-                            report={reports.find(({ id }) => id === lesson.id)}
-                            about={about}
-                        />
+                    const report = reports.find(({ id }) => id === lesson.id);
+                    const reason = whyNoReport(lesson, report);
+                    return reason ? (
+                        <PendingCard key={lesson.id} reason={reason} about={about} />
                     ) : (
-                        <PendingCard key={lesson.id} lesson={lesson} about={about} />
+                        <LessonCard key={lesson.id} lesson={lesson} report={report} about={about} />
                     );
                 })}
             </ul>

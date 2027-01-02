@@ -1,15 +1,13 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { Lesson } from "@/api/lessons";
 
-function useResults<T>(name: string, load: (lessonId: string) => Promise<T>, lessons?: Lesson[]) {
+function useResults<T>(name: string, load: (lesson: Lesson) => Promise<T>, lessons?: Lesson[]) {
     const completed = lessons?.filter(({ status }) => status === "completed") ?? [];
 
     return useQuery({
         queryKey: [name, completed.map(({ id }) => id)],
         queryFn: () =>
-            Promise.all(
-                completed.map(async (lesson) => ({ ...lesson, ...(await load(lesson.id)) }))
-            ),
+            Promise.all(completed.map(async (lesson) => ({ ...lesson, ...(await load(lesson)) }))),
         enabled: !!lessons,
         // The map stays on the page while the result of one more lesson is loading.
         placeholderData: keepPreviousData,

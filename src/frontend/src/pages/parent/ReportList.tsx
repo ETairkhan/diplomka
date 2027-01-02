@@ -16,7 +16,7 @@ function ReportList({ label, lessons, reports, subjects }: Props) {
                 <ReportRow
                     key={lesson.id}
                     lesson={lesson}
-                    title={reports.find(({ id }) => id === lesson.id)?.title}
+                    report={reports.find(({ id }) => id === lesson.id)}
                     subject={
                         subjects.length > 1
                             ? subjects.find(({ id }) => id === lesson.subject_id)?.name

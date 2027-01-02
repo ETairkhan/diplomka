@@ -81,8 +81,18 @@ test("if the students do not load the teacher can try again", async () => {
 });
 
 function createLesson(id: string, status: string, processing_stage?: string) {
-    const lesson = { id, student_id: id, subject_id: "1", lesson_date: "2026-12-16", status };
-    return { ...lesson, language: "mixed", processing_stage, processing_state: "processing" };
+    return {
+        id,
+        enrollment_id: id + "-1",
+        created_at: "2026-12-16T10:00:00Z",
+        student_id: id,
+        subject_id: "1",
+        lesson_date: "2026-12-16",
+        language: "mixed",
+        status,
+        processing_stage,
+        processing_state: "processing",
+    };
 }
 
 function serveLessons(...lessons: object[]) {

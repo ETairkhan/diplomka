@@ -9,6 +9,8 @@ startServer();
 function createLesson(id: string, student_id: string, status: string, fields = {}) {
     return {
         id,
+        enrollment_id: student_id + "-1",
+        created_at: "2026-12-16T10:00:00Z",
         student_id,
         subject_id: "1",
         lesson_date: "2026-12-1" + id,
@@ -132,7 +134,12 @@ test("the status changes without a page reload and then the requests stop", asyn
     try {
         await openPage();
         expect(await screen.findByText(/этап 5 из 7/)).toBeInTheDocument();
-        lessons = lessons.map((lesson) => ({ ...lesson, status: "completed" }));
+        lessons = lessons.map((lesson) => ({
+            ...lesson,
+            status: "completed",
+            processing_stage: "report_generation",
+            processing_state: "completed",
+        }));
         await act(() => vi.advanceTimersByTimeAsync(5000));
         await waitFor(() =>
             expect(screen.getByRole("tab", { name: /Готово/ })).toHaveTextContent("3")

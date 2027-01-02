@@ -143,7 +143,17 @@ test("a lesson with a missing report does not take the place of the last report"
     expect(
         await screen.findByRole("region", { name: "Последний отчёт · 11 декабря" })
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Урок 14 декабря 14 декабря" })).toBeInTheDocument();
+    const reports = screen.getByRole("region", { name: "Отчёты по урокам" });
+    expect(readList(reports)).toEqual(["Отчёта нет14 декабря", "Путешествия11 декабря"]);
+    expect(within(reports).getAllByRole("link")).toHaveLength(1);
+});
+
+test("a report that is being written cannot be opened yet", async () => {
+    const [, lesson] = history;
+    setLessons([{ ...lesson, stage: "analysis", state: "completed" }]);
+    await open("/parent/reports");
+    expect(await screen.findByText("Отчёт ещё готовится")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /14 декабря/ })).not.toBeInTheDocument();
 });
 
 test("a lesson without a report is in the list but cannot be opened", async () => {

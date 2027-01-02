@@ -1,5 +1,7 @@
 export const lesson = {
     id: "4",
+    enrollment_id: "1-1",
+    created_at: "2026-12-16T10:00:00Z",
     student_id: "1",
     subject_id: "1",
     lesson_date: "2026-12-14",
