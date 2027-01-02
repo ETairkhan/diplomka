@@ -241,11 +241,39 @@ def test_topics_of_a_material():
     assert events[-1].state == "failed" and "no text" in events[-1].error
 
 
-def test_reports_are_not_ready():
-    task = {**BASE, "type": "write_reports", "message_id": LESSON, "lesson_id": LESSON, "analysis": {},
-            "lesson_index": 50, "topics": [], "reader_languages": {"teacher": "ru", "student": "ru", "parent": None}}
-    events, *_ = run(task, Memory())
-    assert (events[-1].stage, events[-1].state) == ("report_generation", "failed")
+REPORTS = {
+    **BASE, "type": "write_reports", "message_id": LESSON, "lesson_id": LESSON, "lesson_index": 100,
+    "analysis": {
+        "topics": [{"topic_id": TOPIC, "title": "Корни", "reason": "Ответил.", "repeated_explanations": 0,
+                    "evidence": []}],
+        "outside_material": [], "summary": "Итог.", "recommendations": ["Дальше."],
+    },
+    "topics": [{"topic_id": TOPIC, "index": 100, "colour": "green"}],
+    "reader_languages": {"teacher": "ru", "student": "ru", "parent": None},
+}
+WRITTEN = [
+    {"text": "Тема «Корни» усвоена, можно идти дальше."},
+    {"title": "Корни", "summary": "Говорили о корнях.", "topics": [{"topic": "T1", "advice": "Реши ещё два."}]},
+]
+
+
+def test_reports_of_a_lesson():
+    storage = Memory()
+    events, short, _, _ = run(REPORTS, storage, *WRITTEN)
+    assert short == [("report_generation", "processing", 1), ("report_generation", "completed", 1), "reports"]
+    assert events[-1].payload.student.topics[0].advice == "Реши ещё два." and events[-1].payload.parent is None
+    assert events[-1].model_version == "fake-1" and events[-1].prompt_version.startswith("reports")
+    again, _, _, model = run(REPORTS, storage)
+    assert model.requests == [] and again[-1].payload == events[-1].payload
+    changed = {**REPORTS, "lesson_index": 50, "topics": [{"topic_id": TOPIC, "index": 50, "colour": "yellow"}]}
+    _, short, _, model = run(changed, storage, *WRITTEN)
+    assert short[-1] == "reports" and len(model.requests) == 2
+
+
+def test_reports_need_the_analysis():
+    events, short, waits, _ = run({**REPORTS, "analysis": {}}, Memory())
+    assert short[-1] == ("report_generation", "failed", 1) and waits == []
+    assert "wrong format" in events[-1].error
 
 
 def test_wrong_message_gets_a_failed_status(caplog):
