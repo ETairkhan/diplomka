@@ -146,6 +146,7 @@ type StudentSubject struct {
 	EnrollmentID     string `json:"enrollment_id"`
 	Name             string `json:"name"`
 	TeachingLanguage string `json:"teaching_language"`
+	TeacherName      string `json:"teacher_name"`
 }
 
 type StudentConsentStatus struct {

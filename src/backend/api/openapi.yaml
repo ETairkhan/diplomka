@@ -1093,8 +1093,8 @@ paths:
   /lessons:
     get:
       operationId: listLessons
-      summary: List lessons visible to the authenticated teacher
-      description: Returns lessons from the authenticated teacher's organization enrollments, including the current processing stage.
+      summary: List lessons visible to the authenticated teacher, student or parent
+      description: A teacher gets the lessons of their own enrollments, a student gets their own lessons, a parent gets the lessons of their linked children. Newest lessons come first; each one includes the current processing stage. Other roles get 403.
       security:
         - bearerAuth: []
       parameters:
@@ -1106,7 +1106,7 @@ paths:
             enum: [uploaded, queued, processing, completed, failed]
       responses:
         "200":
-          description: Teacher's lessons, optionally filtered by status.
+          description: Visible lessons, optionally filtered by status.
           content:
             application/json:
               schema:
@@ -1855,7 +1855,7 @@ components:
               $ref: "#/components/schemas/StudentConsentStatus"
     StudentSubject:
       type: object
-      required: [id, enrollment_id, name, teaching_language]
+      required: [id, enrollment_id, name, teaching_language, teacher_name]
       properties:
         id:
           type: string
@@ -1869,6 +1869,9 @@ components:
         teaching_language:
           type: string
           enum: [en, ru]
+        teacher_name:
+          type: string
+          description: Full name of the teacher of this enrollment.
     StudentConsentStatus:
       type: object
       required: [processing, training]
