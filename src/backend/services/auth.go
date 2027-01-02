@@ -99,6 +99,7 @@ type AuthUserRepository interface {
 	ResendInvitation(context.Context, string, string, string, time.Time) error
 	InvitationByToken(context.Context, string) (models.InvitationInfo, error)
 	AcceptInvitation(context.Context, models.AcceptInvitation) (models.User, error)
+	LinkInvitedParent(context.Context, string, string) error
 }
 
 type AuthStore interface {
@@ -516,6 +517,19 @@ func (s *AuthService) AcceptInvitation(ctx context.Context, token string, input 
 		(input.ReportLanguage != "ru" && input.ReportLanguage != "en") {
 		return AuthSession{}, ErrInvalidInput
 	}
+	info, err := s.GetInvitation(ctx, token)
+	if err != nil {
+		return AuthSession{}, err
+	}
+	if info.Role == "parent" {
+		parent, err := s.users.UserByEmail(ctx, info.Email)
+		if err == nil {
+			return s.linkExistingParent(ctx, token, info, parent, input.Password)
+		}
+		if !errors.Is(err, models.ErrNotFound) {
+			return AuthSession{}, fmt.Errorf("%w: find invited parent: %v", ErrAuthDependency, err)
+		}
+	}
 	passwordHash, err := hashPassword(input.Password)
 	if err != nil {
 		return AuthSession{}, fmt.Errorf("hash invitation password: %w", err)
@@ -535,6 +549,28 @@ func (s *AuthService) AcceptInvitation(ctx context.Context, token string, input 
 		return AuthSession{}, fmt.Errorf("%w: accept invitation: %v", ErrAuthDependency, err)
 	}
 	return s.issueSession(ctx, user)
+}
+
+// linkExistingParent adds a child to the account of the parent. The link alone does not prove who
+// opened it, so the current password is checked with the same limits as in Login.
+func (s *AuthService) linkExistingParent(
+	ctx context.Context, token string, info models.InvitationInfo, parent models.User, password string,
+) (AuthSession, error) {
+	if parent.Role != "parent" || !parent.IsActive || parent.OrganizationID != info.OrganizationID {
+		return AuthSession{}, ErrEmailAlreadyExists
+	}
+	session, err := s.Login(ctx, parent.Email, password)
+	if err != nil {
+		return AuthSession{}, err
+	}
+	err = s.users.LinkInvitedParent(ctx, hashRefreshToken(token), parent.ID)
+	if errors.Is(err, models.ErrInvitationUnavailable) {
+		return AuthSession{}, ErrInvitationUnavailable
+	}
+	if err != nil {
+		return AuthSession{}, fmt.Errorf("%w: link invited parent: %v", ErrAuthDependency, err)
+	}
+	return session, nil
 }
 
 func (s *AuthService) recordFailedLogin(ctx context.Context, email string) error {

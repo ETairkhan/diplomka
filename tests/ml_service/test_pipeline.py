@@ -306,3 +306,19 @@ def test_task_that_kills_the_worker_is_given_up():
     restarted = json.dumps({**TASK, "created_at": "2026-12-28T10:00:00Z"}).encode()
     with pytest.raises(Killed):                                               # a restart by the teacher counts anew
         handle(restarted, True, storage, events.append, Deadly)
+
+
+def test_roles_corrected_by_the_teacher(speech):
+    storage = lesson_storage()
+    events, _, _, _ = run(TASK, storage, ANALYSIS)
+    found = {s.label: s.role for s in events[6].payload.speakers}
+    swapped = {label: "student" if role == "teacher" else "teacher" for label, role in found.items()}
+    speakers = [{"label": label, "role": role} for label, role in swapped.items()]
+    other = {**ANALYSIS, "topics": [{**ANALYSIS["topics"][0], "status": "not_assessed", "evidence": []}]}
+    events, _, _, model = run({**TASK, "created_at": "2026-12-27T11:00:00Z", "speakers": speakers}, storage, other)
+    assert {s.label: s.role for s in events[6].payload.speakers} == swapped
+    assert len(model.requests) == 1 and speech["transcribe"] == speech["turns"] == 1   # only the analysis is repeated
+
+    unknown = [{"label": "SOMEBODY", "role": "teacher"}]
+    events, _, _, _ = run({**TASK, "speakers": unknown}, storage, ANALYSIS)
+    assert {s.label: s.role for s in events[6].payload.speakers} == found

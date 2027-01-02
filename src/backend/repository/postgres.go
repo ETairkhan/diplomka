@@ -350,7 +350,13 @@ func (p *Postgres) InvitationByToken(ctx context.Context, tokenHash string) (mod
 	var invitation models.InvitationInfo
 	var studentName *string
 	err := p.pool.QueryRow(ctx, `
-		SELECT i.email, i."for"::text, o.name, creator.full_name, student.full_name
+		SELECT i.organization_id::text, i.email, i."for"::text, o.name, creator.full_name, student.full_name,
+		       i."for" = 'parent' AND EXISTS (
+		           SELECT 1 FROM users AS account
+		           JOIN user_roles AS account_role ON account_role.user_id = account.id
+		           WHERE lower(account.email) = lower(i.email) AND account.organization_id = i.organization_id
+		             AND account.is_active AND account_role.role = 'parent'
+		       )
 		FROM invitations AS i
 		JOIN organizations AS o ON o.id = i.organization_id
 		JOIN users AS creator ON creator.id = i.created_by
@@ -361,11 +367,13 @@ func (p *Postgres) InvitationByToken(ctx context.Context, tokenHash string) (mod
 		  AND i.email IS NOT NULL
 		  AND i.full_name IS NOT NULL
 	`, tokenHash).Scan(
+		&invitation.OrganizationID,
 		&invitation.Email,
 		&invitation.Role,
 		&invitation.Organization,
 		&invitation.InviterName,
 		&studentName,
+		&invitation.AccountExists,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.InvitationInfo{}, models.ErrInvitationUnavailable
@@ -470,6 +478,34 @@ func (p *Postgres) AcceptInvitation(ctx context.Context, input models.AcceptInvi
 	user.Role = invitation.Role
 	user.IsActive = true
 	return user, nil
+}
+
+// LinkInvitedParent uses a parent invitation to link one more child to an existing account.
+func (p *Postgres) LinkInvitedParent(ctx context.Context, tokenHash, parentID string) error {
+	tag, err := p.pool.Exec(ctx, `
+		WITH accepted AS (
+			UPDATE invitations AS i
+			SET accepted_by = account.id
+			FROM users AS account
+			JOIN user_roles AS account_role ON account_role.user_id = account.id
+			WHERE i.token_hash = $1 AND account.id = $2
+			  AND i.accepted_by IS NULL AND i.expires_at > now()
+			  AND i."for" = 'parent' AND i.student_id IS NOT NULL
+			  AND account.organization_id = i.organization_id AND lower(account.email) = lower(i.email)
+			  AND account.is_active AND account_role.role = 'parent'
+			RETURNING account.id AS parent_id, i.student_id
+		)
+		INSERT INTO parent_students (parent_id, student_id)
+		SELECT parent_id, student_id FROM accepted
+		ON CONFLICT (parent_id, student_id) DO UPDATE SET created_at = parent_students.created_at
+	`, tokenHash, parentID)
+	if err != nil {
+		return fmt.Errorf("link invited parent: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return models.ErrInvitationUnavailable
+	}
+	return nil
 }
 
 func (p *Postgres) CreateStudent(ctx context.Context, input models.NewStudent) (models.StudentProfile, error) {

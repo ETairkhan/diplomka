@@ -127,11 +127,16 @@ the language of the one who was linked first is used; a student without an accou
 parent's language, then the teacher's. The lesson stays `completed` during this stage and
 after its failure. `GET /api/lessons/{lesson_id}/report` returns the report to the student
 or the parent, with the real names and the current indexes; it is 404 until the report is written.
+`POST /api/lessons/{lesson_id}/report/retry` orders a report that was not written, or that was written
+before the student got a parent.
+
+`PATCH /api/lessons/{lesson_id}/speakers` lets the teacher correct who is who in the transcript. The lesson
+is queued again with the corrected roles; a later retry keeps them.
 
 `GET /api/lessons/{lesson_id}/audio` returns a private MinIO playback URL that
 expires in 15 minutes. `POST /api/lessons/{lesson_id}/retry` requeues a failed
-lesson with a fresh task timestamp. Both endpoints require the assigned teacher
-and active processing consent. Configure `MINIO_PUBLIC_ENDPOINT` to an address
+lesson with a fresh task timestamp. Both endpoints require active processing consent
+and the assigned teacher; the student can also get the recording of their own lesson. Configure `MINIO_PUBLIC_ENDPOINT` to an address
 reachable by the client; the default in local Compose is `localhost:9000`.
 When processing consent is revoked, the API removes the student's audio objects
 and `checkpoints/{lesson_id}/` data from the private audio bucket.

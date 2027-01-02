@@ -676,6 +676,14 @@ func (testLessonService) UpdateTopicAssessment(context.Context, string, string, 
 	return models.LessonAnalysis{}, nil
 }
 
+func (testLessonService) RetryReport(context.Context, string, string) (models.Lesson, error) {
+	return models.Lesson{}, nil
+}
+
+func (testLessonService) CorrectSpeakers(context.Context, string, string, services.CorrectSpeakersInput) (models.Lesson, error) {
+	return models.Lesson{}, nil
+}
+
 func (testLessonService) Report(context.Context, string, string) (models.LessonReport, error) {
 	return models.LessonReport{}, nil
 }

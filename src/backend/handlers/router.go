@@ -64,6 +64,8 @@ func NewRouter(
 	router.Patch("/lessons/{lesson_id}/topics/{topic_id}", lessonHandlers.UpdateTopicAssessment)
 	router.Get("/lessons/{lesson_id}/audio", lessonHandlers.AudioURL)
 	router.Post("/lessons/{lesson_id}/retry", lessonHandlers.Retry)
+	router.Post("/lessons/{lesson_id}/report/retry", lessonHandlers.RetryReport)
+	router.Patch("/lessons/{lesson_id}/speakers", lessonHandlers.CorrectSpeakers)
 	router.Get("/consents/text", newConsentTextHandlers(consentTexts, logger).Get)
 	if len(materialsTopics) > 0 && materialsTopics[0] != nil {
 		materialHandlers := newMaterialsTopicsHandlers(materialsTopics[0], logger)

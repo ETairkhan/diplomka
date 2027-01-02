@@ -23,6 +23,8 @@ type LessonService interface {
 	UpdateTopicAssessment(context.Context, string, string, string, string) (models.LessonAnalysis, error)
 	AudioURL(context.Context, string, string) (services.LessonAudioResponse, error)
 	Retry(context.Context, string, string) (models.Lesson, error)
+	RetryReport(context.Context, string, string) (models.Lesson, error)
+	CorrectSpeakers(context.Context, string, string, services.CorrectSpeakersInput) (models.Lesson, error)
 }
 
 type lessonHandlers struct {
@@ -186,6 +188,39 @@ func (h *lessonHandlers) Retry(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, r, h.logger, http.StatusAccepted, lesson)
 }
 
+func (h *lessonHandlers) RetryReport(w http.ResponseWriter, r *http.Request) {
+	token, ok := bearerToken(r)
+	if !ok {
+		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid bearer token required")
+		return
+	}
+	lesson, err := h.service.RetryReport(r.Context(), token, chi.URLParam(r, "lesson_id"))
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	writeJSON(w, r, h.logger, http.StatusAccepted, lesson)
+}
+
+func (h *lessonHandlers) CorrectSpeakers(w http.ResponseWriter, r *http.Request) {
+	token, ok := bearerToken(r)
+	if !ok {
+		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid bearer token required")
+		return
+	}
+	var input services.CorrectSpeakersInput
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_request", "invalid speakers request")
+		return
+	}
+	lesson, err := h.service.CorrectSpeakers(r.Context(), token, chi.URLParam(r, "lesson_id"), input)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	writeJSON(w, r, h.logger, http.StatusAccepted, lesson)
+}
+
 func (h *lessonHandlers) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, services.ErrUnauthorized):
@@ -204,8 +239,12 @@ func (h *lessonHandlers) writeError(w http.ResponseWriter, r *http.Request, err 
 		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_request", "invalid lesson input")
 	case errors.Is(err, services.ErrInvalidAssessmentStatus):
 		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_request", "status must be learned, partly_learned, not_learned, or not_assessed")
+	case errors.Is(err, models.ErrInvalidSpeakers):
+		writeError(w, r, h.logger, http.StatusBadRequest, "invalid_speakers", "the roles must change and give at least one teacher and one student")
+	case errors.Is(err, models.ErrReportNotRetryable):
+		writeError(w, r, h.logger, http.StatusConflict, "report_not_retryable", "the report is ready, is being written or has no analysis")
 	case errors.Is(err, services.ErrLessonNotRetryable):
-		writeError(w, r, h.logger, http.StatusConflict, "lesson_not_retryable", "lesson is not failed and cannot be retried")
+		writeError(w, r, h.logger, http.StatusConflict, "lesson_not_retryable", "lesson cannot be processed again in its current state")
 	case errors.Is(err, services.ErrLessonFileTooLarge):
 		writeError(w, r, h.logger, http.StatusRequestEntityTooLarge, "file_too_large", "lesson file must not exceed 2 GiB")
 	case errors.Is(err, services.ErrUnsupportedLessonFile):

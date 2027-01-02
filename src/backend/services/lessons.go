@@ -34,6 +34,9 @@ type LessonRepository interface {
 	LessonUpload(context.Context, string, models.User) (models.LessonUploadRecord, error)
 	CompleteLessonUpload(context.Context, string, models.User) (models.LessonProcessingData, bool, error)
 	RetryLesson(context.Context, string, models.User) (models.LessonProcessingData, error)
+	CorrectLessonSpeakers(context.Context, string, []models.TranscriptSpeaker, models.User) (models.LessonProcessingData, error)
+	RetryLessonReport(context.Context, string, models.User) (processing.WriteReportsJob, error)
+	RecordReportQueued(context.Context, string, time.Time) error
 	FailLesson(context.Context, string, string) error
 	ListLessons(context.Context, models.User, string) ([]models.Lesson, error)
 	GetLesson(context.Context, string, models.User) (models.Lesson, error)
@@ -54,6 +57,7 @@ type LessonObjectStore interface {
 
 type LessonTaskPublisher interface {
 	PublishProcessLesson(context.Context, processing.ProcessLessonJob) error
+	PublishWriteReports(context.Context, processing.WriteReportsJob) error
 }
 
 type LessonService struct {
@@ -67,6 +71,10 @@ type LessonService struct {
 type LessonAudioResponse struct {
 	URL       string    `json:"url"`
 	ExpiresAt time.Time `json:"expires_at"`
+}
+
+type CorrectSpeakersInput struct {
+	Speakers []models.TranscriptSpeaker `json:"speakers"`
 }
 
 type UpdateTopicAssessmentInput struct {
@@ -315,11 +323,11 @@ func (s *LessonService) UpdateTopicAssessment(
 }
 
 func (s *LessonService) AudioURL(ctx context.Context, accessToken, lessonID string) (LessonAudioResponse, error) {
-	teacher, err := s.teacher(ctx, accessToken)
+	user, err := s.user(ctx, accessToken, "teacher", "student")
 	if err != nil {
 		return LessonAudioResponse{}, err
 	}
-	objectKey, err := s.lessons.LessonAudioObjectKey(ctx, strings.TrimSpace(lessonID), teacher)
+	objectKey, err := s.lessons.LessonAudioObjectKey(ctx, strings.TrimSpace(lessonID), user)
 	if errors.Is(err, models.ErrNotFound) || errors.Is(err, models.ErrConsentRequired) {
 		return LessonAudioResponse{}, err
 	}
@@ -340,10 +348,64 @@ func (s *LessonService) Retry(ctx context.Context, accessToken, lessonID string)
 		return models.Lesson{}, err
 	}
 	data, err := s.lessons.RetryLesson(ctx, strings.TrimSpace(lessonID), teacher)
+	return s.requeue(ctx, data, err)
+}
+
+// CorrectSpeakers changes who is the teacher and who is the student in the transcript and starts
+// the analysis again. The worker takes the recognised speech from its checkpoint.
+func (s *LessonService) CorrectSpeakers(
+	ctx context.Context, accessToken, lessonID string, input CorrectSpeakersInput,
+) (models.Lesson, error) {
+	teacher, err := s.teacher(ctx, accessToken)
+	if err != nil {
+		return models.Lesson{}, err
+	}
+	labels := make(map[string]bool, len(input.Speakers))
+	for _, speaker := range input.Speakers {
+		if speaker.Label == "" || labels[speaker.Label] || speaker.Role != "teacher" && speaker.Role != "student" {
+			return models.Lesson{}, models.ErrInvalidSpeakers
+		}
+		labels[speaker.Label] = true
+	}
+	if len(labels) == 0 {
+		return models.Lesson{}, models.ErrInvalidSpeakers
+	}
+	data, err := s.lessons.CorrectLessonSpeakers(ctx, strings.TrimSpace(lessonID), input.Speakers, teacher)
+	return s.requeue(ctx, data, err)
+}
+
+// RetryReport orders the report again without a new analysis.
+func (s *LessonService) RetryReport(ctx context.Context, accessToken, lessonID string) (models.Lesson, error) {
+	teacher, err := s.teacher(ctx, accessToken)
+	if err != nil {
+		return models.Lesson{}, err
+	}
+	job, err := s.lessons.RetryLessonReport(ctx, strings.TrimSpace(lessonID), teacher)
+	if errors.Is(err, models.ErrNotFound) || errors.Is(err, models.ErrConsentRequired) || errors.Is(err, models.ErrReportNotRetryable) {
+		return models.Lesson{}, err
+	}
+	if err != nil {
+		return models.Lesson{}, errors.Join(ErrLessonDependency, err)
+	}
+	job.MessageID, err = newUUID()
+	if err != nil {
+		return models.Lesson{}, fmt.Errorf("%w: generate report task ID: %v", ErrLessonDependency, err)
+	}
+	job.SchemaVersion, job.Type, job.CreatedAt = "1.2", "write_reports", s.now().UTC()
+	if err := s.publisher.PublishWriteReports(ctx, job); err != nil {
+		return models.Lesson{}, fmt.Errorf("%w: publish lesson reports task: %v", ErrLessonDependency, err)
+	}
+	if err := s.lessons.RecordReportQueued(ctx, job.LessonID, job.CreatedAt); err != nil {
+		return models.Lesson{}, errors.Join(ErrLessonDependency, err)
+	}
+	return s.Get(ctx, accessToken, lessonID)
+}
+
+func (s *LessonService) requeue(ctx context.Context, data models.LessonProcessingData, err error) (models.Lesson, error) {
 	if errors.Is(err, models.ErrLessonUploadUnavailable) {
 		return models.Lesson{}, ErrLessonNotRetryable
 	}
-	if errors.Is(err, models.ErrNotFound) || errors.Is(err, models.ErrConsentRequired) {
+	if errors.Is(err, models.ErrNotFound) || errors.Is(err, models.ErrConsentRequired) || errors.Is(err, models.ErrInvalidSpeakers) {
 		return models.Lesson{}, err
 	}
 	if err != nil {
@@ -370,6 +432,10 @@ func (s *LessonService) publishProcessingJob(ctx context.Context, data models.Le
 	for _, material := range data.Materials {
 		materials = append(materials, processing.LessonMaterial{ObjectKey: material.ObjectKey, FileName: material.FileName})
 	}
+	var speakers []processing.TranscriptSpeaker
+	for _, speaker := range data.Speakers {
+		speakers = append(speakers, processing.TranscriptSpeaker{Label: speaker.Label, Role: speaker.Role})
+	}
 	job := processing.ProcessLessonJob{
 		MessageID:       data.Lesson.ID,
 		SchemaVersion:   "1.2",
@@ -384,7 +450,8 @@ func (s *LessonService) publishProcessingJob(ctx context.Context, data models.Le
 			{Name: data.TeacherName, Label: models.TeacherLabel},
 			{Name: data.StudentName, Label: models.StudentLabel},
 		},
-		Denoise: data.Lesson.DenoiseEnabled,
+		Denoise:  data.Lesson.DenoiseEnabled,
+		Speakers: speakers,
 	}
 	if err := s.publisher.PublishProcessLesson(ctx, job); err != nil {
 		return fmt.Errorf("%w: publish lesson processing task: %v", ErrLessonDependency, err)

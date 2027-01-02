@@ -244,17 +244,26 @@ func saveLessonTranscript(ctx context.Context, tx pgx.Tx, event processing.Event
 	if _, err := tx.Exec(ctx, `DELETE FROM transcript_segments WHERE lesson_id = $1`, *event.LessonID); err != nil {
 		return fmt.Errorf("replace transcript segments: %w", err)
 	}
+	corrected, err := correctedSpeakers(ctx, tx, *event.LessonID)
+	if err != nil {
+		return err
+	}
+	roles := correctedRoles(transcript.Speakers, corrected)
 	if _, err := tx.Exec(ctx, `DELETE FROM speakers WHERE lesson_id = $1`, *event.LessonID); err != nil {
 		return fmt.Errorf("replace transcript speakers: %w", err)
 	}
 	speakerIDs := make(map[string]string, len(transcript.Speakers))
 	for _, speaker := range transcript.Speakers {
 		var speakerID string
+		role, isCorrected := roles[speaker.Label]
+		if !isCorrected {
+			role = speaker.Role
+		}
 		err := tx.QueryRow(ctx, `
-			INSERT INTO speakers (lesson_id, label, role)
-			VALUES ($1, $2, $3::speaker_role)
+			INSERT INTO speakers (lesson_id, label, role, is_corrected)
+			VALUES ($1, $2, $3::speaker_role, $4)
 			RETURNING id::text
-		`, *event.LessonID, speaker.Label, speaker.Role).Scan(&speakerID)
+		`, *event.LessonID, speaker.Label, role, isCorrected).Scan(&speakerID)
 		if err != nil {
 			return fmt.Errorf("save transcript speaker: %w", err)
 		}
@@ -278,6 +287,24 @@ func saveLessonTranscript(ctx context.Context, tx pgx.Tx, event processing.Event
 		}
 	}
 	return nil
+}
+
+// correctedRoles keeps the correction of the teacher in a new transcript. It is nil when the
+// labels differ: then they may mean other people.
+func correctedRoles(found []processing.TranscriptSpeaker, corrected []models.TranscriptSpeaker) map[string]string {
+	if len(found) != len(corrected) {
+		return nil
+	}
+	roles := make(map[string]string, len(corrected))
+	for _, speaker := range corrected {
+		roles[speaker.Label] = speaker.Role
+	}
+	for _, speaker := range found {
+		if _, ok := roles[speaker.Label]; !ok {
+			return nil
+		}
+	}
+	return roles
 }
 
 func saveLessonAnalysis(ctx context.Context, tx pgx.Tx, event processing.Event) error {

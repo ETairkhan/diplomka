@@ -284,7 +284,7 @@ func TestLessonListValidatesStatusAndPassesTeacherScope(t *testing.T) {
 	}
 }
 
-func TestLessonAudioURLIsShortLivedAndTeacherOnly(t *testing.T) {
+func TestLessonAudioURLIsShortLivedAndForTeacherAndStudent(t *testing.T) {
 	repository := &fakeLessonRepository{audioObjectKey: "lessons/lesson-id/original.mp3"}
 	objects := &fakeLessonObjects{downloadURL: "https://minio.test/signed-audio"}
 	service, err := NewLessonService(
@@ -307,9 +307,13 @@ func TestLessonAudioURLIsShortLivedAndTeacherOnly(t *testing.T) {
 		t.Fatalf("unexpected signed audio URL: response=%+v object=%+v", audio, objects)
 	}
 
+	service.users = fixedCurrentUsers{user: models.User{ID: "student-id", Role: "student"}}
+	if _, err := service.AudioURL(context.Background(), "student-token", "lesson-id"); err != nil {
+		t.Fatalf("student gets the recording: %v", err)
+	}
 	service.users = fixedCurrentUsers{user: models.User{ID: "parent-id", Role: "parent"}}
 	if _, err := service.AudioURL(context.Background(), "parent-token", "lesson-id"); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("expected non-teacher audio request to be forbidden, got %v", err)
+		t.Fatalf("expected parent audio request to be forbidden, got %v", err)
 	}
 }
 
@@ -365,6 +369,7 @@ func TestRetryLessonRejectsLessonsThatAreNotFailed(t *testing.T) {
 
 type fakeLessonRepository struct {
 	report         models.LessonReport
+	reportsQueued  int
 	err            error
 	completeErr    error
 	calls          int
@@ -438,6 +443,23 @@ func (f *fakeLessonRepository) UpdateLessonTopicAssessment(context.Context, stri
 	return f.analysis, f.err
 }
 
+func (f *fakeLessonRepository) CorrectLessonSpeakers(
+	_ context.Context, _ string, speakers []models.TranscriptSpeaker, _ models.User,
+) (models.LessonProcessingData, error) {
+	data := f.processingData
+	data.Speakers = speakers
+	return data, f.err
+}
+
+func (f *fakeLessonRepository) RetryLessonReport(context.Context, string, models.User) (processing.WriteReportsJob, error) {
+	return processing.WriteReportsJob{LessonID: "lesson-id"}, f.err
+}
+
+func (f *fakeLessonRepository) RecordReportQueued(context.Context, string, time.Time) error {
+	f.reportsQueued++
+	return nil
+}
+
 func (f *fakeLessonRepository) GetLessonReport(context.Context, string, models.User) (models.LessonReport, error) {
 	return f.report, f.err
 }
@@ -489,8 +511,14 @@ func (*fakeLessonObjects) RemovePrefix(context.Context, string) error {
 }
 
 type fakeLessonPublisher struct {
-	job processing.ProcessLessonJob
-	err error
+	reports []processing.WriteReportsJob
+	job     processing.ProcessLessonJob
+	err     error
+}
+
+func (f *fakeLessonPublisher) PublishWriteReports(_ context.Context, job processing.WriteReportsJob) error {
+	f.reports = append(f.reports, job)
+	return f.err
 }
 
 func (f *fakeLessonPublisher) PublishProcessLesson(_ context.Context, job processing.ProcessLessonJob) error {
@@ -553,5 +581,49 @@ func TestLessonReportIsForStudentAndParent(t *testing.T) {
 		if _, err := service.Report(context.Background(), "token", "lesson-id"); !errors.Is(err, ErrLessonDependency) {
 			t.Fatalf("%s with a broken database: %v", role, err)
 		}
+	}
+}
+
+func TestTeacherCorrectsSpeakersAndOrdersTheReportAgain(t *testing.T) {
+	repository := &fakeLessonRepository{processingData: models.LessonProcessingData{Lesson: models.Lesson{ID: "lesson-id", Status: "queued"}}}
+	publisher := &fakeLessonPublisher{}
+	service, err := NewLessonService(
+		fixedCurrentUsers{user: models.User{ID: "teacher-id", Role: "teacher"}}, repository, &fakeLessonObjects{}, publisher)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	speakers := []models.TranscriptSpeaker{{Label: "A", Role: "student"}, {Label: "B", Role: "teacher"}}
+	lesson, err := service.CorrectSpeakers(ctx, "token", "lesson-id", CorrectSpeakersInput{Speakers: speakers})
+	if err != nil || lesson.Status != "queued" || len(publisher.job.Speakers) != 2 || publisher.job.Speakers[1].Role != "teacher" {
+		t.Fatalf("lesson = %+v, job = %+v, error = %v", lesson, publisher.job, err)
+	}
+	for _, invalid := range [][]models.TranscriptSpeaker{
+		nil, {{Label: "A", Role: "unknown"}}, {{Label: "", Role: "teacher"}}, {speakers[0], speakers[0]},
+	} {
+		if _, err := service.CorrectSpeakers(ctx, "token", "lesson-id", CorrectSpeakersInput{Speakers: invalid}); !errors.Is(err, models.ErrInvalidSpeakers) {
+			t.Fatalf("%+v: %v", invalid, err)
+		}
+	}
+	if _, err := service.RetryReport(ctx, "token", "lesson-id"); err != nil {
+		t.Fatal(err)
+	}
+	if len(publisher.reports) != 1 || publisher.reports[0].Type != "write_reports" || publisher.reports[0].MessageID == "" || repository.reportsQueued != 1 {
+		t.Fatalf("reports = %+v, queued = %d", publisher.reports, repository.reportsQueued)
+	}
+	publisher.err = errors.New("queue is down")
+	if _, err := service.RetryReport(ctx, "token", "lesson-id"); !errors.Is(err, ErrLessonDependency) || repository.reportsQueued != 1 {
+		t.Fatalf("queue is down: %v, queued = %d", err, repository.reportsQueued)
+	}
+	repository.err = models.ErrReportNotRetryable
+	if _, err := service.RetryReport(ctx, "token", "lesson-id"); !errors.Is(err, models.ErrReportNotRetryable) {
+		t.Fatal(err)
+	}
+	service.users = fixedCurrentUsers{user: models.User{ID: "student-id", Role: "student"}}
+	if _, err := service.RetryReport(ctx, "token", "lesson-id"); !errors.Is(err, ErrForbidden) {
+		t.Fatal(err)
+	}
+	if _, err := service.CorrectSpeakers(ctx, "token", "lesson-id", CorrectSpeakersInput{Speakers: speakers}); !errors.Is(err, ErrForbidden) {
+		t.Fatal(err)
 	}
 }

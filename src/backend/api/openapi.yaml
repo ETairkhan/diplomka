@@ -389,6 +389,7 @@ paths:
     post:
       operationId: acceptInvitation
       summary: Accept an invitation and create the invited account
+      description: A parent who already has an account in the organization sends the current password, and the child is linked to that account. The profile does not change. A wrong password gives 401 and counts as a failed login.
       parameters:
         - name: token
           in: path
@@ -403,7 +404,7 @@ paths:
               $ref: "#/components/schemas/AcceptInvitationRequest"
       responses:
         "201":
-          description: Account created and signed in; refresh token is set in an HttpOnly cookie.
+          description: Account created or linked and signed in; refresh token is set in an HttpOnly cookie.
           headers:
             Set-Cookie:
               $ref: "#/components/headers/RefreshCookie"
@@ -413,6 +414,14 @@ paths:
                 $ref: "#/components/schemas/AuthResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: Too many failed login attempts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "409":
           $ref: "#/components/responses/Conflict"
         "410":
@@ -1342,7 +1351,7 @@ paths:
     get:
       operationId: getLessonAudioUrl
       summary: Get a short-lived signed audio playback URL
-      description: Returns a private audio URL that expires after 15 minutes. Active processing consent is required.
+      description: Returns a private audio URL that expires after 15 minutes to the assigned teacher or to the student of the lesson. Active processing consent is required.
       security:
         - bearerAuth: []
       parameters:
@@ -1369,6 +1378,110 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /lessons/{lesson_id}/report/retry:
+    post:
+      operationId: retryLessonReport
+      summary: Order the lesson report again
+      description: For a report that was not written, or was written before the student got a parent. The analysis does not change and the lesson stays completed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "202":
+          description: Report queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller is not the assigned teacher or processing consent is not active.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The report is ready, is being written or the lesson has no analysis.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /lessons/{lesson_id}/speakers:
+    patch:
+      operationId: correctLessonSpeakers
+      summary: Correct the speaker roles and analyse the lesson again
+      description: Labels come from the transcript; speakers that are left out keep their role. The result needs at least one teacher and one student. The lesson is queued again, and the new analysis replaces the old one together with the confirmed topic statuses and the report.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [speakers]
+              properties:
+                speakers:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [label, role]
+                    properties:
+                      label:
+                        type: string
+                      role:
+                        type: string
+                        enum: [teacher, student]
+      responses:
+        "202":
+          description: Roles saved and the lesson queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller is not the assigned teacher or processing consent is not active.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The lesson is being processed or has no uploaded recording.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
@@ -1642,7 +1755,7 @@ components:
           enum: [active, inactive]
     InvitationInfo:
       type: object
-      required: [email, role, org_name, inviter_name]
+      required: [email, role, org_name, inviter_name, account_exists]
       properties:
         email:
           type: string
@@ -1656,6 +1769,9 @@ components:
           type: string
         student_name:
           type: string
+        account_exists:
+          type: boolean
+          description: True when the parent already has an account here. The invitation then links one more child, and the accept request needs the current password.
     AcceptInvitationRequest:
       type: object
       required: [password, report_language]
