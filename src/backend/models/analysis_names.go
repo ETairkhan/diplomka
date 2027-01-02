@@ -22,14 +22,7 @@ var participantLabel = regexp.MustCompile(
 // keeps the labels, so the stored analysis stays anonymised. Topic titles are not changed:
 // they are written by the teacher and never had labels.
 func (a *LessonAnalysis) RestoreNames(teacher, student string) error {
-	restore := func(text string) string {
-		return participantLabel.ReplaceAllStringFunc(text, func(match string) string {
-			if strings.HasPrefix(match, TeacherLabel) {
-				return teacher
-			}
-			return student
-		})
-	}
+	restore := func(text string) string { return restoreNames(text, teacher, student) }
 	a.Summary = restore(a.Summary)
 	for i, recommendation := range a.Recommendations {
 		var text string
@@ -52,6 +45,15 @@ func (a *LessonAnalysis) RestoreNames(teacher, student string) error {
 		}
 	}
 	return nil
+}
+
+func restoreNames(text, teacher, student string) string {
+	return participantLabel.ReplaceAllStringFunc(text, func(match string) string {
+		if strings.HasPrefix(match, TeacherLabel) {
+			return teacher
+		}
+		return student
+	})
 }
 
 func restoreFields(items []json.RawMessage, restore func(string) string, fields ...string) error {

@@ -364,6 +364,7 @@ func TestRetryLessonRejectsLessonsThatAreNotFailed(t *testing.T) {
 }
 
 type fakeLessonRepository struct {
+	report         models.LessonReport
 	err            error
 	completeErr    error
 	calls          int
@@ -435,6 +436,10 @@ func (f *fakeLessonRepository) GetLessonAnalysis(context.Context, string, models
 
 func (f *fakeLessonRepository) UpdateLessonTopicAssessment(context.Context, string, string, string, models.User) (models.LessonAnalysis, error) {
 	return f.analysis, f.err
+}
+
+func (f *fakeLessonRepository) GetLessonReport(context.Context, string, models.User) (models.LessonReport, error) {
+	return f.report, f.err
 }
 
 func (f *fakeLessonRepository) LessonAudioObjectKey(context.Context, string, models.User) (string, error) {
@@ -518,5 +523,35 @@ func TestLessonListIsOpenToStudentAndParentOnly(t *testing.T) {
 				t.Fatalf("analysis for %s: %v", role, err)
 			}
 		})
+	}
+}
+
+func TestLessonReportIsForStudentAndParent(t *testing.T) {
+	for role, want := range map[string]error{
+		"student": nil, "parent": nil, "teacher": ErrForbidden, "org_admin": ErrForbidden,
+	} {
+		repository := &fakeLessonRepository{report: models.LessonReport{Title: "Travel"}}
+		service, err := NewLessonService(
+			fixedCurrentUsers{user: models.User{ID: "user-id", OrganizationID: "org-id", Role: role}},
+			repository, &fakeLessonObjects{}, &fakeLessonPublisher{},
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		report, err := service.Report(context.Background(), "token", " lesson-id ")
+		if !errors.Is(err, want) || want == nil && report.Title != "Travel" {
+			t.Fatalf("%s: report = %+v, error = %v", role, report, err)
+		}
+		if want != nil {
+			continue
+		}
+		repository.err = models.ErrNotFound
+		if _, err := service.Report(context.Background(), "token", "lesson-id"); !errors.Is(err, models.ErrNotFound) || errors.Is(err, ErrLessonDependency) {
+			t.Fatalf("%s without a report: %v", role, err)
+		}
+		repository.err = errors.New("database is down")
+		if _, err := service.Report(context.Background(), "token", "lesson-id"); !errors.Is(err, ErrLessonDependency) {
+			t.Fatalf("%s with a broken database: %v", role, err)
+		}
 	}
 }

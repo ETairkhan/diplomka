@@ -111,7 +111,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("configure lesson upload service: %w", err)
 	}
-	mlEvents, err := services.NewMLEventService(postgres, audioObjects)
+	mlEvents, err := services.NewMLEventService(postgres, audioObjects, rabbitMQ)
 	if err != nil {
 		return fmt.Errorf("configure ML event processing: %w", err)
 	}

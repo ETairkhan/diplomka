@@ -1262,6 +1262,37 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
+  /lessons/{lesson_id}/report:
+    get:
+      operationId: getLessonReport
+      summary: Get the lesson report for a student or a parent
+      description: A student reads the report about their own lesson, a parent about a lesson of a linked child. Other roles get 403. The report has no remarks for the teacher. 404 means that the report is not written yet or the lesson belongs to somebody else.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Report in the language of the reader.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonReport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /lessons/{lesson_id}/topics/{topic_id}:
     patch:
       operationId: updateLessonTopicAssessment
@@ -2094,6 +2125,37 @@ components:
           type: integer
           format: int64
           minimum: 0
+    LessonReport:
+      type: object
+      required: [title, summary, duration_ms, topics]
+      properties:
+        title:
+          type: string
+        summary:
+          type: string
+        duration_ms:
+          type: integer
+          format: int64
+          minimum: 0
+        topics:
+          type: array
+          items:
+            type: object
+            required: [topic_id, title, index]
+            properties:
+              topic_id:
+                type: string
+                format: uuid
+              title:
+                type: string
+              index:
+                type: [number, "null"]
+                minimum: 0
+                maximum: 100
+                description: Null when the topic was not assessed.
+              advice:
+                type: string
+                description: Only for the student and only when there is an advice for the topic.
     LessonAnalysis:
       type: object
       required: [lesson_id, summary, outside_material, recommendations, topics]

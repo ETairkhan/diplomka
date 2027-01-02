@@ -39,6 +39,7 @@ type LessonRepository interface {
 	GetLesson(context.Context, string, models.User) (models.Lesson, error)
 	GetLessonTranscript(context.Context, string, models.User) (models.LessonTranscript, error)
 	GetLessonAnalysis(context.Context, string, models.User) (models.LessonAnalysis, error)
+	GetLessonReport(context.Context, string, models.User) (models.LessonReport, error)
 	UpdateLessonTopicAssessment(context.Context, string, string, string, models.User) (models.LessonAnalysis, error)
 	LessonAudioObjectKey(context.Context, string, models.User) (string, error)
 }
@@ -273,6 +274,21 @@ func (s *LessonService) Analysis(ctx context.Context, accessToken, lessonID stri
 		return models.LessonAnalysis{}, errors.Join(ErrLessonDependency, err)
 	}
 	return analysis, nil
+}
+
+func (s *LessonService) Report(ctx context.Context, accessToken, lessonID string) (models.LessonReport, error) {
+	user, err := s.user(ctx, accessToken, "student", "parent")
+	if err != nil {
+		return models.LessonReport{}, err
+	}
+	report, err := s.lessons.GetLessonReport(ctx, strings.TrimSpace(lessonID), user)
+	if errors.Is(err, models.ErrNotFound) {
+		return models.LessonReport{}, err
+	}
+	if err != nil {
+		return models.LessonReport{}, errors.Join(ErrLessonDependency, err)
+	}
+	return report, nil
 }
 
 func (s *LessonService) UpdateTopicAssessment(

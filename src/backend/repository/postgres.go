@@ -1694,14 +1694,7 @@ func (p *Postgres) ListLessons(ctx context.Context, user models.User, status str
 		  AND ($3 = '' OR lesson.status::text = $3)
 		  AND (
 		    ($4 = 'teacher' AND enrollment.teacher_id = $1)
-		    OR ($4 = 'student' AND student.user_id = $1)
-		    OR (
-		      $4 = 'parent'
-		      AND EXISTS (
-		        SELECT 1 FROM parent_students AS link
-		        WHERE link.parent_id = $1 AND link.student_id = student.id
-		      )
-		    )
+		    OR `+ownLessonOfStudentOrParent+`
 		  )
 		ORDER BY lesson.lesson_date DESC, lesson.created_at DESC, lesson.id
 	`, user.ID, user.OrganizationID, status, user.Role)
@@ -1735,6 +1728,18 @@ func (p *Postgres) GetLesson(ctx context.Context, lessonID string, teacher model
 	}
 	return lesson, nil
 }
+
+// The user is $1 and the role is $4.
+const ownLessonOfStudentOrParent = `
+	($4 = 'student' AND student.user_id = $1)
+	OR (
+	  $4 = 'parent'
+	  AND EXISTS (
+	    SELECT 1 FROM parent_students AS link
+	    WHERE link.parent_id = $1 AND link.student_id = student.id
+	  )
+	)
+`
 
 const lessonSelect = `
 	SELECT lesson.id::text, lesson.enrollment_id::text, student.id::text, enrollment.subject_id::text,
