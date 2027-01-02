@@ -53,6 +53,7 @@ function createLesson(
 ): Lesson {
     return {
         id,
+        enrollment_id: student_id + "-" + subject_id,
         student_id,
         subject_id,
         lesson_date,
@@ -60,6 +61,7 @@ function createLesson(
         status: "completed",
         processing_stage: "report_generation",
         processing_state: "completed",
+        created_at: lesson_date + "T12:00:00Z",
     };
 }
 
@@ -74,15 +76,17 @@ function moveOn(lesson: Lesson) {
         lesson.processing_state = "processing";
         return;
     }
+    if (lesson.status === "completed") {
+        lesson.processing_state = "completed";
+        return;
+    }
     if (lesson.status !== "processing") {
         return;
     }
-    const next = stages[stages.indexOf(lesson.processing_stage!) + 1];
-    if (next) {
-        lesson.processing_stage = next;
-    } else {
+    lesson.processing_stage = stages[stages.indexOf(lesson.processing_stage!) + 1];
+    // The server does not wait for the reports to call a lesson completed.
+    if (lesson.processing_stage === "report_generation") {
         lesson.status = "completed";
-        lesson.processing_state = "completed";
     }
 }
 
@@ -105,9 +109,10 @@ export const lessonHandlers = [
 
     http.get<{ id: string }>(`${API_URL}/lessons/:id/report`, ({ params, request }) =>
         lessons.some(
-            ({ id, status, student_id }) =>
+            ({ id, processing_stage, processing_state, student_id }) =>
                 id === params.id &&
-                status === "completed" &&
+                processing_stage === "report_generation" &&
+                processing_state === "completed" &&
                 ownStudentsOf(request)?.includes(student_id)
         )
             ? HttpResponse.json(isParent(request) ? parentReportOf(params.id) : reportOf(params.id))

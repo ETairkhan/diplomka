@@ -1,34 +1,30 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, FileText } from "lucide-react";
-import type { Lesson } from "@/api/lessons";
+import type { Lesson, LessonReport } from "@/api/lessons";
 import { formatDay } from "@/lib/dates";
-import { isInProgress } from "@/pages/lessons/steps";
+import whyNoReport from "@/pages/student/whyNoReport";
 
 type Props = {
     lesson: Lesson;
-    title?: string;
+    report?: LessonReport;
     subject?: string;
 };
 
-function ReportRow({ lesson, title, subject }: Props) {
+function ReportRow({ lesson, report, subject }: Props) {
     const { t } = useTranslation();
     const date = formatDay(lesson.lesson_date);
     const note = [date, subject].filter(Boolean).join(" · ");
+    const reason = whyNoReport(lesson, report);
 
-    if (lesson.status !== "completed") {
+    if (reason) {
         return (
             <li className="flex min-h-16 items-center gap-4 py-2.5 text-sm text-slate-600">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
                     <FileText className="size-4" />
                 </span>
                 <div>
-                    <p>
-                        {t(
-                            "myLessons.title_" +
-                                (isInProgress(lesson) ? "processing" : lesson.status)
-                        )}
-                    </p>
+                    <p>{t("myLessons.title_" + reason)}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>
                 </div>
             </li>
@@ -46,7 +42,7 @@ function ReportRow({ lesson, title, subject }: Props) {
                 </span>
                 <div className="min-w-0 flex-1 wrap-anywhere">
                     <p className="font-medium group-hover:text-primary">
-                        {title || t("studentCard.lessonOn", { date })}
+                        {report?.title ?? t("studentCard.lessonOn", { date })}
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>
                 </div>

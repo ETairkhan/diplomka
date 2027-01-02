@@ -22,7 +22,7 @@ function StudentProgress({ student }: Props) {
     const [params, setParams] = useSearchParams();
     const allLessons = useLessons();
     const lessons = allLessons.data?.filter(({ student_id }) => student_id === student.id);
-    const results = useResults("results", getLessonAnalysis, lessons);
+    const results = useResults("results", ({ id }) => getLessonAnalysis(id), lessons);
 
     if (!lessons) {
         return <LoadState failed={allLessons.isError} onRetry={() => allLessons.refetch()} />;

@@ -15,6 +15,9 @@ export type History = {
     date: string;
     subject_id?: string;
     status?: string;
+    stage?: string;
+    state?: string;
+    created_at?: string;
     topics?: [title: string, index: number | null, advice?: string][];
 }[];
 
@@ -33,30 +36,37 @@ export function setLessons(lessons: History) {
     server.use(
         http.get(`${API_URL}/lessons`, () =>
             HttpResponse.json(
-                lessons.map(({ date, subject_id = "1", status = "completed" }) => ({
-                    id: date,
+                lessons.map((lesson) => ({
+                    id: lesson.date,
+                    enrollment_id: "1-" + (lesson.subject_id ?? "1"),
                     student_id: "1",
-                    subject_id,
-                    lesson_date: date,
+                    subject_id: lesson.subject_id ?? "1",
+                    lesson_date: lesson.date,
                     language: "mixed",
-                    status,
+                    status: lesson.status ?? "completed",
+                    processing_stage: lesson.stage,
+                    processing_state: lesson.state,
+                    created_at: lesson.created_at ?? new Date().toISOString(),
                 }))
             )
         ),
-        http.get(`${API_URL}/lessons/:id/report`, ({ params }) =>
-            HttpResponse.json({
+        http.get(`${API_URL}/lessons/:id/report`, ({ params }) => {
+            const { stage, state, topics } = lessons.find(({ date }) => date === params.id)!;
+            // The server writes the report only after the analysis.
+            if (stage === "analysis" || (stage && state !== "completed")) {
+                return new HttpResponse(null, { status: 404 });
+            }
+            return HttpResponse.json({
                 title: "Путешествия",
                 summary: "Говорили о поездках.",
                 duration_ms: 3_734_000,
-                topics: lessons
-                    .find(({ date }) => date === params.id)!
-                    .topics!.map(([title, index, advice = ""]) => ({
-                        topic_id: title,
-                        title,
-                        index,
-                        advice,
-                    })),
-            })
-        )
+                topics: topics!.map(([title, index, advice = ""]) => ({
+                    topic_id: title,
+                    title,
+                    index,
+                    advice,
+                })),
+            });
+        })
     );
 }

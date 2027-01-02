@@ -15,7 +15,7 @@ type Props = {
 function LessonCard({ lesson, report, about }: Props) {
     const { t } = useTranslation();
     const date = formatDay(lesson.lesson_date);
-    const title = report?.title || t("studentCard.lessonOn", { date });
+    const title = report?.title ?? t("studentCard.lessonOn", { date });
     const minutes = report && Math.round(report.duration_ms / 60_000);
     const statuses =
         report?.topics.flatMap(({ index }) => (index === null ? [] : getStatus(index))) ?? [];
@@ -30,7 +30,7 @@ function LessonCard({ lesson, report, about }: Props) {
                     .join(" · ")}
             </p>
             <h3 className="mt-1 text-base font-semibold">{title}</h3>
-            {report?.summary && <p className="mt-2 text-slate-600">{report.summary}</p>}
+            {report && <p className="mt-2 text-slate-600">{report.summary}</p>}
             <div className="mt-auto pt-4">
                 {statuses.length > 0 && (
                     <p className="mb-4 flex flex-wrap gap-2">

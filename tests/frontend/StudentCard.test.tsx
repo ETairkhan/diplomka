@@ -87,6 +87,8 @@ function setLessons(lessons: History) {
                 lessons.map(
                     ({ date, student_id = "1", subject_id = "1", status = "completed" }) => ({
                         id: date,
+                        enrollment_id: student_id + "-" + subject_id,
+                        created_at: "2026-12-16T10:00:00Z",
                         student_id,
                         subject_id,
                         lesson_date: date,

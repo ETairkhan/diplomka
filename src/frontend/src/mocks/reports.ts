@@ -30,6 +30,8 @@ const advice: Record<string, string> = {
         "Если есть точное время — last summer, yesterday — нужен Past Simple.",
     "Irregular verbs": "Повтори формы: buy — bought — bought, go — went — gone.",
     "Present Perfect": "После have и has нужна третья форма глагола: she has never seen the sea.",
+    "Questions «Have you ever…?»": "Задай такие вопросы трём друзьям и запиши ответы.",
+    "Vocabulary: Travel": "Опиши новыми словами ещё одну поездку.",
 };
 
 export function reportOf(lessonId: string): LessonReport {

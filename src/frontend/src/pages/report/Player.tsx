@@ -16,11 +16,13 @@ import Wave from "./Wave";
 const speeds = [1, 1.25, 1.5, 2];
 
 type Props = {
-    topics: AssessedTopic[];
-    children: ReactNode;
+    topics?: AssessedTopic[];
+    // The text is closed for a student, so the length of the recording comes from the report.
+    duration?: number;
+    children?: ReactNode;
 };
 
-function Player({ topics, children }: Props) {
+function Player({ topics, duration, children }: Props) {
     const { t } = useTranslation();
     const { lessonId = "" } = useParams();
     const [moment, setMoment] = useState<Moment>();
@@ -29,11 +31,13 @@ function Player({ topics, children }: Props) {
         queryKey: ["transcript", lessonId],
         queryFn: () => getTranscript(lessonId),
         staleTime: Infinity,
+        enabled: duration === undefined,
     });
+    const total = duration ?? transcript.data?.duration_ms;
     const { audio, link, isPlaying, isBroken, play, pause, seek, setRate, renewLink, events } =
         useRecording(lessonId);
 
-    const canPlay = link.isSuccess && transcript.isSuccess && !isBroken;
+    const canPlay = link.isSuccess && total !== undefined && !isBroken;
     const refusal = link.error instanceof ApiError ? link.error.status : 0;
     const closed = { 403: "report.noConsent", 404: "report.noRecording" }[refusal];
 
@@ -81,8 +85,9 @@ function Player({ topics, children }: Props) {
                     </Button>
                     <Wave
                         audio={audio}
+                        duration={total}
                         transcript={transcript.data}
-                        topics={topics}
+                        topics={topics ?? []}
                         onSeek={(ms) => {
                             setMoment(undefined);
                             seek(ms);
@@ -97,7 +102,7 @@ function Player({ topics, children }: Props) {
                         {t("report.speed", { value: speed.toLocaleString("ru") })}
                     </Button>
                 </section>
-            ) : link.isPending || transcript.isPending ? (
+            ) : link.isPending || transcript.isLoading ? (
                 <p className="mb-6 rounded-xl border bg-card px-5 py-8 text-sm text-muted-foreground">
                     {t("common.loading")}
                 </p>

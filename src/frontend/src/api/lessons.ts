@@ -5,6 +5,7 @@ import upload from "./upload";
 const lessonsResponse = z.array(
     z.object({
         id: z.string(),
+        enrollment_id: z.string(),
         student_id: z.string(),
         subject_id: z.string(),
         lesson_date: z.string(),
@@ -24,6 +25,7 @@ const lessonsResponse = z.array(
             .enum(["queued", "processing", "completed", "failed", "retrying"])
             .nullish(),
         error_message: z.string().nullish(),
+        created_at: z.string(),
     })
 );
 

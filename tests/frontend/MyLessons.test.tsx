@@ -1,12 +1,16 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { API_URL, login } from "@/api/client";
 import { renderAt, server, startServer } from "./helpers";
 import { english, math, setLessons, setSubjects } from "./studentHistory";
 import type { History } from "./studentHistory";
 
 startServer();
+
+afterEach(() => {
+    vi.useRealTimers();
+});
 
 const history: History = [
     { date: "2026-12-16", status: "processing" },
@@ -105,7 +109,9 @@ test("a lesson shows what it was about and opens the report", async () => {
     fireEvent.click(
         within(card).getByRole("link", { name: "Открыть отчёт, Путешествия, 14 декабря" })
     );
-    expect(await screen.findByRole("heading", { name: "Отчёт" })).toBeInTheDocument();
+    expect(
+        await screen.findByRole("heading", { name: "Английский язык · 14 декабря" })
+    ).toBeInTheDocument();
 });
 
 test.each([
@@ -179,8 +185,27 @@ test("a lesson without a report does not hide the other reports", async () => {
     await login("student@test.kz", "12345678");
     renderAt("/student");
     expect(await findSection("Мои темы")).toHaveTextContent("1 из 3 получается");
-    expect(getCard("Урок 7 декабря")).toHaveTextContent("7 декабряУрок 7 декабряОткрыть отчёт");
+    expect(getCard("Отчёта нет")).toHaveTextContent("7 декабря");
+    expect(screen.getAllByRole("link", { name: /Открыть отчёт/ })).toHaveLength(1);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test.each([
+    ["analysis", "completed"],
+    ["report_generation", "processing"],
+    ["report_generation", "retrying"],
+])("a report that is being written comes by itself, %s %s", async (stage, state) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const [lesson] = history.slice(1);
+    await openLessons([{ ...lesson, stage, state }]);
+    await screen.findByRole("heading", { name: "Отчёт ещё готовится" });
+    expect(getCard("Отчёт ещё готовится")).toHaveTextContent("14 декабря");
+    expect(screen.queryByRole("link", { name: /Открыть отчёт/ })).not.toBeInTheDocument();
+
+    setLessons([{ ...lesson, stage: "report_generation", state: "completed" }]);
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(await screen.findByRole("heading", { name: "Путешествия" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /готовится/ })).not.toBeInTheDocument();
 });
 
 test("the lessons can be loaded again after an error", async () => {

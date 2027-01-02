@@ -22,6 +22,7 @@ import Settings from "@/pages/settings/Settings";
 import Stub from "@/pages/Stub";
 import MyLessons from "@/pages/student/MyLessons";
 import MyMap from "@/pages/student/MyMap";
+import MyReport from "@/pages/student/MyReport";
 import StudentCard from "@/pages/student-card/StudentCard";
 import Students from "@/pages/students/Students";
 import Subjects from "@/pages/subjects/Subjects";
@@ -84,10 +85,7 @@ function App() {
                     "student",
                     <>
                         <Route path="lessons" element={<MyLessons />} />
-                        <Route
-                            path="lessons/:lessonId"
-                            element={<Stub title="studentCard.report" />}
-                        />
+                        <Route path="lessons/:lessonId" element={<MyReport />} />
                         <Route path="map" element={<MyMap />} />
                         <Route path="settings" element={<Settings />} />
                     </>

@@ -28,19 +28,19 @@ function speechPeaks({ duration_ms, segments }: Transcript): number[] {
 
 type Props = {
     audio: RefObject<HTMLAudioElement | null>;
-    transcript: Transcript;
+    duration: number;
+    transcript?: Transcript;
     topics: AssessedTopic[];
     onSeek: (ms: number) => void;
 };
 
-function Wave({ audio, transcript, topics, onSeek }: Props) {
+function Wave({ audio, duration, transcript, topics, onSeek }: Props) {
     const { t } = useTranslation();
     const { moment } = usePlayer();
     const container = useRef<HTMLDivElement>(null);
     const [position, setPosition] = useState(0);
-    const { duration_ms } = transcript;
-    const total = formatTime(duration_ms);
-    const place = (ms: number) => Math.min((ms / duration_ms) * 100, 100) + "%";
+    const total = formatTime(duration);
+    const place = (ms: number) => Math.min((ms / duration) * 100, 100) + "%";
 
     useEffect(() => {
         const media = audio.current!;
@@ -50,6 +50,9 @@ function Wave({ audio, transcript, topics, onSeek }: Props) {
     }, [audio]);
 
     useEffect(() => {
+        if (!transcript) {
+            return;
+        }
         let wave: WaveSurfer | undefined;
         let isClosed = false;
         import("wavesurfer.js").then(({ default: WaveSurfer }) => {
@@ -88,12 +91,23 @@ function Wave({ audio, transcript, topics, onSeek }: Props) {
                 </p>
             )}
             <div className="relative rounded-sm has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
-                <div ref={container} aria-hidden className="h-8" />
+                {transcript ? (
+                    <div ref={container} aria-hidden className="h-8" />
+                ) : (
+                    <div aria-hidden className="flex h-8 items-center">
+                        <div className="h-1.5 w-full rounded-full bg-blue-200">
+                            <div
+                                className="h-full rounded-full bg-primary"
+                                style={{ width: place(position) }}
+                            />
+                        </div>
+                    </div>
+                )}
                 <input
                     type="range"
                     aria-label={t("report.position")}
                     aria-valuetext={t("report.time", { time: formatTime(position), total })}
-                    max={duration_ms}
+                    max={duration}
                     step={5000}
                     value={position}
                     onChange={(event) => {
