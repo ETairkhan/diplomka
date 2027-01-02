@@ -20,7 +20,7 @@ Status:
 - Topics from materials (`ml/topics.py`) and stage 4, the analysis (`ml/analysis.py`): done. Checked on 27.12.2026 with
   `gemini-4-hydrogen` on three role-played dialogues: every answer had valid JSON on the first attempt, and all 6 mistakes
   of the CAP dialogue were found. It is a small check with a short material, not the agreement with teachers (NFR-5.5).
-- Queue worker (`ml/worker.py`): done, see below. Stage 5 (reports): not connected yet.
+- Queue worker (`ml/worker.py`) and stage 5, the reports (`ml/reports.py`): done, see below.
 - Stage 1 (noise reduction with Demucs): done (`ml/denoise.py`), see below.
 
 ## Setup
@@ -174,6 +174,19 @@ status itself is fair: that needs the teacher's ratings (NFR-5.5).
 original file name. The worker reads them from the materials bucket before the analysis. A file that can not be used (a
 scan, a deleted file) is left out and the analysis goes on with the others.
 
+## Reports
+
+`write_reports` turns the finished analysis into texts for three readers, each in their own language (FR-9.1, FR-9.2):
+
+| Reader | Result |
+| :-- | :-- |
+| Teacher | a text with topics, indexes, moments of difficulty and the next steps |
+| Student | `title`, `summary` and a short piece of advice for every assessed topic, without marks |
+| Parent | a short text without terms; `null` when the student has no linked parent |
+
+Every reader has a request of their own, so a lesson needs two or three. An answer is asked for again when a text
+is empty or the student report misses a topic, has an extra one or calls the reader "Student 1". The tone is set only by the prompt: code does not check it.
+
 ## Queue worker
 
 ```bash
@@ -187,7 +200,7 @@ It takes tasks from `ml.tasks` and sends events to `ml.events` ([contracts](../.
 | :-- | :-- | :-- |
 | `extract_topics` | `material_extraction`, `topic_generation` | `topics` |
 | `process_lesson` | `audio_preparation`, `denoise_vad` (only with `denoise: true`), `transcription`, `diarization`, `analysis` | `transcript`, then `analysis` |
-| `write_reports` | `report_generation` | not ready: the status is `failed` |
+| `write_reports` | `report_generation` | `reports` |
 
 - A stage has 3 attempts: `processing`, `retrying` (with the number of the next attempt), `completed` or `failed`.
   Errors that a repeat can not fix, for example a scan or no confirmed topics, fail at once.

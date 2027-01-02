@@ -86,8 +86,7 @@
           "type": "string"
         },
         "student": {
-          "title": "Student",
-          "type": "string"
+          "$ref": "#/$defs/StudentReport"
         },
         "parent": {
           "anyOf": [
@@ -193,6 +192,35 @@
       "title": "SpeakerRole",
       "type": "string"
     },
+    "StudentReport": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "summary": {
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "topics": {
+          "items": {
+            "$ref": "#/$defs/TopicAdvice"
+          },
+          "title": "Topics",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "summary",
+        "topics"
+      ],
+      "title": "StudentReport",
+      "type": "object"
+    },
     "SuggestedTopic": {
       "additionalProperties": false,
       "properties": {
@@ -218,6 +246,27 @@
         "location"
       ],
       "title": "SuggestedTopic",
+      "type": "object"
+    },
+    "TopicAdvice": {
+      "additionalProperties": false,
+      "properties": {
+        "topic_id": {
+          "format": "uuid",
+          "title": "Topic Id",
+          "type": "string"
+        },
+        "advice": {
+          "minLength": 1,
+          "title": "Advice",
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic_id",
+        "advice"
+      ],
+      "title": "TopicAdvice",
       "type": "object"
     },
     "TopicsPayload": {

@@ -23,11 +23,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid5
 
-from ml import analysis, asr, denoise, diarization, topics
+from ml import analysis, asr, denoise, diarization, reports, topics
 from ml.contracts import (
     AnalysisPayload,
     ExtractTopics,
     ProcessLesson,
+    ReportsPayload,
     Result,
     Stage,
     StageState,
@@ -51,7 +52,8 @@ class TaskError(ValueError):
 
 
 # LLMAnswerError: the adapter has already asked 3 times
-FINAL_ERRORS = (TaskError, MissingFile, MaterialError, PreparationError, LLMConfigError, LLMAnswerError)
+FINAL_ERRORS = (
+    TaskError, MissingFile, MaterialError, PreparationError, reports.ReportError, LLMConfigError, LLMAnswerError)
 
 
 class StageFailed(Exception):
@@ -239,7 +241,12 @@ class Pipeline:
         return found
 
     def write_reports(self, task: WriteReports) -> None:
-        def write():
-            raise TaskError("writing of reports is not ready yet")
+        def write() -> dict:
+            written = reports.write_reports(task, self.adapter())
+            return {"reports": written.payload.model_dump(mode="json"), "model": written.model}
 
-        self.stage(task, Stage.report_generation, write)
+        content = task.model_dump(mode="json", include={"analysis", "lesson_index", "topics", "reader_languages"})
+        inputs = fingerprint(content, reports.PROMPT_VERSION, os.getenv("LLM_PROVIDER"), os.getenv("LLM_MODEL"))
+        found = self.stage(
+            task, Stage.report_generation, self.saved(task, Stage.report_generation, inputs, write))
+        self.result(task, ReportsPayload(**found["reports"]), found["model"], reports.PROMPT_VERSION)
