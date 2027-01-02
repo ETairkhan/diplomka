@@ -6,14 +6,47 @@
   "lesson_id": "c5d3e4f6-3333-4c4d-8e5f-000000000003",
   "analysis": {
     "topics": [
-      {"topic_id": "d6e4f5a7-4444-4d5e-9f6a-000000000004", "status": "explained_and_answered", "evidence_ms": [61000, 64500]}
+      {
+        "topic_id": "d6e4f5a7-4444-4d5e-9f6a-000000000004",
+        "title": "Discriminant",
+        "status": "learned",
+        "discussed": true,
+        "reason": "Student 1 found the number of roots without help.",
+        "repeated_explanations": 0,
+        "fragments": [{"start_ms": 61000, "end_ms": 95000}],
+        "evidence": [
+          {
+            "segment": 4, "start_ms": 64500, "end_ms": 68000, "kind": "correct",
+            "quote": "It is positive, so there are two roots", "comment": "Right.",
+            "material": {"file": "Algebra.pdf", "place": "page 4"}
+          }
+        ]
+      },
+      {
+        "topic_id": "d6e4f5a7-4444-4d5e-9f6a-000000000005",
+        "title": "Vieta's formulas",
+        "status": "not_learned",
+        "discussed": true,
+        "reason": "Student 1 mixed up the sum and the product of the roots.",
+        "repeated_explanations": 1,
+        "fragments": [{"start_ms": 120000, "end_ms": 180000}],
+        "evidence": [
+          {
+            "segment": 9, "start_ms": 131000, "end_ms": 135000, "kind": "mistake",
+            "quote": "The sum is equal to c", "comment": "The sum is -b/a, the product is c/a.",
+            "material": {"file": "Algebra.pdf", "place": "page 8"}
+          }
+        ]
+      }
     ],
-    "summary": "The discriminant was explained and practised; Vieta's formulas were only mentioned."
+    "outside_material": [],
+    "summary": "The discriminant was practised; Vieta's formulas need one more explanation.",
+    "recommendations": ["Repeat Vieta's formulas on two equations."]
   },
-  "lesson_index": 62.5,
+  "lesson_index": 50,
   "topics": [
-    {"topic_id": "d6e4f5a7-4444-4d5e-9f6a-000000000004", "index": 90, "colour": "green"},
-    {"topic_id": "d6e4f5a7-4444-4d5e-9f6a-000000000005", "index": 35, "colour": "red"}
+    {"topic_id": "d6e4f5a7-4444-4d5e-9f6a-000000000004", "index": 100, "colour": "green"},
+    {"topic_id": "d6e4f5a7-4444-4d5e-9f6a-000000000005", "index": 0, "colour": "red"}
   ],
   "reader_languages": {"teacher": "ru", "student": "en", "parent": "ru"}
 }

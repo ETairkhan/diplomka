@@ -113,9 +113,20 @@ type AnalyzedTopic struct {
 }
 
 type ReportsResult struct {
-	Teacher string  `json:"teacher"`
-	Student string  `json:"student"`
-	Parent  *string `json:"parent"`
+	Teacher string
+	Student StudentReport
+	Parent  *string
+}
+
+type StudentReport struct {
+	Title   string        `json:"title"`
+	Summary string        `json:"summary"`
+	Topics  []TopicAdvice `json:"topics"`
+}
+
+type TopicAdvice struct {
+	TopicID string `json:"topic_id"`
+	Advice  string `json:"advice"`
 }
 
 type eventEnvelope struct {
@@ -161,10 +172,10 @@ type analysisData struct {
 }
 
 type reportsResultPayload struct {
-	Kind    string  `json:"kind"`
-	Teacher string  `json:"teacher"`
-	Student string  `json:"student"`
-	Parent  *string `json:"parent"`
+	Kind    string        `json:"kind"`
+	Teacher string        `json:"teacher"`
+	Student StudentReport `json:"student"`
+	Parent  *string       `json:"parent"`
 }
 
 // DecodeEvent reads one message from ml.events. When only the content is invalid, the
@@ -307,6 +318,14 @@ func decodeResult(envelope eventEnvelope) (*ResultEvent, error) {
 		var payload reportsResultPayload
 		if err := decodeStrict(envelope.Payload, &payload); err != nil {
 			return nil, err
+		}
+		if strings.TrimSpace(payload.Student.Title) == "" || strings.TrimSpace(payload.Student.Summary) == "" {
+			return nil, errors.New("student report is invalid")
+		}
+		for _, topic := range payload.Student.Topics {
+			if !uuidPattern.MatchString(topic.TopicID) || strings.TrimSpace(topic.Advice) == "" {
+				return nil, errors.New("student report topic is invalid")
+			}
 		}
 		result.Reports = &ReportsResult{Teacher: payload.Teacher, Student: payload.Student, Parent: payload.Parent}
 	default:

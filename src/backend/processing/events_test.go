@@ -126,3 +126,36 @@ func TestDecodeEventRejectsInvalidOrUnknownMessages(t *testing.T) {
 		t.Fatalf("unsupported schema version should be permanent, got %v", err)
 	}
 }
+
+func TestDecodeEventReadsStudentReport(t *testing.T) {
+	message := func(student string) []byte {
+		return []byte(`{
+			"message_id":"6bb5b1d4-6e8c-5dee-a253-9ac2f47d5924",
+			"schema_version":"1.2","created_at":"2026-12-26T20:09:10Z",
+			"type":"result","lesson_id":"9c0e0126-55c1-4478-9403-000ed8e4c6a0","material_id":null,
+			"model_version":"test","prompt_version":"reports-v1",
+			"payload":{"kind":"reports","teacher":"Lesson report","student":` + student + `,"parent":null}
+		}`)
+	}
+
+	event, err := DecodeEvent(message(`{"title":"Travel","summary":"We talked about trips.",
+		"topics":[{"topic_id":"b40a507c-a154-47f6-88b3-9e002f871028","advice":"Use Past Simple with a date."}]}`))
+	if err != nil {
+		t.Fatalf("decode reports: %v", err)
+	}
+	student := event.Result.Reports.Student
+	if student.Title != "Travel" || len(student.Topics) != 1 ||
+		student.Topics[0].Advice != "Use Past Simple with a date." {
+		t.Fatalf("unexpected student report: %#v", student)
+	}
+
+	for _, invalid := range []string{
+		`"We talked about trips."`,
+		`{"title":"","summary":"We talked about trips.","topics":[]}`,
+		`{"title":"Travel","summary":"We talked about trips.","topics":[{"topic_id":"1","advice":"Repeat."}]}`,
+	} {
+		if _, err := DecodeEvent(message(invalid)); !errors.Is(err, ErrPermanentEvent) {
+			t.Fatalf("student report %s should be permanent, got %v", invalid, err)
+		}
+	}
+}

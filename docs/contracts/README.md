@@ -8,7 +8,7 @@ Messages between the Backend API and the ML service go through RabbitMQ (archite
 | `process_lesson` | `ml.tasks` | API → ML | [process_lesson.schema.json](process_lesson.schema.json) | [example](examples/process_lesson.json) |
 | `write_reports` | `ml.tasks` | API → ML | [write_reports.schema.json](write_reports.schema.json) | [example](examples/write_reports.json) |
 | `status` | `ml.events` | ML → API | [status.schema.json](status.schema.json) | [done](examples/status.json), [failed](examples/status_failed.json) |
-| `result` | `ml.events` | ML → API | [result.schema.json](result.schema.json) | [transcript](examples/result_transcript.json), [topics](examples/result_topics.json) |
+| `result` | `ml.events` | ML → API | [result.schema.json](result.schema.json) | [transcript](examples/result_transcript.json), [topics](examples/result_topics.json), [reports](examples/result_reports.json) |
 
 ## Rules
 
@@ -33,6 +33,13 @@ Messages between the Backend API and the ML service go through RabbitMQ (archite
 
 For v1.1 topic results, `location` may be absent. V1.2 topic results include a
 non-empty `location` for the source page, slide, or section.
+
+The student report in a `reports` result is an object since SR-73: `title`, `summary` and `topics` with `topic_id` and
+`advice`. Before that it was a string. The version stays 1.2, because no service had sent or saved a `reports` result.
+`topics` holds every topic from `write_reports.topics`, in the order of the analysis.
+
+`analysis` in `write_reports` is the stored one, with the labels `Teacher` and `Student 1`. The task has no list of names,
+so the ML service can not hide a real name there. The report texts also come back with the labels (FR-7.6).
 
 Two rules can not be written in JSON Schema and are checked in code (the Go side should check them too):
 

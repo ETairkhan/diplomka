@@ -241,10 +241,21 @@ class AnalysisPayload(_Model):
     analysis: dict = Field(description="LLM answer already checked against its own schema (FR-7.5).")
 
 
+class TopicAdvice(_Model):
+    topic_id: UUID
+    advice: str = Field(min_length=1)
+
+
+class StudentReport(_Model):
+    title: str = Field(min_length=1)
+    summary: str = Field(min_length=1)
+    topics: list[TopicAdvice]
+
+
 class ReportsPayload(_Model):
     kind: Literal["reports"] = "reports"
     teacher: str
-    student: str
+    student: StudentReport
     parent: str | None = None
 
 

@@ -61,6 +61,18 @@ def test_topic_result_carries_material_location():
     assert message.payload.topics[0].location == "Pages: 4, 5"
 
 
+def test_student_report_has_advice_for_every_topic():
+    task = load(CONTRACTS / "examples" / "write_reports.json")
+    message = load(CONTRACTS / "examples" / "result_reports.json")
+    student = parse_event(json.dumps(message)).payload.student
+    assert [str(t.topic_id) for t in student.topics] == [t["topic_id"] for t in task["topics"]]
+    message["payload"]["student"] = "We talked about roots."
+    with pytest.raises(ValidationError):
+        parse_event(json.dumps(message))
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(message, schema_for(message))
+
+
 def test_unknown_field_is_rejected():
     message = load(CONTRACTS / "examples" / "process_lesson.json")
     message["unexpected"] = 1
