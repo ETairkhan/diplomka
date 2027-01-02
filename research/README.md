@@ -8,6 +8,8 @@ Experiments that are not part of the running service. Results go to `docs/resear
 | `evaluate.py` | One table: WER, DER and teacher detection with 95 % intervals and the limits (NFR-5.1, 5.3, 5.4) |
 | `der.py` | Diarization error rate and the reference "who speaks when" |
 | `make_test_dialogue.py` | Synthetic dialogue with exact times, to check DER (macOS only) |
+| `denoise_wer.py` | WER without noise reduction and with DeepFilterNet, Demucs and RNNoise (NFR-5.2) |
+| `silence.py` | Words that Whisper writes inside long silence (FR-5.3) |
 | `fleurs_manifest.py` | Makes a `wer.py` manifest from the public FLEURS test set |
 | `scenario_manifest.py` | Makes references and a manifest from lesson scripts in `scenarios/` |
 | `scenarios/` | Scripts of test lessons (en, ru, mixed) to read aloud and record |
@@ -41,6 +43,23 @@ A reference text is what was really said, written by hand, without time codes.
    Add `--decode-as auto` (or `mixed`, `en`, `ru`) to recognise every file in one mode and compare the modes.
 
 4. Copy the table into `docs/research/wer-baseline.md`.
+
+## Comparing noise reduction models
+
+DeepFilterNet has no packages for Python 3.12 and newer, so the comparison needs its own environment with Python 3.11:
+
+```bash
+python3.11 -m venv .venv-denoise && source .venv-denoise/bin/activate
+pip install "numpy<2" -r src/ml_service/requirements.txt -r src/ml_service/requirements-models.txt \
+    deepfilternet==0.5.6 pyrnnoise==0.4.6
+python research/denoise_wer.py research/data/manifest-denoise.json --out research/data/denoise-wer.json \
+    --noise kitchen=DKITCHEN/ch01.wav cafeteria=PCAFETER/ch01.wav --snr 10 0
+python research/silence.py lesson.mp3 DKITCHEN/ch01.wav --languages ru mixed
+```
+
+The noise is from [DEMAND](https://zenodo.org/records/1227121) (`DKITCHEN_16k.zip`, `PCAFETER_16k.zip`). A stopped run
+continues from `--out`. The cleaned recordings are kept in `research/data/denoise/`, which Git ignores; delete that folder
+after a change of a model. Results: [docs/research/denoise-wer.md](../docs/research/denoise-wer.md).
 
 ## One table for WER, DER and teacher detection
 

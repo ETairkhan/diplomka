@@ -1,8 +1,9 @@
-# Stage 3 (speaker separation). Kept apart from requirements.txt because torch is large:
+# Stages 1 (noise reduction) and 3 (speaker separation). Kept apart from requirements.txt because torch is large:
 # CI runs the tests without it. Versions are pinned together:
 # - pyannote 3.3 breaks with torchaudio 2.9+ and with huggingface_hub 1.0+ (use_auth_token was removed there)
 torch==2.8.0
 torchaudio==2.8.0
 pyannote.audio==3.3.2
+demucs==4.1.0
 huggingface_hub<1.0
 matplotlib

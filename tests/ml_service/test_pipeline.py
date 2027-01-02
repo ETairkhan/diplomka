@@ -3,7 +3,7 @@ import uuid
 
 import pytest
 
-from ml import asr, diarization
+from ml import asr, denoise, diarization
 from ml.contracts import parse_event, parse_task
 from ml.llm.adapter import LLMAdapter, LLMUnavailable, Reply
 from ml.pipeline import Pipeline
@@ -73,7 +73,7 @@ class Model:
 @pytest.fixture
 def speech(monkeypatch):
     """Stages 0, 2 and 3 without models. Returns how many times each one ran."""
-    calls = {"prepare": 0, "transcribe": 0, "turns": 0}
+    calls = {"prepare": 0, "denoise": 0, "transcribe": 0, "turns": 0}
 
     def count(name, value):
         def fake(*args, **kwargs):
@@ -84,6 +84,7 @@ def speech(monkeypatch):
         return fake
 
     monkeypatch.setattr("ml.pipeline.prepare", count("prepare", "audio.wav"))
+    monkeypatch.setattr(denoise, "denoise", count("denoise", "clean.wav"))
     monkeypatch.setattr(asr, "transcribe", count("transcribe", SPOKEN))
     monkeypatch.setattr(asr, "read_wav", lambda path: None)
     monkeypatch.setattr(diarization, "speaker_turns", count("turns", TURNS))
@@ -181,6 +182,29 @@ def test_checkpoint_of_other_inputs_is_not_used(speech):
     run(TASK, storage, ANALYSIS)
     run({**TASK, "language": "mixed"}, storage, ANALYSIS)
     assert speech["transcribe"] == 2
+
+
+def test_noise_reduction_is_a_stage_of_its_own(speech, monkeypatch):
+    heard = []
+    monkeypatch.setattr(asr, "transcribe", lambda wav, language: heard.append(wav) or SPOKEN)
+    _, short, _, _ = run({**TASK, "denoise": True}, lesson_storage(), ANALYSIS)
+    assert short[2:4] == [("denoise_vad", "processing", 1), ("denoise_vad", "completed", 1)]
+    assert short[-1] == "analysis" and heard == ["clean.wav"] and speech["denoise"] == 1
+
+
+def test_noise_reduction_can_be_switched_off(speech, monkeypatch):
+    heard = []
+    monkeypatch.setattr(asr, "transcribe", lambda wav, language: heard.append(wav) or SPOKEN)
+    _, short, _, _ = run(TASK, lesson_storage(), ANALYSIS)
+    assert "denoise_vad" not in {s[0] for s in short if isinstance(s, tuple)}
+    assert heard == ["audio.wav"] and speech["denoise"] == 0
+
+
+def test_switching_noise_reduction_repeats_the_recognition(speech):
+    storage = lesson_storage()
+    run(TASK, storage, ANALYSIS)
+    run({**TASK, "denoise": True}, storage, ANALYSIS)
+    assert speech["transcribe"] == 2 and speech["turns"] == 2
 
 
 def test_stage_is_repeated_three_times(speech):

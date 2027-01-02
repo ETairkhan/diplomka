@@ -67,7 +67,7 @@ All numbers that matter (index, statuses, risk) are calculated here, by code. Th
 | :---- | :---- | :---- |
 | Task worker | Takes tasks from `ml.tasks`, runs the stages, saves a checkpoint after each stage, repeats a failed stage up to 3 times | NFR-2.2 \- NFR-2.3, NFR-7.6 |
 | Stage 0\. Preparation | ffmpeg: takes audio out of video, converts to mono 16 kHz, levels the volume | FR-4.4, FR-5.1 |
-| Stage 1\. Denoise and VAD | Noise reduction (DeepFilterNet, Demucs or RNNoise, chosen by WER) and speech detection. Can be switched off for one recording | FR-5.2 \- FR-5.5 |
+| Stage 1\. Denoise and VAD | Noise reduction with Demucs (chosen by WER from DeepFilterNet, Demucs and RNNoise) and speech detection. Can be switched off for one recording | FR-5.2 \- FR-5.5 |
 | Stage 2\. Speech recognition | faster-whisper large-v3 for English, Russian and mixed speech, with word time codes | FR-6.1 |
 | Stage 3\. Speaker separation | pyannote.audio, joining with the text, finding the teacher, pauses and repeats | FR-6.2 \- FR-6.6 |
 | Material topics | Text from PDF, DOCX, PPTX, TXT and MD; topic list through the language model; vectors for matching topics | FR-3.5, FR-7.1 |
