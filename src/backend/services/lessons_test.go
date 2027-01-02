@@ -492,3 +492,31 @@ func (f *fakeLessonPublisher) PublishProcessLesson(_ context.Context, job proces
 	f.job = job
 	return f.err
 }
+
+func TestLessonListIsOpenToStudentAndParentOnly(t *testing.T) {
+	for role, allowed := range map[string]bool{
+		"teacher": true, "student": true, "parent": true, "org_admin": false, "system_admin": false,
+	} {
+		t.Run(role, func(t *testing.T) {
+			repository := &fakeLessonRepository{}
+			service, err := NewLessonService(
+				fixedCurrentUsers{user: models.User{ID: "user-id", OrganizationID: "org-id", Role: role}},
+				repository, &fakeLessonObjects{}, &fakeLessonPublisher{},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = service.List(context.Background(), "token", "")
+			if allowed && (err != nil || repository.listTeacher.Role != role) {
+				t.Fatalf("list for %s: error = %v, user = %+v", role, err, repository.listTeacher)
+			}
+			if !allowed && (!errors.Is(err, ErrForbidden) || repository.listCalls != 0) {
+				t.Fatalf("list for %s: error = %v, calls = %d", role, err, repository.listCalls)
+			}
+			// The other lesson methods stay with the teacher.
+			if _, err := service.Analysis(context.Background(), "token", "lesson-id"); role != "teacher" && !errors.Is(err, ErrForbidden) {
+				t.Fatalf("analysis for %s: %v", role, err)
+			}
+		})
+	}
+}

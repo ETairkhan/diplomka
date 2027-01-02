@@ -994,7 +994,7 @@ func (p *Postgres) ListStudents(ctx context.Context, user models.User) ([]models
 	rows, err := p.pool.Query(ctx, `
 		SELECT s.id::text, s.full_name, s.birth_date::text,
 		       COALESCE(e.subject_id::text, ''), COALESCE(e.id::text, ''), COALESCE(subject.name, ''),
-		       COALESCE(e.teaching_language::text, ''),
+		       COALESCE(e.teaching_language::text, ''), COALESCE(teacher.full_name, ''),
 		       CASE
 		         WHEN EXISTS (
 		           SELECT 1 FROM consents c
@@ -1028,6 +1028,7 @@ func (p *Postgres) ListStudents(ctx context.Context, user models.User) ([]models
 		  )
 		LEFT JOIN subjects AS subject
 		  ON subject.id = e.subject_id AND subject.organization_id = s.organization_id
+		LEFT JOIN users AS teacher ON teacher.id = e.teacher_id
 		WHERE s.organization_id = $1
 		  AND (
 		    (
@@ -1063,7 +1064,7 @@ func (p *Postgres) ListStudents(ctx context.Context, user models.User) ([]models
 	subjectsSeen := make(map[string]map[string]struct{})
 	for rows.Next() {
 		var studentID, fullName, birthDate string
-		var subjectID, enrollmentID, subjectName, teachingLanguage string
+		var subjectID, enrollmentID, subjectName, teachingLanguage, teacherName string
 		var processingConsent, trainingConsent string
 		if err := rows.Scan(
 			&studentID,
@@ -1073,6 +1074,7 @@ func (p *Postgres) ListStudents(ctx context.Context, user models.User) ([]models
 			&enrollmentID,
 			&subjectName,
 			&teachingLanguage,
+			&teacherName,
 			&processingConsent,
 			&trainingConsent,
 		); err != nil {
@@ -1103,6 +1105,7 @@ func (p *Postgres) ListStudents(ctx context.Context, user models.User) ([]models
 					EnrollmentID:     enrollmentID,
 					Name:             subjectName,
 					TeachingLanguage: teachingLanguage,
+					TeacherName:      teacherName,
 				})
 			}
 		}
@@ -1685,26 +1688,37 @@ func (p *Postgres) FailLesson(ctx context.Context, lessonID, message string) err
 	return nil
 }
 
-func (p *Postgres) ListLessons(ctx context.Context, teacher models.User, status string) ([]models.Lesson, error) {
+func (p *Postgres) ListLessons(ctx context.Context, user models.User, status string) ([]models.Lesson, error) {
 	rows, err := p.pool.Query(ctx, lessonSelect+`
-		WHERE enrollment.teacher_id = $1 AND student.organization_id = $2
+		WHERE student.organization_id = $2
 		  AND ($3 = '' OR lesson.status::text = $3)
+		  AND (
+		    ($4 = 'teacher' AND enrollment.teacher_id = $1)
+		    OR ($4 = 'student' AND student.user_id = $1)
+		    OR (
+		      $4 = 'parent'
+		      AND EXISTS (
+		        SELECT 1 FROM parent_students AS link
+		        WHERE link.parent_id = $1 AND link.student_id = student.id
+		      )
+		    )
+		  )
 		ORDER BY lesson.lesson_date DESC, lesson.created_at DESC, lesson.id
-	`, teacher.ID, teacher.OrganizationID, status)
+	`, user.ID, user.OrganizationID, status, user.Role)
 	if err != nil {
-		return nil, fmt.Errorf("list teacher lessons: %w", err)
+		return nil, fmt.Errorf("list lessons: %w", err)
 	}
 	defer rows.Close()
 	lessons := make([]models.Lesson, 0)
 	for rows.Next() {
 		lesson, err := scanLesson(rows)
 		if err != nil {
-			return nil, fmt.Errorf("scan teacher lesson: %w", err)
+			return nil, fmt.Errorf("scan listed lesson: %w", err)
 		}
 		lessons = append(lessons, lesson)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate teacher lessons: %w", err)
+		return nil, fmt.Errorf("iterate lessons: %w", err)
 	}
 	return lessons, nil
 }

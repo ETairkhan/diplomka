@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -210,7 +211,7 @@ func (s *LessonService) CompleteUpload(ctx context.Context, accessToken, lessonI
 }
 
 func (s *LessonService) List(ctx context.Context, accessToken, status string) ([]models.Lesson, error) {
-	teacher, err := s.teacher(ctx, accessToken)
+	user, err := s.user(ctx, accessToken, "teacher", "student", "parent")
 	if err != nil {
 		return nil, err
 	}
@@ -219,7 +220,7 @@ func (s *LessonService) List(ctx context.Context, accessToken, status string) ([
 		status != "completed" && status != "failed" {
 		return nil, ErrInvalidInput
 	}
-	lessons, err := s.lessons.ListLessons(ctx, teacher, status)
+	lessons, err := s.lessons.ListLessons(ctx, user, status)
 	if err != nil {
 		return nil, errors.Join(ErrLessonDependency, err)
 	}
@@ -376,17 +377,21 @@ func (s *LessonService) publishProcessingJob(ctx context.Context, data models.Le
 }
 
 func (s *LessonService) teacher(ctx context.Context, accessToken string) (models.User, error) {
+	return s.user(ctx, accessToken, "teacher")
+}
+
+func (s *LessonService) user(ctx context.Context, accessToken string, roles ...string) (models.User, error) {
 	if accessToken == "" {
 		return models.User{}, ErrUnauthorized
 	}
-	teacher, err := s.users.Me(ctx, accessToken)
+	user, err := s.users.Me(ctx, accessToken)
 	if err != nil {
 		return models.User{}, err
 	}
-	if teacher.Role != "teacher" {
+	if !slices.Contains(roles, user.Role) {
 		return models.User{}, ErrForbidden
 	}
-	return teacher, nil
+	return user, nil
 }
 
 func validateLessonFileName(name string) (string, string, string, error) {

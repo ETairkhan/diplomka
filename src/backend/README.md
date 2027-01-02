@@ -105,8 +105,9 @@ signed MinIO `PUT` URL. Upload the file directly to that URL using the returned
 `Content-Type` header, then call
 `POST /api/lessons/{lesson_id}/upload-complete` to verify the object and queue
 processing. Supported formats are MP4, MOV, MKV, WEBM, MP3, WAV, M4A, and OGG,
-up to 2 GiB. `GET /api/lessons?status=queued` lists the authenticated teacher's lessons, and
-`GET /api/lessons/{lesson_id}` returns one lesson with its current processing
+up to 2 GiB. `GET /api/lessons?status=queued` lists the lessons of the authenticated teacher; a student
+gets only their own lessons there and a parent only the lessons of their children.
+`GET /api/lessons/{lesson_id}` is for the teacher and returns one lesson with its current processing
 stage and latest processing error. The API reads ML events from RabbitMQ's durable `ml.events` queue and
 stores status, transcript and analysis results transactionally. Repeated
 `message_id` values are ignored, and deliveries are acknowledged only after
