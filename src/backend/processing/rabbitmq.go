@@ -54,6 +54,8 @@ type ProcessLessonJob struct {
 	ConfirmedTopics []ConfirmedTopic `json:"confirmed_topics"`
 	Participants    []Participant    `json:"participants"`
 	Denoise         bool             `json:"denoise"`
+	// Speakers are the roles corrected by the teacher.
+	Speakers []TranscriptSpeaker `json:"speakers,omitempty"`
 }
 
 type WriteReportsJob struct {

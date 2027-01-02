@@ -1382,6 +1382,110 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
+  /lessons/{lesson_id}/report/retry:
+    post:
+      operationId: retryLessonReport
+      summary: Order the lesson report again
+      description: For a report that was not written, or was written before the student got a parent. The analysis does not change and the lesson stays completed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "202":
+          description: Report queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller is not the assigned teacher or processing consent is not active.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The report is ready, is being written or the lesson has no analysis.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /lessons/{lesson_id}/speakers:
+    patch:
+      operationId: correctLessonSpeakers
+      summary: Correct the speaker roles and analyse the lesson again
+      description: Labels come from the transcript; speakers that are left out keep their role. The result needs at least one teacher and one student. The lesson is queued again, and the new analysis replaces the old one together with the confirmed topic statuses and the report.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lesson_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [speakers]
+              properties:
+                speakers:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [label, role]
+                    properties:
+                      label:
+                        type: string
+                      role:
+                        type: string
+                        enum: [teacher, student]
+      responses:
+        "202":
+          description: Roles saved and the lesson queued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller is not the assigned teacher or processing consent is not active.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The lesson is being processed or has no uploaded recording.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /lessons/{lesson_id}/retry:
     post:
       operationId: retryLesson

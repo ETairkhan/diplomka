@@ -20,6 +20,72 @@ import (
 // the analysis is not the one saved at analyzedAt, the lesson already has reports, is processed
 // again or has no consent.
 func (p *Postgres) LessonReportsTask(ctx context.Context, lessonID string, analyzedAt time.Time) (processing.WriteReportsJob, error) {
+	return p.reportsTask(ctx, lessonID, analyzedAt, false)
+}
+
+// RetryLessonReport reads the task for a report that was not written, or was written before the
+// student got a parent. ErrReportNotRetryable means that the report is ready or is being written.
+func (p *Postgres) RetryLessonReport(ctx context.Context, lessonID string, teacher models.User) (processing.WriteReportsJob, error) {
+	var analyzedAt *time.Time
+	var hasConsent, allowed bool
+	err := p.pool.QueryRow(ctx, `
+		SELECT analysis.created_at,
+		       EXISTS (
+		           SELECT 1 FROM consents AS consent
+		           WHERE consent.student_id = student.id AND consent.type = 'processing' AND consent.revoked_at IS NULL
+		       ),
+		       lesson.status = 'completed'
+		       AND (report.lesson_id IS NULL OR report.parent_text IS NULL AND EXISTS (
+		           SELECT 1 FROM parent_students AS link
+		           JOIN users AS parent_user ON parent_user.id = link.parent_id
+		           WHERE link.student_id = student.id AND parent_user.is_active
+		       ))
+		       AND COALESCE(latest.stage <> 'report_generation' OR latest.state IN ('completed', 'failed')
+		           OR latest.created_at < now() - interval '1 hour', true)
+		FROM lessons AS lesson
+		JOIN enrollments AS enrollment ON enrollment.id = lesson.enrollment_id
+		JOIN students AS student ON student.id = enrollment.student_id
+		LEFT JOIN lesson_analyses AS analysis ON analysis.lesson_id = lesson.id
+		LEFT JOIN lesson_reports AS report ON report.lesson_id = lesson.id
+		LEFT JOIN LATERAL (
+			SELECT event.stage, event.state, event.created_at FROM processing_events AS event
+			WHERE event.lesson_id = lesson.id ORDER BY event.created_at DESC, event.id DESC LIMIT 1
+		) AS latest ON true
+		WHERE lesson.id = $1 AND enrollment.teacher_id = $2 AND student.organization_id = $3
+	`, lessonID, teacher.ID, teacher.OrganizationID).Scan(&analyzedAt, &hasConsent, &allowed)
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+		return processing.WriteReportsJob{}, models.ErrNotFound
+	}
+	if err != nil {
+		return processing.WriteReportsJob{}, fmt.Errorf("check lesson report retry: %w", err)
+	}
+	if !hasConsent {
+		return processing.WriteReportsJob{}, models.ErrConsentRequired
+	}
+	if !allowed || analyzedAt == nil {
+		return processing.WriteReportsJob{}, models.ErrReportNotRetryable
+	}
+	task, err := p.reportsTask(ctx, lessonID, *analyzedAt, true)
+	if errors.Is(err, models.ErrNotFound) {
+		return processing.WriteReportsJob{}, models.ErrReportNotRetryable
+	}
+	return task, err
+}
+
+// RecordReportQueued shows that the report was ordered again and stops a second order.
+func (p *Postgres) RecordReportQueued(ctx context.Context, lessonID string, at time.Time) error {
+	if _, err := p.pool.Exec(ctx, `
+		INSERT INTO processing_events (lesson_id, stage, state, message, created_at)
+		VALUES ($1, 'report_generation', 'queued', 'lesson report retry queued', $2)
+	`, lessonID, at); err != nil {
+		return fmt.Errorf("record lesson report retry: %w", err)
+	}
+	return nil
+}
+
+func (p *Postgres) reportsTask(
+	ctx context.Context, lessonID string, analyzedAt time.Time, rewrite bool,
+) (processing.WriteReportsJob, error) {
 	task := processing.WriteReportsJob{LessonID: lessonID, Topics: []processing.TopicScore{}}
 	task.Analysis.Topics = []processing.AnalyzedTopic{}
 	var outsideMaterial, recommendations []byte
@@ -45,12 +111,12 @@ func (p *Postgres) LessonReportsTask(ctx context.Context, lessonID string, analy
 			LIMIT 1
 		) AS parent ON true
 		WHERE analysis.lesson_id = $1 AND analysis.created_at = $2 AND lesson.status = 'completed'
-		  AND NOT EXISTS (SELECT 1 FROM lesson_reports AS report WHERE report.lesson_id = lesson.id)
+		  AND ($3 OR NOT EXISTS (SELECT 1 FROM lesson_reports AS report WHERE report.lesson_id = lesson.id))
 		  AND EXISTS (
 		      SELECT 1 FROM consents AS consent
 		      WHERE consent.student_id = student.id AND consent.type = 'processing' AND consent.revoked_at IS NULL
 		  )
-	`, lessonID, analyzedAt).Scan(
+	`, lessonID, analyzedAt, rewrite).Scan(
 		&task.Analysis.Summary, &outsideMaterial, &recommendations, &task.LessonIndex,
 		&task.ReaderLanguages.Teacher, &task.ReaderLanguages.Student, &task.ReaderLanguages.Parent,
 	)

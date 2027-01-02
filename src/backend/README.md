@@ -127,6 +127,11 @@ the language of the one who was linked first is used; a student without an accou
 parent's language, then the teacher's. The lesson stays `completed` during this stage and
 after its failure. `GET /api/lessons/{lesson_id}/report` returns the report to the student
 or the parent, with the real names and the current indexes; it is 404 until the report is written.
+`POST /api/lessons/{lesson_id}/report/retry` orders a report that was not written, or that was written
+before the student got a parent.
+
+`PATCH /api/lessons/{lesson_id}/speakers` lets the teacher correct who is who in the transcript. The lesson
+is queued again with the corrected roles; a later retry keeps them.
 
 `GET /api/lessons/{lesson_id}/audio` returns a private MinIO playback URL that
 expires in 15 minutes. `POST /api/lessons/{lesson_id}/retry` requeues a failed

@@ -201,6 +201,8 @@ class Pipeline:
             speakers = fingerprint(source, diarization.PIPELINE, diarization.EMBEDDING_MODEL)
             transcript = self.stage(
                 task, Stage.diarization, self.saved(task, Stage.diarization, speakers, separate))
+        if task.speakers:
+            transcript = diarization.with_roles(transcript, {s.label: s.role for s in task.speakers})
         payload = TranscriptPayload(**transcript)
         self.result(task, payload, f"{recognised['model']} + {diarization.PIPELINE}")
 

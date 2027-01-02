@@ -41,6 +41,9 @@ The student report in a `reports` result is an object since SR-73: `title`, `sum
 `analysis` in `write_reports` is the stored one, with the labels `Teacher` and `Student 1`. The task has no list of names,
 so the ML service can not hide a real name there. The report texts also come back with the labels (FR-7.6).
 
+`process_lesson` has an optional `speakers` since SR-76: the roles corrected by the teacher. The API leaves the field out
+when nothing was corrected. A worker without SR-76 rejects a task that has it, so update the worker together with the API.
+
 Two rules can not be written in JSON Schema and are checked in code (the Go side should check them too):
 
 1. `status` and `result` have exactly one of `lesson_id` and `material_id`.

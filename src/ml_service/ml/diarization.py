@@ -377,6 +377,20 @@ def build_transcript(
     }, scores
 
 
+def with_roles(transcript: dict, roles: dict[str, str]) -> dict:
+    """The transcript with the roles corrected by the teacher (FR-6.4). The pauses depend on the roles.
+
+    When the labels are not the same, the speech was separated again and the roles may belong to other people.
+    """
+    if roles.keys() != {s["label"] for s in transcript["speakers"]}:
+        return transcript
+    return {
+        **transcript,
+        "speakers": [{**s, "role": roles[s["label"]]} for s in transcript["speakers"]],
+        "pauses": find_pauses(transcript["segments"], roles),
+    }
+
+
 def format_transcript(transcript: dict) -> str:
     """Readable form: "Teacher  01:02  text"."""
     roles = {s["label"]: s["role"] for s in transcript["speakers"]}

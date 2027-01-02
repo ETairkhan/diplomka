@@ -126,6 +126,11 @@ class Participant(_Model):
     label: str = Field(min_length=1, examples=["Teacher", "Student 1"])
 
 
+class Speaker(_Model):
+    label: str = Field(min_length=1, examples=["SPEAKER_00"])
+    role: SpeakerRole
+
+
 class ProcessLesson(_Message):
     """Run stages 0-4 for an uploaded lesson (Flow 2)."""
 
@@ -137,6 +142,8 @@ class ProcessLesson(_Message):
     confirmed_topics: list[ConfirmedTopic]
     participants: list[Participant] = Field(min_length=1)
     denoise: bool = Field(description="False switches off stage 1 for this recording (FR-5.4).")
+    speakers: list[Speaker] | None = Field(
+        None, description="Roles corrected by the teacher (FR-6.4). Left out when nothing was corrected.")
 
 
 class TopicScore(_Model):
@@ -201,11 +208,6 @@ class Word(_Model):
     start_ms: int = Field(ge=0)
     end_ms: int = Field(ge=0)
     probability: float = Field(ge=0, le=1)
-
-
-class Speaker(_Model):
-    label: str = Field(min_length=1, examples=["SPEAKER_00"])
-    role: SpeakerRole
 
 
 class Segment(_Model):
