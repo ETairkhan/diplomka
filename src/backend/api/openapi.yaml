@@ -389,6 +389,7 @@ paths:
     post:
       operationId: acceptInvitation
       summary: Accept an invitation and create the invited account
+      description: A parent who already has an account in the organization sends the current password, and the child is linked to that account. The profile does not change. A wrong password gives 401 and counts as a failed login.
       parameters:
         - name: token
           in: path
@@ -403,7 +404,7 @@ paths:
               $ref: "#/components/schemas/AcceptInvitationRequest"
       responses:
         "201":
-          description: Account created and signed in; refresh token is set in an HttpOnly cookie.
+          description: Account created or linked and signed in; refresh token is set in an HttpOnly cookie.
           headers:
             Set-Cookie:
               $ref: "#/components/headers/RefreshCookie"
@@ -413,6 +414,14 @@ paths:
                 $ref: "#/components/schemas/AuthResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: Too many failed login attempts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "409":
           $ref: "#/components/responses/Conflict"
         "410":
@@ -1342,7 +1351,7 @@ paths:
     get:
       operationId: getLessonAudioUrl
       summary: Get a short-lived signed audio playback URL
-      description: Returns a private audio URL that expires after 15 minutes. Active processing consent is required.
+      description: Returns a private audio URL that expires after 15 minutes to the assigned teacher or to the student of the lesson. Active processing consent is required.
       security:
         - bearerAuth: []
       parameters:
@@ -1642,7 +1651,7 @@ components:
           enum: [active, inactive]
     InvitationInfo:
       type: object
-      required: [email, role, org_name, inviter_name]
+      required: [email, role, org_name, inviter_name, account_exists]
       properties:
         email:
           type: string
@@ -1656,6 +1665,9 @@ components:
           type: string
         student_name:
           type: string
+        account_exists:
+          type: boolean
+          description: True when the parent already has an account here. The invitation then links one more child, and the accept request needs the current password.
     AcceptInvitationRequest:
       type: object
       required: [password, report_language]

@@ -182,11 +182,15 @@ type InvitationSummary struct {
 }
 
 type InvitationInfo struct {
-	Email        string  `json:"email"`
-	Role         string  `json:"role"`
-	Organization string  `json:"org_name"`
-	InviterName  string  `json:"inviter_name"`
-	StudentName  *string `json:"student_name,omitempty"`
+	OrganizationID string  `json:"-"`
+	Email          string  `json:"email"`
+	Role           string  `json:"role"`
+	Organization   string  `json:"org_name"`
+	InviterName    string  `json:"inviter_name"`
+	StudentName    *string `json:"student_name,omitempty"`
+	// AccountExists is true for a parent who already has an account in this organization:
+	// the invitation links one more child and needs the current password.
+	AccountExists bool `json:"account_exists"`
 }
 
 type AcceptInvitation struct {

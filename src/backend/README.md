@@ -130,8 +130,8 @@ or the parent, with the real names and the current indexes; it is 404 until the 
 
 `GET /api/lessons/{lesson_id}/audio` returns a private MinIO playback URL that
 expires in 15 minutes. `POST /api/lessons/{lesson_id}/retry` requeues a failed
-lesson with a fresh task timestamp. Both endpoints require the assigned teacher
-and active processing consent. Configure `MINIO_PUBLIC_ENDPOINT` to an address
+lesson with a fresh task timestamp. Both endpoints require active processing consent
+and the assigned teacher; the student can also get the recording of their own lesson. Configure `MINIO_PUBLIC_ENDPOINT` to an address
 reachable by the client; the default in local Compose is `localhost:9000`.
 When processing consent is revoked, the API removes the student's audio objects
 and `checkpoints/{lesson_id}/` data from the private audio bucket.

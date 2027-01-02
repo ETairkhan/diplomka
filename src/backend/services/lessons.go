@@ -315,11 +315,11 @@ func (s *LessonService) UpdateTopicAssessment(
 }
 
 func (s *LessonService) AudioURL(ctx context.Context, accessToken, lessonID string) (LessonAudioResponse, error) {
-	teacher, err := s.teacher(ctx, accessToken)
+	user, err := s.user(ctx, accessToken, "teacher", "student")
 	if err != nil {
 		return LessonAudioResponse{}, err
 	}
-	objectKey, err := s.lessons.LessonAudioObjectKey(ctx, strings.TrimSpace(lessonID), teacher)
+	objectKey, err := s.lessons.LessonAudioObjectKey(ctx, strings.TrimSpace(lessonID), user)
 	if errors.Is(err, models.ErrNotFound) || errors.Is(err, models.ErrConsentRequired) {
 		return LessonAudioResponse{}, err
 	}

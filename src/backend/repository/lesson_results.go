@@ -278,7 +278,7 @@ func (p *Postgres) UpdateLessonTopicAssessment(
 	return p.GetLessonAnalysis(ctx, lessonID, teacher)
 }
 
-func (p *Postgres) LessonAudioObjectKey(ctx context.Context, lessonID string, teacher models.User) (string, error) {
+func (p *Postgres) LessonAudioObjectKey(ctx context.Context, lessonID string, user models.User) (string, error) {
 	var objectKey pgtype.Text
 	var hasConsent bool
 	err := p.pool.QueryRow(ctx, `
@@ -292,9 +292,10 @@ func (p *Postgres) LessonAudioObjectKey(ctx context.Context, lessonID string, te
 		JOIN enrollments AS enrollment ON enrollment.id = lesson.enrollment_id
 		JOIN students AS student ON student.id = enrollment.student_id
 		JOIN audio_files AS audio ON audio.lesson_id = lesson.id
-		WHERE lesson.id = $1 AND enrollment.teacher_id = $2
-		  AND student.organization_id = $3 AND audio.kind = 'original' AND audio.deleted_at IS NULL
-	`, lessonID, teacher.ID, teacher.OrganizationID).Scan(&objectKey, &hasConsent)
+		WHERE lesson.id = $1 AND student.organization_id = $3
+		  AND (($4 = 'teacher' AND enrollment.teacher_id = $2) OR ($4 = 'student' AND student.user_id = $2))
+		  AND audio.kind = 'original' AND audio.deleted_at IS NULL
+	`, lessonID, user.ID, user.OrganizationID, user.Role).Scan(&objectKey, &hasConsent)
 	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
 		return "", models.ErrNotFound
 	}

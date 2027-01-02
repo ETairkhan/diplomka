@@ -284,7 +284,7 @@ func TestLessonListValidatesStatusAndPassesTeacherScope(t *testing.T) {
 	}
 }
 
-func TestLessonAudioURLIsShortLivedAndTeacherOnly(t *testing.T) {
+func TestLessonAudioURLIsShortLivedAndForTeacherAndStudent(t *testing.T) {
 	repository := &fakeLessonRepository{audioObjectKey: "lessons/lesson-id/original.mp3"}
 	objects := &fakeLessonObjects{downloadURL: "https://minio.test/signed-audio"}
 	service, err := NewLessonService(
@@ -307,9 +307,13 @@ func TestLessonAudioURLIsShortLivedAndTeacherOnly(t *testing.T) {
 		t.Fatalf("unexpected signed audio URL: response=%+v object=%+v", audio, objects)
 	}
 
+	service.users = fixedCurrentUsers{user: models.User{ID: "student-id", Role: "student"}}
+	if _, err := service.AudioURL(context.Background(), "student-token", "lesson-id"); err != nil {
+		t.Fatalf("student gets the recording: %v", err)
+	}
 	service.users = fixedCurrentUsers{user: models.User{ID: "parent-id", Role: "parent"}}
 	if _, err := service.AudioURL(context.Background(), "parent-token", "lesson-id"); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("expected non-teacher audio request to be forbidden, got %v", err)
+		t.Fatalf("expected parent audio request to be forbidden, got %v", err)
 	}
 }
 

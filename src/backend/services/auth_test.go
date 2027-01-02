@@ -578,10 +578,11 @@ func (f *fakeAuthUsers) InvitationByToken(_ context.Context, tokenHash string) (
 		return models.InvitationInfo{}, models.ErrInvitationUnavailable
 	}
 	return models.InvitationInfo{
-		Email:        invitation.record.Email,
-		Role:         invitation.record.Role,
-		Organization: "School",
-		InviterName:  "Admin",
+		OrganizationID: invitation.record.OrganizationID,
+		Email:          invitation.record.Email,
+		Role:           invitation.record.Role,
+		Organization:   "School",
+		InviterName:    "Admin",
 	}, nil
 }
 
@@ -605,6 +606,50 @@ func (f *fakeAuthUsers) AcceptInvitation(_ context.Context, input models.AcceptI
 		Role:           invitation.record.Role,
 		IsActive:       true,
 	}, nil
+}
+
+func (f *fakeAuthUsers) LinkInvitedParent(_ context.Context, tokenHash, parentID string) error {
+	invitation := f.invitations[tokenHash]
+	if invitation.accepted || parentID != f.user.ID {
+		return models.ErrInvitationUnavailable
+	}
+	invitation.accepted = true
+	f.invitations[tokenHash] = invitation
+	return f.err
+}
+
+func TestInvitationLinksSecondChildOnlyWithTheCurrentPassword(t *testing.T) {
+	const password = "current-password"
+	hash, err := hashPassword(password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := models.User{ID: "parent-id", OrganizationID: "org", Email: "p@example.com", PasswordHash: hash, Role: "parent", IsActive: true}
+	accept := func(user models.User, password string) (AuthSession, bool, int, error) {
+		users := &fakeAuthUsers{user: user, invitations: map[string]fakeInvitation{hashRefreshToken("token"): {record: models.NewInvitation{
+			OrganizationID: "org", Email: "p@example.com", Role: "parent", StudentID: "second-child", ExpiresAt: time.Now().Add(time.Hour),
+		}}}}
+		store := &fakeAuthStore{}
+		service, err := NewAuthService(users, store, "a-long-test-secret-that-is-at-least-32-bytes")
+		if err != nil {
+			t.Fatal(err)
+		}
+		session, err := service.AcceptInvitation(context.Background(), "token", AcceptInvitationInput{Password: password, ReportLanguage: "ru"})
+		return session, users.invitations[hashRefreshToken("token")].accepted, store.failedLogins, err
+	}
+	if session, accepted, _, err := accept(parent, password); err != nil || !accepted || session.User.ID != "parent-id" {
+		t.Fatalf("session = %+v, accepted = %v, error = %v", session, accepted, err)
+	}
+	if _, accepted, failed, err := accept(parent, "another-password"); !errors.Is(err, ErrInvalidCredentials) || accepted || failed != 1 {
+		t.Fatalf("wrong password: accepted = %v, failed = %d, error = %v", accepted, failed, err)
+	}
+	teacher, foreign, blocked := parent, parent, parent
+	teacher.Role, foreign.OrganizationID, blocked.IsActive = "teacher", "other", false
+	for _, user := range []models.User{teacher, foreign, blocked} {
+		if _, accepted, _, err := accept(user, password); !errors.Is(err, ErrEmailAlreadyExists) || accepted {
+			t.Fatalf("%+v: accepted = %v, error = %v", user, accepted, err)
+		}
+	}
 }
 
 func (f *fakeAuthUsers) clock() time.Time {
