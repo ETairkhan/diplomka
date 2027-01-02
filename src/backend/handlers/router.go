@@ -60,6 +60,7 @@ func NewRouter(
 	router.Post("/lessons/{lesson_id}/upload-complete", lessonHandlers.CompleteUpload)
 	router.Get("/lessons/{lesson_id}/transcript", lessonHandlers.Transcript)
 	router.Get("/lessons/{lesson_id}/analysis", lessonHandlers.Analysis)
+	router.Get("/lessons/{lesson_id}/report", lessonHandlers.Report)
 	router.Patch("/lessons/{lesson_id}/topics/{topic_id}", lessonHandlers.UpdateTopicAssessment)
 	router.Get("/lessons/{lesson_id}/audio", lessonHandlers.AudioURL)
 	router.Post("/lessons/{lesson_id}/retry", lessonHandlers.Retry)

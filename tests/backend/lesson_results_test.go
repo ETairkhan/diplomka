@@ -30,6 +30,13 @@ func (s lessonResults) Transcript(context.Context, string, string) (models.Lesso
 	}, s.err
 }
 
+func (s lessonResults) Report(context.Context, string, string) (models.LessonReport, error) {
+	index := 50.0
+	return models.LessonReport{Title: "Past Simple", Summary: "Text", DurationMS: 3734000, Topics: []models.LessonReportTopic{
+		{TopicID: "topic-1", Title: "Verbs", Index: &index, Advice: "Repeat."}, {TopicID: "topic-2", Title: "Travel"},
+	}}, s.err
+}
+
 func (s lessonResults) AudioURL(context.Context, string, string) (services.LessonAudioResponse, error) {
 	return services.LessonAudioResponse{URL: "https://minio.test/signed"}, s.err
 }
@@ -40,6 +47,7 @@ func (s lessonResults) Retry(context.Context, string, string) (models.Lesson, er
 
 func TestLessonTranscriptAudioAndRetryRoutes(t *testing.T) {
 	const transcript, audio, retry = "/lessons/lesson-id/transcript", "/lessons/lesson-id/audio", "/lessons/lesson-id/retry"
+	const report = "/lessons/lesson-id/report"
 	tests := []struct {
 		name, method, path string
 		err                error
@@ -52,6 +60,11 @@ func TestLessonTranscriptAudioAndRetryRoutes(t *testing.T) {
 		{name: "phrase in another language", method: http.MethodGet, path: transcript, status: http.StatusOK, body: `"language":null`},
 		{name: "transcript of another teacher", method: http.MethodGet, path: transcript, err: models.ErrNotFound, status: http.StatusNotFound},
 		{name: "transcript without token", method: http.MethodGet, path: transcript, noToken: true, status: http.StatusUnauthorized},
+		{name: "report", method: http.MethodGet, path: report, status: http.StatusOK,
+			body: `{"title":"Past Simple","summary":"Text","duration_ms":3734000,"topics":[{"topic_id":"topic-1","title":"Verbs","index":50,"advice":"Repeat."},{"topic_id":"topic-2","title":"Travel","index":null}]}`},
+		{name: "no report yet", method: http.MethodGet, path: report, err: models.ErrNotFound, status: http.StatusNotFound},
+		{name: "report for another role", method: http.MethodGet, path: report, err: services.ErrForbidden, status: http.StatusForbidden},
+		{name: "report without token", method: http.MethodGet, path: report, noToken: true, status: http.StatusUnauthorized},
 		{name: "audio", method: http.MethodGet, path: audio, status: http.StatusOK, body: `"url":"https://minio.test/signed"`},
 		{name: "audio without consent", method: http.MethodGet, path: audio, err: models.ErrConsentRequired, status: http.StatusForbidden, body: "consent_required"},
 		{name: "audio without token", method: http.MethodGet, path: audio, noToken: true, status: http.StatusUnauthorized},

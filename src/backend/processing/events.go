@@ -179,7 +179,7 @@ type reportsResultPayload struct {
 }
 
 // DecodeEvent reads one message from ml.events. When only the content is invalid, the
-// returned event still has its ids and type, so the caller can record the failure.
+// returned event still has its ids, type and result kind, so the caller can record the failure.
 func DecodeEvent(raw []byte) (Event, error) {
 	var envelope eventEnvelope
 	if err := decodeStrict(raw, &envelope); err != nil {
@@ -238,6 +238,7 @@ func DecodeEvent(raw []byte) (Event, error) {
 		}
 		result, err := decodeResult(envelope)
 		if err != nil {
+			event.Result = &ResultEvent{Kind: resultKind(envelope.Payload)}
 			return event, permanentEventError("invalid result event", err)
 		}
 		if (result.Kind == "topics") != (event.MaterialID != nil) {
@@ -248,6 +249,14 @@ func DecodeEvent(raw []byte) (Event, error) {
 		return Event{}, permanentEventError("unsupported event type", nil)
 	}
 	return event, nil
+}
+
+func resultKind(payload json.RawMessage) string {
+	var header struct {
+		Kind string `json:"kind"`
+	}
+	_ = json.Unmarshal(payload, &header)
+	return header.Kind
 }
 
 func decodeResult(envelope eventEnvelope) (*ResultEvent, error) {

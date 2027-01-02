@@ -120,6 +120,14 @@ changes a topic assessment and recalculates the index; `model_status` keeps the 
 learned/partly learned/not learned; not assessed topics are excluded. Index
 colours are red below 50, yellow from 50 through 79, and green from 80.
 
+When an analysis is saved, the API sends a `write_reports` task with the analysis, the
+index and the report languages of the readers, and saves the texts from the `reports` result.
+The analysis is sent with the labels `Teacher` and `Student 1`. If a student has several parents,
+the language of the one who was linked first is used; a student without an account gets the
+parent's language, then the teacher's. The lesson stays `completed` during this stage and
+after its failure. `GET /api/lessons/{lesson_id}/report` returns the report to the student
+or the parent, with the real names and the current indexes; it is 404 until the report is written.
+
 `GET /api/lessons/{lesson_id}/audio` returns a private MinIO playback URL that
 expires in 15 minutes. `POST /api/lessons/{lesson_id}/retry` requeues a failed
 lesson with a fresh task timestamp. Both endpoints require the assigned teacher

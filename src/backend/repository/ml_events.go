@@ -72,26 +72,30 @@ func handleMLStatus(ctx context.Context, tx pgx.Tx, event processing.Event) erro
 		if tag.RowsAffected() == 0 {
 			return fmt.Errorf("%w: lesson processing status was not saved", processing.ErrPermanentEvent)
 		}
+		// The analysis has already completed the lesson. A problem with the reports must not
+		// hide it from the teacher.
+		if status.Stage == "report_generation" {
+			return nil
+		}
 		_, err = tx.Exec(ctx, `
 			UPDATE lessons AS lesson
 			SET status = CASE
 			        WHEN $2 = 'queued' THEN 'queued'::lesson_status
 			        WHEN $2 IN ('processing', 'retrying') THEN 'processing'::lesson_status
 			        WHEN $2 = 'failed' THEN 'failed'::lesson_status
-			        WHEN $2 = 'completed' AND $3 = 'report_generation' THEN 'completed'::lesson_status
 			        ELSE lesson.status
 			    END,
 			    error_message = CASE
-			        WHEN $2 = 'failed' THEN $4
+			        WHEN $2 = 'failed' THEN $3
 			        WHEN $2 IN ('queued', 'processing', 'retrying') OR $2 = 'completed' THEN NULL
 			        ELSE lesson.error_message
 			    END
 			WHERE lesson.id = $1
 			  AND NOT EXISTS (
 			      SELECT 1 FROM processing_events AS newer
-			      WHERE newer.lesson_id = lesson.id AND newer.created_at > $5
+			      WHERE newer.lesson_id = lesson.id AND newer.created_at > $4
 			  )
-		`, *event.LessonID, status.State, status.Stage, status.Error, event.CreatedAt)
+		`, *event.LessonID, status.State, status.Error, event.CreatedAt)
 		if err != nil {
 			return fmt.Errorf("update lesson processing status: %w", err)
 		}
@@ -150,6 +154,8 @@ func handleMLResult(ctx context.Context, tx pgx.Tx, event processing.Event) erro
 		return saveLessonTranscript(ctx, tx, event)
 	case "analysis":
 		return saveLessonAnalysis(ctx, tx, event)
+	case "reports":
+		return saveLessonReports(ctx, tx, event)
 	default:
 		return fmt.Errorf("%w: result kind %q is not supported by this backend", processing.ErrPermanentEvent, event.Result.Kind)
 	}
@@ -350,6 +356,9 @@ func saveLessonAnalysis(ctx context.Context, tx pgx.Tx, event processing.Event) 
 	if err != nil {
 		return fmt.Errorf("save lesson analysis: %w", err)
 	}
+	if _, err := tx.Exec(ctx, `DELETE FROM lesson_reports WHERE lesson_id = $1`, *event.LessonID); err != nil {
+		return fmt.Errorf("remove reports of the previous analysis: %w", err)
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM lesson_topic_analyses WHERE lesson_id = $1`, *event.LessonID); err != nil {
 		return fmt.Errorf("replace lesson topic assessments: %w", err)
 	}
@@ -467,7 +476,8 @@ func isLatestLessonRun(ctx context.Context, tx pgx.Tx, lessonID string, createdA
 }
 
 // RejectMLEvent marks the lesson or material of an unusable result as failed. Without it
-// the lesson would stay in processing, and only a failed lesson can be restarted.
+// the lesson would stay in processing, and only a failed lesson can be restarted. Unusable
+// reports change nothing, because the analysis of the lesson is ready.
 func (p *Postgres) RejectMLEvent(ctx context.Context, event processing.Event, cause error) error {
 	if event.Type != "result" || event.Result != nil && event.Result.Kind == "reports" {
 		return nil

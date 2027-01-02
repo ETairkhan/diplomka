@@ -19,6 +19,7 @@ type LessonService interface {
 	Get(context.Context, string, string) (models.Lesson, error)
 	Transcript(context.Context, string, string) (models.LessonTranscript, error)
 	Analysis(context.Context, string, string) (models.LessonAnalysis, error)
+	Report(context.Context, string, string) (models.LessonReport, error)
 	UpdateTopicAssessment(context.Context, string, string, string, string) (models.LessonAnalysis, error)
 	AudioURL(context.Context, string, string) (services.LessonAudioResponse, error)
 	Retry(context.Context, string, string) (models.Lesson, error)
@@ -122,6 +123,20 @@ func (h *lessonHandlers) Analysis(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, r, h.logger, http.StatusOK, analysis)
 }
 
+func (h *lessonHandlers) Report(w http.ResponseWriter, r *http.Request) {
+	token, ok := bearerToken(r)
+	if !ok {
+		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid bearer token required")
+		return
+	}
+	report, err := h.service.Report(r.Context(), token, chi.URLParam(r, "lesson_id"))
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	writeJSON(w, r, h.logger, http.StatusOK, report)
+}
+
 func (h *lessonHandlers) UpdateTopicAssessment(w http.ResponseWriter, r *http.Request) {
 	token, ok := bearerToken(r)
 	if !ok {
@@ -176,7 +191,7 @@ func (h *lessonHandlers) writeError(w http.ResponseWriter, r *http.Request, err 
 	case errors.Is(err, services.ErrUnauthorized):
 		writeError(w, r, h.logger, http.StatusUnauthorized, "unauthorized", "valid access token required")
 	case errors.Is(err, services.ErrForbidden):
-		writeError(w, r, h.logger, http.StatusForbidden, "forbidden", "teacher role required")
+		writeError(w, r, h.logger, http.StatusForbidden, "forbidden", "this role can not use the lesson endpoint")
 	case errors.Is(err, services.ErrLessonDependency):
 		h.logger.ErrorContext(r.Context(), "lesson request failed",
 			"request_id", requestIDFromContext(r.Context()),

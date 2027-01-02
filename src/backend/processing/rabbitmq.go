@@ -56,6 +56,37 @@ type ProcessLessonJob struct {
 	Denoise         bool             `json:"denoise"`
 }
 
+type WriteReportsJob struct {
+	MessageID       string               `json:"message_id"`
+	SchemaVersion   string               `json:"schema_version"`
+	CreatedAt       time.Time            `json:"created_at"`
+	Type            string               `json:"type"`
+	LessonID        string               `json:"lesson_id"`
+	Analysis        WriteReportsAnalysis `json:"analysis"`
+	LessonIndex     float64              `json:"lesson_index"`
+	Topics          []TopicScore         `json:"topics"`
+	ReaderLanguages ReaderLanguages      `json:"reader_languages"`
+}
+
+type WriteReportsAnalysis struct {
+	Topics          []AnalyzedTopic   `json:"topics"`
+	OutsideMaterial []json.RawMessage `json:"outside_material"`
+	Summary         string            `json:"summary"`
+	Recommendations []json.RawMessage `json:"recommendations"`
+}
+
+type TopicScore struct {
+	TopicID string  `json:"topic_id"`
+	Index   float64 `json:"index"`
+	Colour  string  `json:"colour"`
+}
+
+type ReaderLanguages struct {
+	Teacher string  `json:"teacher"`
+	Student string  `json:"student"`
+	Parent  *string `json:"parent"`
+}
+
 type RabbitMQ struct {
 	url string
 }
@@ -69,6 +100,10 @@ func (q *RabbitMQ) PublishExtractTopics(ctx context.Context, job ExtractTopicsJo
 }
 
 func (q *RabbitMQ) PublishProcessLesson(ctx context.Context, job ProcessLessonJob) error {
+	return q.publish(ctx, job.MessageID, job.Type, job.CreatedAt, job)
+}
+
+func (q *RabbitMQ) PublishWriteReports(ctx context.Context, job WriteReportsJob) error {
 	return q.publish(ctx, job.MessageID, job.Type, job.CreatedAt, job)
 }
 

@@ -3,7 +3,7 @@
 The MVP database is PostgreSQL 16 with the `pgvector` extension. Its first
 `golang-migrate` migration creates the 17 core tables from the ER diagram.
 Migration `000007` adds the transcript and lesson/topic analysis data needed by
-the ML event consumer. Report publishing, knowledge-map, training and stage-2
+the ML event consumer, and `000008` adds the report texts. Report publishing, knowledge-map, training and stage-2
 tables remain out of scope for this migration set.
 
 ## Running migrations
@@ -88,6 +88,7 @@ deletion by default; the cascades and `SET NULL` cases below are explicit.
 | `lesson_transcripts` | `lesson_id uuid PK/FK → lessons`, `language lesson_lang`, `duration_ms bigint`, `pauses jsonb`, `model_version text`, `prompt_version text NULL`, `created_at timestamptz`; deleting a lesson cascades |
 | `lesson_analyses` | `lesson_id uuid PK/FK → lessons`, `summary text`, `outside_material jsonb`, `recommendations jsonb`, `lesson_index double precision NULL`, `colour text NULL`, `model_version text`, `prompt_version text NULL`, `created_at timestamptz`, `updated_at timestamptz`; deleting a lesson cascades |
 | `lesson_topic_analyses` | `lesson_id uuid FK → lessons`, `topic_id uuid FK → topics`, `title text`, `status text` (`learned`, `partly_learned`, `not_learned`, `not_assessed`), `model_status text` (what the model proposed), `confirmed_by uuid FK → users NULL`, `confirmed_at timestamptz NULL` (set when the teacher confirms or changes the status), `discussed boolean`, `reason text`, `repeated_explanations integer`, `fragments jsonb`, `evidence jsonb`, `score double precision NULL`, `colour text NULL`, `updated_at timestamptz`; `(lesson_id, topic_id)` is the primary key; deleting either parent cascades |
+| `lesson_reports` | `lesson_id uuid PK/FK → lessons`, `teacher_text text`, `student_title text`, `student_summary text`, `student_advice jsonb` (array of `topic_id` and `advice`), `parent_text text NULL` (no linked parent), `model_version text`, `prompt_version text NULL`, `created_at timestamptz`; the texts keep the labels `Teacher` and `Student 1`; a new analysis removes the row; deleting a lesson cascades |
 | `processing_events` | `id uuid PK`, `lesson_id uuid FK → lessons NULL`, `material_id uuid FK → materials NULL`, `stage pipeline_stage`, `state stage_state`, `attempt smallint DEFAULT 1`, `message text NULL`, `created_at timestamptz`; at least one of `lesson_id` and `material_id` is required |
 | `ml_event_receipts` | `message_id uuid PK`, `schema_version text` (`1.1` or `1.2`), `event_type text` (`status` or `result`), `created_at timestamptz`, `received_at timestamptz`; deduplicates acknowledged ML events |
 
@@ -98,7 +99,7 @@ Migration `000005` adds the organization-specific student pause threshold,
 defaulting existing and new organizations to 5 seconds.
 Migration `000006` adds source page/slide location to topics. Migration `000007`
 adds ML event receipts, transcript language, transcript metadata, and per-lesson
-and per-topic analysis results.
+and per-topic analysis results. Migration `000008` adds the lesson reports.
 
 The `embedding` columns use 1024-dimensional vectors as shown in the ER
 diagram. The extension is enabled by the initial migration; no vector index is

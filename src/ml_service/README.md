@@ -212,5 +212,4 @@ It takes tasks from `ml.tasks` and sends events to `ml.events` ([contracts](../.
 
 Not done yet:
 
-- the API does not send `write_reports` yet;
 - vectors for topics and materials are not calculated.
